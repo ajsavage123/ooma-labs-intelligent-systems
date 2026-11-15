@@ -552,7 +552,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             email: session.user.email || "",
             company: session.user.user_metadata?.company || "Enterprise Client",
             title: "Project Director",
-            avatar: WHATSAPP_DEFAULT_AVATAR,
+            avatar: sanitizeAvatarUrl(session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture) || WHATSAPP_DEFAULT_AVATAR,
             joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
             portalRole: "client_admin",
           };
@@ -613,7 +613,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               email: session.user.email || "",
               company: session.user.user_metadata?.company || "",
               title: "Project Director",
-              avatar: WHATSAPP_DEFAULT_AVATAR,
+              avatar: sanitizeAvatarUrl(session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture) || WHATSAPP_DEFAULT_AVATAR,
               joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
               portalRole: "client_admin",
               onboarded: false,
