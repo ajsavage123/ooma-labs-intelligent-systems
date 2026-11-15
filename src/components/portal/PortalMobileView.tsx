@@ -7,7 +7,6 @@ import {
   Layers,
   CreditCard,
   Gift,
-  LayoutGrid,
   Bell,
   Menu,
   ChevronRight,
@@ -29,7 +28,6 @@ import {
   Send,
   Building,
   LogOut,
-  ArrowRight,
   Sparkles,
   ExternalLink,
   PhoneCall,
@@ -42,6 +40,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PortalVipCard } from "./PortalVipCard";
+import { AppleFitnessSharingView } from "./AppleFitnessSharingView";
+import { OomaCardShowcaseView } from "./OomaCardShowcaseView";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -74,7 +74,6 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     selectProject,
     logoutClient,
     payInvoice,
-    supabaseStatus,
     addProjectComment,
   } = useClientPortal();
 
@@ -99,11 +98,19 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     if (qTab && ["home", "stages", "billing", "rewards", "hub"].includes(qTab) && qTab !== activeTab) {
       setActiveTabState(qTab);
     }
+    const qView = searchParams.get("view");
+    if (qView === "invite" || qView === "card") {
+      setRewardsSubView(qView);
+    }
   }, [searchParams, activeTab]);
 
   const setActiveTab = React.useCallback((tab: MobileTabKey) => {
     setActiveTabState(tab);
-    setSearchParams({ tab });
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("tab", tab);
+      return next;
+    });
   }, [setSearchParams]);
 
   const [billingSubTab, setBillingSubTab] = useState<"invoices" | "payments" | "documents">("invoices");
@@ -117,6 +124,26 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   const [teamDiscussionOpen, setTeamDiscussionOpen] = useState(false);
   const [discussionInput, setDiscussionInput] = useState("");
   const [isPostingDiscussion, setIsPostingDiscussion] = useState(false);
+
+  // Rewards Modals (H-7)
+  const [isRewardsHowModalOpen, setIsRewardsHowModalOpen] = useState(false);
+  const [isRewardsTermsModalOpen, setIsRewardsTermsModalOpen] = useState(false);
+
+  // Rewards Subview: "card" (Showcase 1:1 with inspiration image) or "invite" (Refer Your Friends)
+  const viewFromQuery = searchParams.get("view");
+  const [rewardsSubView, setRewardsSubView] = useState<"card" | "invite">(
+    viewFromQuery === "invite" ? "invite" : "card"
+  );
+
+  const handleSetRewardsSubView = (subView: "card" | "invite") => {
+    setRewardsSubView(subView);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("tab", "rewards");
+      next.set("view", subView);
+      return next;
+    });
+  };
 
   // Copy states
   const [copiedGst, setCopiedGst] = useState(false);
@@ -177,12 +204,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     : canonicalFallback.title.replace(/^\d+\.\s*/, "");
   const currentStageProgress = currentStage?.progress ?? (currentStage?.status === "completed" ? 100 : 40);
   const currentStageNote = currentStage?.notes || currentStage?.description || canonicalFallback.defaultNotes;
-  const currentStageTarget = currentStage?.dueDate || activeProject.targetLaunchDate || "Apr 20, 2025";
+  const rawTarget = currentStage?.dueDate || activeProject.targetLaunchDate || "In Schedule";
+  const currentStageTarget = rawTarget.replace(/^(Target:\s*)+/i, "");
 
-  // Financial calculations from activeProject.payments dynamically
+  // Financial calculations from activeProject.payments dynamically (H-1)
   const payments = useMemo(() => activeProject.payments || [], [activeProject.payments]);
   const totalContract = useMemo(
-    () => payments.reduce((acc, p) => acc + (p.amount || 0), 0) || 1850000,
+    () => payments.reduce((acc, p) => acc + (p.amount || 0), 0),
     [payments]
   );
   const totalPaid = useMemo(
@@ -197,21 +225,82 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     () => pendingPayments.reduce((acc, p) => acc + (p.amount || 0), 0),
     [pendingPayments]
   );
-  const paidPercent = totalContract > 0 ? Math.round((totalPaid / totalContract) * 100) : 54;
+  const paidPercent = totalContract > 0 ? Math.round((totalPaid / totalContract) * 100) : 0;
 
-  // Referral calculations from activeProject.referrals dynamically
+  // Referral calculations from activeProject.referrals dynamically (H-9)
   const referrals = activeProject?.referrals;
   const verifiedReferrals = referrals?.verifiedClientsCount ?? 0;
-  const requiredReferrals = referrals?.requiredForUnlock ?? 4;
+  const requiredReferrals = referrals?.requiredForUnlock ?? 5;
   const referralPercent = Math.min(100, Math.round((verifiedReferrals / requiredReferrals) * 100));
-  const creditAmountINR = referrals?.creditCardAmountINR ?? 4000;
-  const referralCode = referrals?.referralCode || "OOMA-RAJESH-BLR";
+  const creditAmountINR = referrals?.creditCardAmountINR ?? 5000;
+  const referralCode =
+    referrals?.referralCode ||
+    (clientUser?.name ? `OOMA-${clientUser.name.split(" ")[0].toUpperCase()}-5X` : "OOMA-VERIFIED-5X");
   const isCardUnlocked = referrals?.isCardUnlocked || verifiedReferrals >= requiredReferrals;
 
   // Dynamic live URLs
   const liveUrls = activeProject.liveUrls || [];
   const primaryLiveUrl =
-    liveUrls.find((u) => u.type === "production")?.url || liveUrls[0]?.url || "https://fleet.bharatlogistics.in";
+    liveUrls.find((u) => u.type === "production")?.url || liveUrls[0]?.url || "";
+
+  // Dynamic honest activity stream (H-1)
+  const dynamicActivities = useMemo(() => {
+    const list: Array<{
+      id: string;
+      icon: "check" | "message" | "invoice" | "url";
+      title: string;
+      desc: string;
+      date: string;
+    }> = [];
+
+    // Completed milestones
+    (activeProject.milestones || []).forEach((m) => {
+      if (m.status === "completed" || m.progress === 100) {
+        list.push({
+          id: `m-${m.id}`,
+          icon: "check",
+          title: `${m.title.replace(/^\d+\.\s*/, "")} completed`,
+          desc: m.description || "Milestone deliverables approved",
+          date: m.completedDate || m.dueDate?.replace(/^(Target:\s*)+/i, "") || "Completed",
+        });
+      }
+    });
+
+    // Project comments / team threads
+    (activeProject.comments || []).slice(0, 3).forEach((c) => {
+      list.push({
+        id: `c-${c.id}`,
+        icon: "message",
+        title: `Note from ${c.authorName || "Engineering"}`,
+        desc: c.message,
+        date: c.timestamp ? new Date(c.timestamp).toLocaleDateString("en-IN", { month: "short", day: "numeric" }) : "Recently",
+      });
+    });
+
+    // Invoices
+    (activeProject.payments || []).forEach((p) => {
+      list.push({
+        id: `p-${p.id}`,
+        icon: "invoice",
+        title: `Invoice #${p.invoiceNumber} ${p.status === "paid" ? "Settled" : "Issued"}`,
+        desc: `${p.milestoneTitle} (${formatINR(p.amount)})`,
+        date: p.paidDate || p.issueDate || "Recently",
+      });
+    });
+
+    // Live URLs
+    (activeProject.liveUrls || []).forEach((u) => {
+      list.push({
+        id: `u-${u.id}`,
+        icon: "url",
+        title: `${u.label} deployed`,
+        desc: u.url,
+        date: u.lastDeployed || "Recently",
+      });
+    });
+
+    return list;
+  }, [activeProject]);
 
   // Dynamic Project Short Title
   const projectDisplayTitle =
@@ -249,7 +338,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       } else if (lower.includes("whatsapp") || lower.includes("call")) {
         botReply = "You can connect with our lead architect directly on WhatsApp at +91 98490 21345.";
       } else if (lower.includes("reward") || lower.includes("referral")) {
-        botReply = `Invite 4 verified clients using your code ${referralCode} to unlock your ${formatINR(creditAmountINR)} VIP Partner Credit!`;
+        botReply = `Invite 5 verified clients using your code ${referralCode} to unlock your ${formatINR(creditAmountINR)} VIP Partner Credit!`;
       }
       setChatMessages((prev) => [...prev, { sender: "bot", text: botReply, time: "Just now" }]);
     }, 500);
@@ -470,50 +559,50 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   }, [notificationsList, readNotificationIds]);
 
   return (
-    <div className="w-full min-h-screen bg-[#F8FAFC] text-slate-900 font-sans flex flex-col pb-24 select-none">
+    <div className="w-full min-h-screen bg-[#09090b] text-white font-sans flex flex-col pb-24 select-none">
       {/* =========================================================================
           TOP HEADER - UNIFIED RESPONSIVE (MOBILE & DESKTOP)
-          Mobile: Clean white bar, logo, notification bell, avatar, hamburger menu
-          Desktop: Clean white bar, logo, project dropdown, 5 top navigation tabs,
+          Mobile: Sleek dark bar, logo, notification bell, avatar, hamburger menu
+          Desktop: Sleek dark bar, logo, project dropdown, 5 top navigation tabs,
                    admin manager, notification bell, user profile dropdown
          ========================================================================= */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm px-4 lg:px-8 py-3">
+      <header className="sticky top-0 z-30 bg-[#121316]/95 border-b border-[#27272a] backdrop-blur-md px-4 lg:px-8 py-3 shadow-md">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           {/* Brand Logo & Client Workspace + (Desktop Project Switcher) */}
           <div className="flex items-center gap-4 sm:gap-6">
-            <OomaLogo linkTo="/" variant="light" size="md" subtitle="CLIENT WORKSPACE" />
+            <OomaLogo linkTo="/" variant="dark" size="md" subtitle="CLIENT WORKSPACE" />
 
             {/* Desktop Project Selector - strictly client-related projects only */}
             <div className="hidden lg:block">
               {clientRelatedProjects.length > 1 ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 transition-colors">
-                      <Building className="w-3.5 h-3.5 text-blue-600" />
+                    <button className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#18181b] hover:bg-[#27272a] border border-[#27272a] text-xs font-semibold text-zinc-200 transition-colors">
+                      <Building className="w-3.5 h-3.5 text-emerald-400" />
                       <span className="max-w-[200px] truncate">{activeProject.title}</span>
-                      <ChevronDown className="w-3 h-3 text-slate-400" />
+                      <ChevronDown className="w-3 h-3 text-zinc-400" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent className="bg-white border-slate-200 text-slate-900 min-w-[260px] shadow-lg">
-                    <DropdownMenuLabel className="text-xs text-slate-400 uppercase">
+                  <DropdownMenuContent className="bg-[#18181b] border-[#27272a] text-white min-w-[260px] shadow-2xl">
+                    <DropdownMenuLabel className="text-xs text-zinc-400 uppercase">
                       Your Projects
                     </DropdownMenuLabel>
                     {clientRelatedProjects.map((proj) => (
                       <DropdownMenuItem
                         key={proj.id}
                         onClick={() => selectProject(proj.id)}
-                        className={`text-xs cursor-pointer flex items-center justify-between ${proj.id === activeProject.id ? "bg-blue-50 text-blue-700 font-bold" : ""
+                        className={`text-xs cursor-pointer flex items-center justify-between hover:bg-[#27272a] ${proj.id === activeProject.id ? "bg-[#27272a] text-emerald-400 font-bold" : "text-zinc-300"
                           }`}
                       >
                         <span className="truncate">{proj.title}</span>
-                        <span className="text-xs text-slate-400">{proj.overallProgress}%</span>
+                        <span className="text-xs text-zinc-400">{proj.overallProgress}%</span>
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : (
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
-                  <Building className="w-3.5 h-3.5 text-blue-600" />
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#18181b] border border-[#27272a] text-xs font-semibold text-zinc-200">
+                  <Building className="w-3.5 h-3.5 text-emerald-400" />
                   <span className="max-w-[200px] truncate">{activeProject.title}</span>
                 </div>
               )}
@@ -521,12 +610,12 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           </div>
 
           {/* Center (Desktop only): 5 Desktop Navigation Tabs */}
-          <nav className="hidden lg:flex items-center gap-1 bg-slate-50 border border-slate-200 p-1 rounded-xl">
+          <nav className="hidden lg:flex items-center gap-1 bg-[#18181b] border border-[#27272a] p-1 rounded-xl">
             {[
               { key: "home" as MobileTabKey, label: "Home", icon: Home },
               { key: "stages" as MobileTabKey, label: "Stages", icon: Layers, badge: `${completedMilestones}/${totalMilestones}` },
               { key: "billing" as MobileTabKey, label: "Billing", icon: CreditCard, badge: pendingPayments.length > 0 ? "Due" : undefined },
-              { key: "rewards" as MobileTabKey, label: "Rewards", icon: Gift, badge: "₹4,000" },
+              { key: "rewards" as MobileTabKey, label: "Rewards", icon: Gift, badge: "₹5,000" },
               { key: "hub" as MobileTabKey, label: "Team & Support", icon: Headphones },
             ].map(({ key, label, icon: TabIcon, badge }) => {
               const isActive = activeTab === key;
@@ -535,19 +624,19 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   key={key}
                   onClick={() => setActiveTab(key)}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${isActive
-                      ? "bg-white text-blue-600 shadow-sm font-bold border border-slate-200"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+                    ? "bg-[#27272a] text-white shadow-sm font-bold border border-[#3f3f46]"
+                    : "text-zinc-400 hover:text-white hover:bg-zinc-800/50"
                     }`}
                 >
-                  <TabIcon className={`w-3.5 h-3.5 ${isActive ? "stroke-[2.5]" : "stroke-[2]"}`} />
+                  <TabIcon className={`w-3.5 h-3.5 ${isActive ? "stroke-[2.5] text-emerald-400" : "stroke-[2]"}`} />
                   <span>{label}</span>
                   {badge && (
                     <span
                       className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full ${isActive
-                          ? "bg-blue-100 text-blue-700"
-                          : badge === "Due"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-slate-200 text-slate-700"
+                        ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                        : badge === "Due"
+                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                          : "bg-zinc-800 text-zinc-300"
                         }`}
                     >
                       {badge}
@@ -558,13 +647,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             })}
           </nav>
 
-          {/* Right Action Icons: Admin Link (Role Restricted P0-3), Bell with Red Dot, Avatar with Business Name (P1-3), Hamburger (Mobile) */}
+          {/* Right Action Icons: Admin Link, Bell with Red Dot, Avatar with Business Name, Hamburger (Mobile) */}
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* P0-3: Admin Manager visible strictly to users with portalRole === 'admin' */}
+            {/* Admin Manager visible strictly to users with portalRole === 'admin' */}
             {clientUser?.portalRole === "admin" && (
               <Link
                 to="/portal/admin"
-                className="hidden lg:flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors"
+                className="hidden lg:flex items-center gap-1 text-xs font-semibold text-zinc-300 hover:text-white px-3 py-1.5 rounded-xl bg-[#18181b] hover:bg-[#27272a] border border-[#27272a] transition-colors"
               >
                 <span>Admin Manager</span>
               </Link>
@@ -573,23 +662,23 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             {/* Bell with actionable notification badge */}
             <button
               onClick={() => setNotificationsOpen(true)}
-              className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors relative"
+              className="w-9 h-9 rounded-xl bg-[#18181b] border border-[#27272a] flex items-center justify-center text-zinc-300 hover:text-white hover:bg-[#27272a] transition-colors relative"
               title={`Notifications (${unreadCount} unread)`}
               aria-label="Open notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white font-black text-[9px] flex items-center justify-center ring-2 ring-white shadow-xs animate-in zoom-in-50 duration-150">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white font-black text-[9px] flex items-center justify-center ring-2 ring-[#121316] shadow-xs animate-in zoom-in-50 duration-150">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
             </button>
 
-            {/* User Profile Avatar: P1-3 shows name AND business name */}
+            {/* User Profile Avatar */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
-                  className="flex items-center gap-2 p-1 rounded-full border border-slate-200 hover:border-slate-300 transition-colors shrink-0"
+                  className="flex items-center gap-2 p-1 rounded-full border border-[#27272a] hover:border-[#3f3f46] transition-colors shrink-0"
                   title={clientUser?.name || "Client Profile"}
                 >
                   <WhatsAppAvatar
@@ -598,67 +687,67 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     sizeClassName="w-8 h-8"
                   />
                   <div className="hidden lg:flex flex-col text-left pr-2 leading-tight">
-                    <span className="text-xs font-bold text-slate-800">
+                    <span className="text-xs font-bold text-white">
                       {clientUser?.name || "Client"}
                     </span>
-                    <span className="text-[10px] text-slate-500 font-medium truncate max-w-[140px]">
+                    <span className="text-[10px] text-zinc-400 font-medium truncate max-w-[140px]">
                       {clientUser?.company || activeProject.company}
                     </span>
                   </div>
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="bg-white border-slate-200 text-slate-900 min-w-[220px] shadow-xl p-1.5 rounded-2xl">
+              <DropdownMenuContent align="end" className="bg-[#18181b] border-[#27272a] text-white min-w-[220px] shadow-2xl p-1.5 rounded-2xl">
                 <DropdownMenuLabel className="p-2">
-                  <div className="text-xs font-bold text-slate-900">{clientUser?.name}</div>
-                  <div className="text-[11px] text-slate-500 font-medium truncate">{clientUser?.email}</div>
-                  <div className="text-[10px] text-blue-600 font-semibold">{clientUser?.company || activeProject.company}</div>
+                  <div className="text-xs font-bold text-white">{clientUser?.name}</div>
+                  <div className="text-[11px] text-zinc-400 font-medium truncate">{clientUser?.email}</div>
+                  <div className="text-[10px] text-emerald-400 font-semibold">{clientUser?.company || activeProject.company}</div>
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-slate-100" />
+                <DropdownMenuSeparator className="bg-[#27272a]" />
 
                 <DropdownMenuItem
                   onClick={() => {
                     if (onOpenTicketModal) onOpenTicketModal();
                   }}
-                  className="text-xs text-slate-700 hover:text-slate-900 cursor-pointer flex items-center gap-2 p-2 rounded-xl"
+                  className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                 >
-                  <Headphones className="w-3.5 h-3.5 text-blue-600" />
+                  <Headphones className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Support Desk & Tickets</span>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
                   onClick={() => setTeamDiscussionOpen(true)}
-                  className="text-xs text-slate-700 hover:text-slate-900 cursor-pointer flex items-center gap-2 p-2 rounded-xl"
+                  className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-purple-600" />
+                  <MessageSquare className="w-3.5 h-3.5 text-purple-400" />
                   <span>Chat with Team</span>
                 </DropdownMenuItem>
 
                 {primaryLiveUrl && (
                   <DropdownMenuItem
                     onClick={() => window.open(primaryLiveUrl, "_blank")}
-                    className="text-xs text-slate-700 hover:text-slate-900 cursor-pointer flex items-center gap-2 p-2 rounded-xl"
+                    className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                   >
-                    <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                    <Globe className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Launch Live App ↗</span>
                   </DropdownMenuItem>
                 )}
 
                 <DropdownMenuItem
                   onClick={() => window.open("https://wa.me/919849021345?text=Hi%20Arjun,%20checking%20in%20from%20OOMA%20LABS.", "_blank")}
-                  className="text-xs text-slate-700 hover:text-slate-900 cursor-pointer flex items-center gap-2 p-2 rounded-xl"
+                  className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                 >
-                  <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />
+                  <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />
                   <span>WhatsApp Lead Architect</span>
                 </DropdownMenuItem>
 
-                <DropdownMenuSeparator className="bg-slate-100" />
+                <DropdownMenuSeparator className="bg-[#27272a]" />
 
                 <DropdownMenuItem asChild>
                   <Link
                     to="/free-quotation"
-                    className="text-xs text-slate-700 hover:text-slate-900 cursor-pointer flex items-center gap-2 p-2 rounded-xl"
+                    className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Request New Scope / SOW</span>
                   </Link>
                 </DropdownMenuItem>
@@ -667,22 +756,22 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   <DropdownMenuItem asChild>
                     <Link
                       to="/portal/admin"
-                      className="text-xs text-purple-700 font-semibold cursor-pointer flex items-center gap-2 p-2 rounded-xl"
+                      className="text-xs text-purple-400 hover:text-purple-300 hover:bg-[#27272a] font-semibold cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                     >
-                      <Building className="w-3.5 h-3.5 text-purple-600" />
+                      <Building className="w-3.5 h-3.5 text-purple-400" />
                       <span>Admin Manager</span>
                     </Link>
                   </DropdownMenuItem>
                 )}
 
-                <DropdownMenuSeparator className="bg-slate-100" />
+                <DropdownMenuSeparator className="bg-[#27272a]" />
 
                 <DropdownMenuItem
                   onClick={() => {
                     logoutClient();
                     navigate("/portal/login");
                   }}
-                  className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 cursor-pointer flex items-center gap-2 p-2 rounded-xl font-semibold"
+                  className="text-xs text-red-400 hover:text-red-300 hover:bg-red-950/40 cursor-pointer flex items-center gap-2 p-2 rounded-xl font-semibold"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
@@ -693,7 +782,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             {/* Hamburger Menu Toggle (Mobile only) */}
             <button
               onClick={() => setMenuOpen(true)}
-              className="lg:hidden w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-800 hover:bg-slate-100 transition-colors active:scale-95"
+              className="lg:hidden w-9 h-9 rounded-xl bg-[#18181b] border border-[#27272a] flex items-center justify-center text-zinc-300 hover:text-white hover:bg-[#27272a] transition-colors active:scale-95"
               title="Menu"
             >
               <Menu className="w-4 h-4 stroke-[2.2]" />
@@ -705,35 +794,34 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       {/* =========================================================================
           MAIN TAB CONTENT AREA (Responsive max-w-xl on mobile, max-w-4xl on desktop)
          ========================================================================= */}
-      <main className="flex-1 px-4 pt-4 lg:pt-6 pb-24 lg:pb-12 max-w-xl lg:max-w-4xl xl:max-w-5xl mx-auto w-full space-y-4 lg:space-y-6">
+      <main className={`flex-1 ${activeTab === "rewards" ? "p-0 max-w-xl lg:max-w-2xl mx-auto w-full flex flex-col" : "px-4 pt-4 lg:pt-6 pb-24 lg:pb-12 max-w-xl lg:max-w-4xl xl:max-w-5xl mx-auto w-full space-y-4 lg:space-y-6"}`}>
         {/* =======================================================================
             TAB 1: HOME / PROJECT OVERVIEW (1:1 CLONE OF SCREENSHOT 1 & SCREENSHOT 5)
            ======================================================================= */}
         {activeTab === "home" && (
           <div className="space-y-4 animate-in fade-in duration-150">
-            {/* Title & Subtitle - P1-3: Display user name AND business name */}
+            {/* Title & Subtitle - Display user name AND business name */}
             <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-tight">
+              <h1 className="text-2xl font-black text-white tracking-tight leading-tight">
                 {clientUser?.name ? `Hi, ${clientUser.name}! 👋` : "Project overview"}
               </h1>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
+              <p className="text-xs text-zinc-400 font-medium mt-0.5">
                 {(clientUser?.company || activeProject.company) ? (
-                  <span className="font-semibold text-slate-700">{clientUser?.company || activeProject.company} • </span>
+                  <span className="font-semibold text-zinc-200">{clientUser?.company || activeProject.company} • </span>
                 ) : null}
                 Here's what's happening with your project dashboard.
               </p>
             </div>
 
-            {/* PROJECT CARD - Dispatch Portal (NO LORRY! High-Tech Project Glyph) */}
-            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all space-y-3.5">
-              {/* Header: High-Tech Project Glyph (NO LORRY!) + Title + Active/Live Badge */}
+            {/* PROJECT CARD - High-Tech Project Glyph */}
+            <div className="bg-[#18181b] rounded-2xl p-4 sm:p-5 border border-[#27272a] shadow-xl hover:border-[#3f3f46] transition-all space-y-3.5">
+              {/* Header: High-Tech Project Glyph + Title + Active/Live Badge */}
               <div className="flex items-start gap-3">
-                {/* Modern High-Tech Glyph (Rounded rectangle thumbnail proportions, NO LORRY!) */}
-                <div className="w-[72px] h-[52px] rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0 relative overflow-hidden border border-white/20">
-                  <div className="absolute inset-0 bg-[radial-gradient(#ffffff20_1px,transparent_1px)] [background-size:6px_6px] opacity-60" />
+                <div className="w-[72px] h-[52px] rounded-xl bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center text-white shadow-md border border-zinc-700/60 shrink-0 relative overflow-hidden">
+                  <div className="absolute inset-0 bg-[radial-gradient(#ffffff20_1px,transparent_1px)] [background-size:6px_6px] opacity-40" />
                   <div className="relative flex flex-col items-center justify-center">
-                    <Globe className="w-5 h-5 text-blue-200 animate-pulse" />
-                    <span className="text-[8px] font-black tracking-widest text-white/90 uppercase mt-0.5">
+                    <Globe className="w-5 h-5 text-emerald-400 animate-pulse" />
+                    <span className="text-[8px] font-black tracking-widest text-emerald-400/90 uppercase mt-0.5">
                       LIVE
                     </span>
                   </div>
@@ -743,16 +831,16 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-base font-bold text-slate-900 truncate">
+                      <h2 className="text-base font-bold text-white truncate">
                         {projectDisplayTitle}
                       </h2>
-                      <span className="bg-[#10b981] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
+                      <span className="bg-emerald-500 text-black text-[10px] font-black px-2 py-0.5 rounded-full shrink-0">
                         Active
                       </span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-relaxed mt-0.5 line-clamp-2">
+                  <p className="text-[11px] text-zinc-400 leading-relaxed mt-0.5 line-clamp-2">
                     {activeProject.summary ||
                       "Enterprise logistics platform tracking 1,200+ inter-city transport trucks across India with live GPS, automated alerts, and analytics."}
                   </p>
@@ -761,64 +849,64 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
 
               {/* Overall Progress Block */}
               <div className="pt-1">
-                <div className="text-[11px] font-semibold text-slate-600 mb-1">
+                <div className="text-[11px] font-semibold text-zinc-400 mb-1">
                   Overall progress
                 </div>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-3xl font-black text-slate-900 leading-none">
+                  <span className="text-3xl font-black text-white leading-none">
                     {overallProgress}%
                   </span>
                   <div className="flex-1">
-                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200/50">
+                    <div className="w-full bg-zinc-800 h-2.5 rounded-full overflow-hidden border border-zinc-700/50">
                       <div
-                        className="bg-blue-600 h-full rounded-full transition-all duration-700"
+                        className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-700"
                         style={{ width: `${overallProgress}%` }}
                       />
                     </div>
                   </div>
                 </div>
-                <div className="text-[11px] text-slate-500 mt-1">
+                <div className="text-[11px] text-zinc-400 mt-1">
                   {completedMilestones} of {totalMilestones} stages complete
                 </div>
               </div>
 
               {/* Stage Progress Item */}
-              <div className="pt-2 border-t border-slate-200 space-y-1.5">
+              <div className="pt-2 border-t border-[#27272a] space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <Layers className="w-4 h-4 text-blue-600" />
-                    <span className="text-xs font-bold text-slate-900 truncate max-w-[200px]">
+                    <Layers className="w-4 h-4 text-emerald-400" />
+                    <span className="text-xs font-bold text-white truncate max-w-[200px]">
                       Stage {currentStageIdx + 1} · {currentStageName}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="w-16 bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200/50">
+                    <div className="w-16 bg-zinc-800 h-2 rounded-full overflow-hidden border border-zinc-700/50">
                       <div
-                        className="bg-blue-600 h-full rounded-full"
+                        className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full"
                         style={{ width: `${currentStageProgress}%` }}
                       />
                     </div>
-                    <span className="text-xs font-bold text-slate-900">
+                    <span className="text-xs font-bold text-white">
                       {currentStageProgress}%
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <div className="flex items-center justify-between text-[11px] text-zinc-400">
                   <span className="truncate max-w-[210px]">{currentStageNote}</span>
-                  <span className="text-slate-400 font-medium shrink-0 ml-2">
+                  <span className="text-zinc-500 font-medium shrink-0 ml-2">
                     Target: {currentStageTarget}
                   </span>
                 </div>
               </div>
 
-              {/* Dual Action Buttons: Launch App (Blue) & Contact Team (Light Green) */}
+              {/* Dual Action Buttons: Launch App (White CTA) & Contact Team (Emerald Accent) */}
               <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <a
                   href={primaryLiveUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 px-3 rounded-xl shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all"
+                  className="bg-white hover:bg-zinc-200 text-black font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-md flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all"
                 >
                   <Globe className="w-3.5 h-3.5" />
                   <span>Launch app</span>
@@ -829,7 +917,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   href="https://wa.me/919849021345?text=Hi%20Arjun,%20checking%20in%20on%20my%20OOMA%20LABS%20project."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-[#dcfce7] hover:bg-[#bbf7d0] text-[#15803d] font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all border border-emerald-300"
+                  className="bg-[#064e3b]/80 hover:bg-[#064e3b] text-emerald-300 font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all border border-emerald-700/60"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>Contact team</span>
@@ -837,27 +925,27 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               </div>
             </div>
 
-            {/* METRIC CARDS GRID (Visible borders on both Mobile & Desktop) */}
+            {/* METRIC CARDS GRID */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
               {/* Card 1: Pending invoices */}
               <div
                 onClick={() => setActiveTab("billing")}
-                className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
+                className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center border border-amber-200/50">
+                  <div className="w-8 h-8 rounded-xl bg-amber-950/60 text-amber-400 flex items-center justify-center border border-amber-800/50">
                     <FileText className="w-4 h-4" />
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
                 <div className="mt-2.5">
-                  <span className="text-[11px] font-medium text-slate-500 block">
+                  <span className="text-[11px] font-medium text-zinc-400 block">
                     Pending invoices
                   </span>
-                  <div className="text-base sm:text-lg font-black text-slate-900 tracking-tight mt-0.5">
+                  <div className="text-base sm:text-lg font-black text-white tracking-tight mt-0.5">
                     {formatINR(totalPending)}
                   </div>
-                  <span className="text-[10px] font-semibold text-amber-600 block mt-0.5">
+                  <span className="text-[10px] font-semibold text-amber-400 block mt-0.5">
                     {pendingPayments.length} milestone invoice(s) due
                   </span>
                 </div>
@@ -866,22 +954,22 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               {/* Card 2: VIP reward */}
               <div
                 onClick={() => setActiveTab("rewards")}
-                className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
+                className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center border border-emerald-200/50">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-950/60 text-emerald-400 flex items-center justify-center border border-emerald-800/50">
                     <Gift className="w-4 h-4" />
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
                 <div className="mt-2.5">
-                  <span className="text-[11px] font-medium text-slate-500 block">
+                  <span className="text-[11px] font-medium text-zinc-400 block">
                     VIP reward
                   </span>
-                  <div className="text-base sm:text-lg font-black text-slate-900 tracking-tight mt-0.5">
+                  <div className="text-base sm:text-lg font-black text-white tracking-tight mt-0.5">
                     {formatINR(creditAmountINR)}
                   </div>
-                  <span className="text-[10px] font-semibold text-emerald-600 block mt-0.5">
+                  <span className="text-[10px] font-semibold text-emerald-400 block mt-0.5">
                     {verifiedReferrals} / {requiredReferrals} verified
                   </span>
                 </div>
@@ -890,22 +978,22 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               {/* Card 3: Project stages */}
               <div
                 onClick={() => setActiveTab("stages")}
-                className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
+                className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-500 flex items-center justify-center border border-blue-200/50">
+                  <div className="w-8 h-8 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center border border-zinc-700">
                     <Layers className="w-4 h-4" />
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
                 <div className="mt-2.5">
-                  <span className="text-[11px] font-medium text-slate-500 block">
+                  <span className="text-[11px] font-medium text-zinc-400 block">
                     Project stages
                   </span>
-                  <div className="text-base sm:text-lg font-black text-slate-900 tracking-tight mt-0.5">
+                  <div className="text-base sm:text-lg font-black text-white tracking-tight mt-0.5">
                     {completedMilestones} / {totalMilestones}
                   </div>
-                  <span className="text-[10px] font-semibold text-blue-600 block mt-0.5">
+                  <span className="text-[10px] font-semibold text-zinc-300 block mt-0.5">
                     View timeline
                   </span>
                 </div>
@@ -920,125 +1008,114 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     setActiveTab("hub");
                   }
                 }}
-                className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
+                className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-500 flex items-center justify-center border border-sky-200/50">
+                  <div className="w-8 h-8 rounded-xl bg-sky-950/60 text-sky-400 flex items-center justify-center border border-sky-800/50">
                     <Globe className="w-4 h-4" />
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
                 <div className="mt-2.5">
-                  <span className="text-[11px] font-medium text-slate-500 block">
+                  <span className="text-[11px] font-medium text-zinc-400 block">
                     Live app links
                   </span>
-                  <div className="text-base sm:text-lg font-black text-slate-900 tracking-tight mt-0.5">
+                  <div className="text-base sm:text-lg font-black text-white tracking-tight mt-0.5">
                     {liveUrls.length || 2} active
                   </div>
-                  <span className="text-[10px] font-semibold text-blue-600 block mt-0.5">
+                  <span className="text-[10px] font-semibold text-sky-400 block mt-0.5">
                     Open preview ↗
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* ALERT CARD: Next action (Punchy visible amber border) */}
+            {/* ALERT CARD: Next action */}
             <div
               onClick={() => setActiveTab("billing")}
-              className="bg-[#fef9c3] border-2 border-amber-300/90 hover:border-amber-400 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between cursor-pointer active:scale-[0.98] transition-all shadow-sm"
+              className="bg-[#1c1917] border border-amber-500/40 hover:border-amber-500/70 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between cursor-pointer active:scale-[0.98] transition-all shadow-sm"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-amber-400 text-white flex items-center justify-center font-bold text-base shrink-0 shadow-sm">
+                <div className="w-9 h-9 rounded-full bg-amber-500 text-black flex items-center justify-center font-black text-base shrink-0 shadow-sm">
                   !
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
+                  <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">
                     Next action
                   </span>
-                  <div className="text-xs sm:text-sm font-bold text-slate-900">
+                  <div className="text-xs sm:text-sm font-bold text-white">
                     Review pending invoices
                   </div>
-                  <div className="text-[11px] text-slate-600">
+                  <div className="text-[11px] text-zinc-400">
                     {pendingPayments.length} milestone invoice(s) need attention.
                   </div>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-amber-700 shrink-0" />
+              <ChevronRight className="w-4 h-4 text-amber-400 shrink-0" />
             </div>
 
-            {/* RECENT ACTIVITY SECTION (Visible Borders) */}
+            {/* RECENT ACTIVITY SECTION */}
             <div className="space-y-2.5 pt-1">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-white">
                   Recent activity
                 </h3>
                 <button
                   onClick={() => setActiveTab("hub")}
-                  className="text-xs font-semibold text-blue-600 flex items-center gap-0.5 hover:underline"
+                  className="text-xs font-semibold text-emerald-400 flex items-center gap-0.5 hover:underline"
                 >
                   View all →
                 </button>
               </div>
 
-              {/* Activity Item 1 */}
-              <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all flex items-start gap-3">
-                <div className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
-                  <Check className="w-4 h-4 stroke-[2.5]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-900">
-                      Stage {Math.max(1, completedMilestones)} completed
-                    </h4>
-                    <span className="text-[10px] text-slate-400 font-medium">
-                      Jan 10, 2025
-                    </span>
+              {/* Dynamic Honest Activity Feed */}
+              {dynamicActivities.length === 0 ? (
+                <div className="bg-[#18181b] rounded-2xl p-5 border border-[#27272a] shadow-sm text-center space-y-2">
+                  <div className="w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 flex items-center justify-center mx-auto">
+                    <Sparkles className="w-4 h-4 text-zinc-400" />
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    UI/UX design and prototypes approved
+                  <h4 className="text-xs font-bold text-zinc-200">Workspace Initialized</h4>
+                  <p className="text-[11px] text-zinc-400 max-w-xs mx-auto leading-relaxed">
+                    Welcome to your project workspace. As milestones are achieved, invoices issued, or team notes posted, your real-time activity stream will appear here.
                   </p>
                 </div>
-              </div>
-
-              {/* Activity Item 2 */}
-              <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all flex items-start gap-3">
-                <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
-                  <MessageSquare className="w-3.5 h-3.5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-900">
-                      New message from Engineering
-                    </h4>
-                    <span className="text-[10px] text-slate-400 font-medium">
-                      Jan 09, 2025
-                    </span>
+              ) : (
+                dynamicActivities.slice(0, 3).map((act) => (
+                  <div
+                    key={act.id}
+                    className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-sm hover:border-[#3f3f46] transition-all flex items-start gap-3"
+                  >
+                    <div
+                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 shadow-sm ${act.icon === "check"
+                        ? "bg-emerald-500 text-black"
+                        : act.icon === "message"
+                          ? "bg-purple-600 text-white"
+                          : act.icon === "invoice"
+                            ? "bg-amber-500 text-black"
+                            : "bg-sky-600 text-white"
+                        }`}
+                    >
+                      {act.icon === "check" && <Check className="w-4 h-4 stroke-[2.5]" />}
+                      {act.icon === "message" && <MessageSquare className="w-3.5 h-3.5" />}
+                      {act.icon === "invoice" && <FileText className="w-3.5 h-3.5" />}
+                      {act.icon === "url" && <Globe className="w-3.5 h-3.5" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-bold text-white truncate pr-2">
+                          {act.title}
+                        </h4>
+                        <span className="text-[10px] text-zinc-500 font-medium shrink-0">
+                          {act.date}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400 mt-0.5 line-clamp-1">
+                        {act.desc}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Build deployment link shared
-                  </p>
-                </div>
-              </div>
-
-              {/* Activity Item 3 (Exact match of Screenshot 1 & 5) */}
-              <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all flex items-start gap-3">
-                <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
-                  <FileText className="w-3.5 h-3.5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-900">
-                      Invoice INV-004 generated
-                    </h4>
-                    <span className="text-[10px] text-slate-400 font-medium">
-                      Jan 08, 2025
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Milestone 4: Testing
-                  </p>
-                </div>
-              </div>
+                ))
+              )}
             </div>
           </div>
         )}
@@ -1050,27 +1127,27 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           <div className="space-y-4 animate-in fade-in duration-150">
             {/* Title & Subtitle */}
             <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-tight">
+              <h1 className="text-2xl font-black text-white tracking-tight leading-tight">
                 Project stages
               </h1>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
+              <p className="text-xs text-zinc-400 font-medium mt-0.5">
                 Track progress from discovery to launch.
               </p>
             </div>
 
             {/* OVERALL PROGRESS CARD (With circular gauge) */}
-            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm flex items-center gap-4">
+            <div className="bg-[#18181b] rounded-2xl p-4 sm:p-5 border border-[#27272a] shadow-md flex items-center gap-4">
               <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
                 <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
                   <path
-                    className="text-slate-100"
+                    className="text-zinc-800"
                     strokeWidth="3.5"
                     stroke="currentColor"
                     fill="none"
                     d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   />
                   <path
-                    className="text-emerald-500"
+                    className="text-emerald-400"
                     strokeDasharray={`${Number(overallProgress) || 0}, 100`}
                     strokeWidth="3.5"
                     strokeLinecap="round"
@@ -1079,31 +1156,31 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   />
                 </svg>
-                <div className="absolute text-xs font-black text-slate-900">
+                <div className="absolute text-xs font-black text-white">
                   {overallProgress}%
                 </div>
               </div>
 
               <div className="flex-1 min-w-0">
-                <h3 className="text-xs font-bold text-slate-900">
+                <h3 className="text-xs font-bold text-white">
                   Overall progress
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5 mb-2">
+                <p className="text-[11px] text-zinc-400 mt-0.5 mb-2">
                   {completedMilestones} of {totalMilestones} stages complete
                 </p>
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200/50">
+                <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden border border-zinc-700/50">
                   <div
-                    className="bg-[#10b981] h-full rounded-full transition-all duration-700"
+                    className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-700"
                     style={{ width: `${overallProgress}%` }}
                   />
                 </div>
               </div>
             </div>
 
-            {/* VERTICAL TIMELINE - DYNAMICALLY MAPPED FROM MILESTONES (1:1 CLONE OF SCREENSHOT 2) */}
+            {/* VERTICAL TIMELINE */}
             <div className="relative pl-7 space-y-3">
               {/* Vertical connector line */}
-              <div className="absolute left-3 top-5 bottom-5 w-0.5 bg-slate-200" />
+              <div className="absolute left-3 top-5 bottom-5 w-0.5 bg-zinc-800" />
 
               {milestones.map((milestone, idx) => {
                 const isCompleted = milestone.status === "completed";
@@ -1112,39 +1189,39 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 const stageCleanTitle = milestone.title ? milestone.title.replace(/^\d+\.\s*/, "") : fallback.title.replace(/^\d+\.\s*/, "");
                 const stageNote = milestone.notes || milestone.description || fallback.defaultNotes;
                 const stageDate = isCompleted
-                  ? (milestone.completedDate || (idx === 0 ? "Jan 10, 2025" : idx === 1 ? "Jan 10, 2025" : idx === 2 ? "Jan 18, 2025" : "Feb 05, 2025"))
-                  : (milestone.dueDate || "Target: Apr 20, 2025");
+                  ? (milestone.completedDate || "Completed")
+                  : (milestone.dueDate ? milestone.dueDate.replace(/^(Target:\s*)+/i, "") : "In Schedule");
                 const progressVal = milestone.progress ?? (isCompleted ? 100 : isInProgress ? 40 : 0);
 
                 return (
                   <div key={milestone.id || idx} className="relative group cursor-pointer">
                     {/* Timeline Node Circle on the stem */}
                     <div
-                      className={`absolute -left-7 top-4 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[#F8FAFC] z-10 shrink-0 ${isCompleted
-                          ? "bg-emerald-500 text-white"
-                          : isInProgress
-                            ? "bg-blue-600 text-white ring-blue-100"
-                            : "bg-white border-2 border-slate-300 text-slate-400"
+                      className={`absolute -left-7 top-4 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[#09090b] z-10 shrink-0 ${isCompleted
+                        ? "bg-emerald-500 text-black"
+                        : isInProgress
+                          ? "bg-teal-400 text-black ring-teal-950"
+                          : "bg-[#18181b] border-2 border-zinc-700 text-zinc-500"
                         }`}
                     >
                       {isCompleted ? (
                         <Check className="w-3.5 h-3.5 stroke-[3]" />
                       ) : isInProgress ? (
-                        <div className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                        <div className="w-2 h-2 rounded-full bg-black animate-pulse" />
                       ) : (
-                        <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
                       )}
                     </div>
 
-                    {/* Individual White Rounded Card (Visible Crisp Border) */}
-                    <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 flex items-start gap-3 transition-all">
+                    {/* Individual Dark Rounded Card */}
+                    <div className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] flex items-start gap-3 transition-all">
                       {/* Number badge */}
                       <div
                         className={`w-7 h-7 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 ${isCompleted
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200/50"
-                            : isInProgress
-                              ? "bg-blue-50 text-blue-700 border border-blue-200/50"
-                              : "bg-slate-100 text-slate-500 border border-slate-200/50"
+                          ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/50"
+                          : isInProgress
+                            ? "bg-teal-950/60 text-teal-300 border border-teal-800/50"
+                            : "bg-zinc-800 text-zinc-400 border border-zinc-700/50"
                           }`}
                       >
                         {idx + 1}
@@ -1152,15 +1229,15 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <h4 className="text-xs font-bold text-slate-900 truncate">
+                          <h4 className="text-xs font-bold text-white truncate">
                             {stageCleanTitle}
                           </h4>
                           <span
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${isCompleted
-                                ? "text-emerald-700 bg-emerald-50"
-                                : isInProgress
-                                  ? "text-blue-700 bg-blue-50"
-                                  : "text-slate-500 bg-slate-100"
+                              ? "text-emerald-400 bg-emerald-950/60"
+                              : isInProgress
+                                ? "text-teal-300 bg-teal-950/60"
+                                : "text-zinc-400 bg-zinc-800"
                               }`}
                           >
                             {isCompleted ? "Completed" : isInProgress ? "In Progress" : "Upcoming"}
@@ -1168,48 +1245,48 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                         </div>
 
                         {/* Date shown right under title/badge */}
-                        <div className="text-[10px] text-slate-400 mt-0.5 font-medium">
+                        <div className="text-[10px] text-zinc-500 mt-0.5 font-medium">
                           {stageDate}
                         </div>
 
-                        {/* In-progress progress bar (Stage 5) */}
+                        {/* In-progress progress bar */}
                         {isInProgress && (
                           <div className="flex items-center gap-2 mt-2 mb-1">
-                            <div className="flex-1 bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200/50">
+                            <div className="flex-1 bg-zinc-800 h-2 rounded-full overflow-hidden border border-zinc-700/50">
                               <div
-                                className="bg-blue-600 h-full rounded-full transition-all duration-500"
+                                className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500"
                                 style={{ width: `${progressVal}%` }}
                               />
                             </div>
-                            <span className="text-[11px] font-bold text-slate-900">
+                            <span className="text-[11px] font-bold text-white">
                               {progressVal}%
                             </span>
                           </div>
                         )}
 
-                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                        <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
                           {stageNote}
                         </p>
 
-                        {/* Deliverables Checklist (P1-4) */}
+                        {/* Deliverables Checklist */}
                         {milestone.deliverables && milestone.deliverables.length > 0 && (
-                          <div className="mt-2.5 pt-2 border-t border-slate-100 space-y-1.5">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
+                          <div className="mt-2.5 pt-2 border-t border-[#27272a] space-y-1.5">
+                            <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">
                               Deliverables Checklist:
                             </span>
                             <div className="space-y-1">
                               {milestone.deliverables.map((deliv, dIdx) => (
-                                <div key={dIdx} className="flex items-start gap-1.5 text-[11px] text-slate-600 leading-tight">
+                                <div key={dIdx} className="flex items-start gap-1.5 text-[11px] text-zinc-300 leading-tight">
                                   {isCompleted ? (
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                                   ) : isInProgress ? (
-                                    <div className="w-3.5 h-3.5 rounded-full border border-blue-400 flex items-center justify-center shrink-0 mt-0.5 text-[8px] text-blue-600 font-bold">
+                                    <div className="w-3.5 h-3.5 rounded-full border border-teal-400 flex items-center justify-center shrink-0 mt-0.5 text-[8px] text-teal-300 font-bold">
                                       {dIdx + 1}
                                     </div>
                                   ) : (
-                                    <div className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0 mt-0.5" />
+                                    <div className="w-3.5 h-3.5 rounded-full border border-zinc-700 shrink-0 mt-0.5" />
                                   )}
-                                  <span className={isCompleted ? "line-through text-slate-400" : ""}>{deliv}</span>
+                                  <span className={isCompleted ? "line-through text-zinc-500" : ""}>{deliv}</span>
                                 </div>
                               ))}
                             </div>
@@ -1217,7 +1294,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                         )}
                       </div>
 
-                      <ChevronRight className="w-4 h-4 text-slate-400 self-center shrink-0 ml-1" />
+                      <ChevronRight className="w-4 h-4 text-zinc-500 self-center shrink-0 ml-1" />
                     </div>
                   </div>
                 );
@@ -1227,13 +1304,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             {/* Bottom Button: View engineering log */}
             <button
               onClick={() => setEngineeringLogOpen(true)}
-              className="w-full bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between text-blue-600 font-bold text-xs shadow-sm transition-colors active:scale-[0.99]"
+              className="w-full bg-[#18181b] hover:bg-[#27272a] border border-[#27272a] rounded-2xl p-3.5 sm:p-4 flex items-center justify-between text-zinc-200 hover:text-white font-bold text-xs shadow-sm transition-colors active:scale-[0.99]"
             >
               <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4 text-emerald-400" />
                 <span>View engineering log</span>
               </div>
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4 text-zinc-500" />
             </button>
           </div>
         )}
@@ -1245,27 +1322,27 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           <div className="space-y-4 animate-in fade-in duration-150">
             {/* Title & Subtitle */}
             <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-tight">
+              <h1 className="text-2xl font-black text-white tracking-tight leading-tight">
                 Billing & invoices
               </h1>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
+              <p className="text-xs text-zinc-400 font-medium mt-0.5">
                 Track payments and download invoices.
               </p>
             </div>
 
             {/* TOTAL CONTRACT VALUE CARD */}
-            <div className="bg-blue-50/50 border border-blue-200 rounded-2xl p-4 sm:p-5 flex items-center gap-3.5 shadow-sm">
-              <div className="w-11 h-11 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0 border border-blue-200/60">
+            <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-4 sm:p-5 flex items-center gap-3.5 shadow-md">
+              <div className="w-11 h-11 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700/60">
                 <FileText className="w-6 h-6 stroke-[2]" />
               </div>
               <div>
-                <span className="text-[11px] font-medium text-slate-500 block">
+                <span className="text-[11px] font-medium text-zinc-400 block">
                   Total Contract Value
                 </span>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                <div className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                   {formatINR(totalContract)}
                 </div>
-                <span className="text-[10px] text-slate-500 block mt-0.5">
+                <span className="text-[10px] text-zinc-400 block mt-0.5">
                   Agreed total SOW budget
                 </span>
               </div>
@@ -1274,56 +1351,67 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             {/* 2 SIDE-BY-SIDE METRIC CARDS */}
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
               {/* Paid & Settled */}
-              <div className="bg-[#f0fdf4] border border-emerald-300/80 rounded-2xl p-3.5 sm:p-4 shadow-sm">
-                <span className="text-[11px] font-bold text-emerald-700 block">
+              <div className="bg-[#064e3b]/30 border border-emerald-800/80 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+                <span className="text-[11px] font-bold text-emerald-400 block">
                   Paid & Settled
                 </span>
-                <div className="text-xl sm:text-2xl font-black text-emerald-900 tracking-tight mt-1">
+                <div className="text-xl sm:text-2xl font-black text-emerald-300 tracking-tight mt-1">
                   {formatINR(totalPaid)}
                 </div>
-                <span className="text-[10px] text-slate-600 block mt-1">
+                <span className="text-[10px] text-zinc-400 block mt-1">
                   {paidPercent}% of milestone fees paid
                 </span>
               </div>
 
               {/* Pending Balance */}
-              <div className="bg-[#fffbeb] border border-amber-300/80 rounded-2xl p-3.5 sm:p-4 shadow-sm">
-                <span className="text-[11px] font-bold text-amber-700 block">
+              <div
+                className={`border rounded-2xl p-3.5 sm:p-4 shadow-sm ${totalPending === 0
+                  ? "bg-emerald-950/30 border-emerald-800/80 text-emerald-300"
+                  : "bg-[#451a03]/30 border-amber-800/80 text-amber-300"
+                  }`}
+              >
+                <span
+                  className={`text-[11px] font-bold block ${totalPending === 0 ? "text-emerald-400" : "text-amber-400"
+                    }`}
+                >
                   Pending Balance
                 </span>
-                <div className="text-xl sm:text-2xl font-black text-amber-900 tracking-tight mt-1">
+                <div
+                  className={`text-xl sm:text-2xl font-black tracking-tight mt-1 ${totalPending === 0 ? "text-emerald-300" : "text-amber-300"
+                    }`}
+                >
                   {formatINR(totalPending)}
                 </div>
-                <span className="text-[10px] text-slate-600 block mt-1">
-                  {pendingPayments.length} invoice(s) due
+                <span className="text-[10px] text-zinc-400 block mt-1">
+                  {totalPending === 0 ? "All milestone invoices settled ✓" : `${pendingPayments.length} invoice(s) due`}
                 </span>
               </div>
             </div>
 
             {/* GSTIN VERIFICATION BANNER */}
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3 sm:p-3.5 flex items-center justify-between shadow-sm">
+            <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-3 sm:p-3.5 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="text-xs font-semibold text-slate-800">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="text-xs font-semibold text-zinc-300">
                   GSTIN: 36AAFCO7891K1Z8 (Telangana)
                 </span>
               </div>
               <button
                 onClick={handleCopyGst}
-                className="text-blue-600 hover:text-blue-700 p-1"
+                className="text-zinc-400 hover:text-white p-1 transition-colors"
                 title="Copy GSTIN"
               >
-                {copiedGst ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                {copiedGst ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
 
             {/* TABS SWITCHER: Invoices | Payments | Documents */}
-            <div className="flex border-b border-slate-200">
+            <div className="flex border-b border-[#27272a]">
               <button
                 onClick={() => setBillingSubTab("invoices")}
                 className={`flex-1 pb-2 text-xs font-bold transition-colors relative ${billingSubTab === "invoices"
-                    ? "text-blue-600 border-b-2 border-blue-600"
-                    : "text-slate-400 hover:text-slate-600"
+                  ? "text-emerald-400 border-b-2 border-emerald-400"
+                  : "text-zinc-500 hover:text-zinc-300"
                   }`}
               >
                 Invoices ({payments.length})
@@ -1331,8 +1419,8 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <button
                 onClick={() => setBillingSubTab("payments")}
                 className={`flex-1 pb-2 text-xs font-bold transition-colors relative ${billingSubTab === "payments"
-                    ? "text-blue-600 border-b-2 border-blue-600"
-                    : "text-slate-400 hover:text-slate-600"
+                  ? "text-emerald-400 border-b-2 border-emerald-400"
+                  : "text-zinc-500 hover:text-zinc-300"
                   }`}
               >
                 Payments
@@ -1340,15 +1428,15 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <button
                 onClick={() => setBillingSubTab("documents")}
                 className={`flex-1 pb-2 text-xs font-bold transition-colors relative ${billingSubTab === "documents"
-                    ? "text-blue-600 border-b-2 border-blue-600"
-                    : "text-slate-400 hover:text-slate-600"
+                  ? "text-emerald-400 border-b-2 border-emerald-400"
+                  : "text-zinc-500 hover:text-zinc-300"
                   }`}
               >
                 Documents
               </button>
             </div>
 
-            {/* DYNAMIC INVOICES LIST (Visible Borders) */}
+            {/* DYNAMIC INVOICES LIST */}
             {billingSubTab === "invoices" && (
               <div className="space-y-2.5">
                 {payments.map((payment) => {
@@ -1356,29 +1444,29 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   return (
                     <div
                       key={payment.id}
-                      className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all flex items-center justify-between gap-2"
+                      className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-sm hover:border-[#3f3f46] transition-all flex items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isPaid ? "bg-emerald-50 text-emerald-600 border border-emerald-200/50" : "bg-red-50 text-red-500 border border-red-200/50"
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isPaid ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/50" : "bg-red-950/60 text-red-400 border border-red-800/50"
                             }`}
                         >
                           <FileText className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-slate-900 truncate">
+                          <h4 className="text-xs font-bold text-white truncate">
                             {payment.invoiceNumber}
                           </h4>
-                          <p className="text-[10px] text-slate-500 truncate">
+                          <p className="text-[10px] text-zinc-400 truncate">
                             {payment.milestoneTitle}
                           </p>
                           <div className="flex items-center gap-1.5 mt-1">
                             {isPaid ? (
-                              <span className="inline-block bg-emerald-50 text-emerald-700 text-[9px] font-bold px-2 py-0.5 rounded border border-emerald-200/50">
+                              <span className="inline-block bg-emerald-950/60 text-emerald-400 text-[9px] font-bold px-2 py-0.5 rounded border border-emerald-800/50">
                                 Paid on {payment.paidDate || "Settled"}
                               </span>
                             ) : (
-                              <span className="inline-block bg-red-50 text-red-600 text-[9px] font-bold px-2 py-0.5 rounded border border-red-200/50">
+                              <span className="inline-block bg-red-950/60 text-red-400 text-[9px] font-bold px-2 py-0.5 rounded border border-red-800/50">
                                 Due {payment.dueDate}
                               </span>
                             )}
@@ -1388,28 +1476,27 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
 
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="text-right">
-                          <span className="text-xs sm:text-sm font-bold text-slate-900 block">
+                          <span className="text-xs sm:text-sm font-bold text-white block">
                             {formatINR(payment.amount)}
                           </span>
-                          {/* P1-5: Active Pay Now button on unpaid invoices */}
                           {!isPaid ? (
                             <button
                               onClick={() => handlePayClick(payment)}
-                              className="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold px-3 py-1.5 rounded-lg mt-1 active:scale-95 transition-all shadow-sm flex items-center gap-1.5"
+                              className="bg-white hover:bg-zinc-200 text-black text-[10px] font-extrabold px-3 py-1.5 rounded-lg mt-1 active:scale-95 transition-all shadow-sm flex items-center gap-1.5"
                             >
-                              <CreditCard className="w-3 h-3 text-white" />
+                              <CreditCard className="w-3 h-3 text-black" />
                               <span>Pay Now</span>
                             </button>
                           ) : (
                             <button
                               onClick={() => handlePayClick(payment)}
-                              className="bg-slate-100 hover:bg-slate-200 border border-slate-200/60 text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-lg mt-1 transition-colors"
+                              className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-zinc-300 text-[10px] font-bold px-2.5 py-1 rounded-lg mt-1 transition-colors"
                             >
                               View Receipt
                             </button>
                           )}
                         </div>
-                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                        <ChevronRight className="w-4 h-4 text-zinc-500" />
                       </div>
                     </div>
                   );
@@ -1418,274 +1505,162 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             )}
 
             {billingSubTab === "payments" && (
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm text-center space-y-2">
-                <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-                <h4 className="text-xs font-bold text-slate-900">Total Settled: {formatINR(totalPaid)}</h4>
-                <p className="text-[11px] text-slate-500">
+              <div className="bg-[#18181b] rounded-2xl p-4 sm:p-5 border border-[#27272a] shadow-sm text-center space-y-2">
+                <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+                <h4 className="text-xs font-bold text-white">Total Settled: {formatINR(totalPaid)}</h4>
+                <p className="text-[11px] text-zinc-400">
                   Payments verified and credited to OOMA LABS intelligent systems retainer escrow.
                 </p>
               </div>
             )}
 
             {billingSubTab === "documents" && (
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm text-center space-y-2">
-                <FileText className="w-8 h-8 text-blue-500 mx-auto" />
-                <h4 className="text-xs font-bold text-slate-900">Tax Documents & SOW Agreement</h4>
-                <p className="text-[11px] text-slate-500">
+              <div className="bg-[#18181b] rounded-2xl p-4 sm:p-5 border border-[#27272a] shadow-sm text-center space-y-2">
+                <FileText className="w-8 h-8 text-emerald-400 mx-auto" />
+                <h4 className="text-xs font-bold text-white">Tax Documents & SOW Agreement</h4>
+                <p className="text-[11px] text-zinc-400">
                   Master Services Agreement (MSA) signed Jan 08, 2025. 18% GST tax invoices available on request.
                 </p>
               </div>
             )}
 
-            {/* PAYMENT METHODS SECTION - 1:1 EXACT CLONE OF SCREENSHOT 3 */}
+            {/* PAYMENT METHODS SECTION */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-white">
                   Payment Methods
                 </h3>
-                <span className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <span className="text-[10px] font-bold text-amber-400 bg-amber-950/60 border border-amber-800/50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                   Online Gateway Coming Soon
                 </span>
               </div>
               <div className="grid grid-cols-4 gap-2 sm:gap-3">
-                {/* 1. UPI: Exact Dual-Triangle NPCI Glyphs (Green & Orange) */}
+                {/* 1. UPI */}
                 <button
                   type="button"
                   onClick={() => handlePayClick(pendingPayments[0] || payments[0], "upi")}
-                  className="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
+                  className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
                 >
                   <div className="w-8 h-8 flex items-center justify-center my-0.5">
                     <svg viewBox="0 0 32 32" className="w-6 h-6 transform group-hover:scale-110 transition-transform">
-                      {/* Left Triangle: Official NPCI Green */}
                       <path d="M12 3 L20 14 L4 28 Z" fill="#00A859" />
-                      {/* Right Triangle: Official NPCI Orange */}
                       <path d="M20 3 L28 14 L12 28 Z" fill="#F37021" />
                     </svg>
                   </div>
-                  <span className="text-[11px] font-bold text-slate-800 mt-1">UPI</span>
+                  <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">UPI</span>
                 </button>
 
-                {/* 2. NetBanking: Authentic Royal Blue Bank Pillars */}
+                {/* 2. NetBanking */}
                 <button
                   type="button"
                   onClick={() => handlePayClick(pendingPayments[0] || payments[0], "netbanking")}
-                  className="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
+                  className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
                 >
                   <div className="w-8 h-8 flex items-center justify-center my-0.5">
-                    <svg viewBox="0 0 24 24" className="w-6 h-6 fill-[#0052cc] transform group-hover:scale-110 transition-transform">
+                    <svg viewBox="0 0 24 24" className="w-6 h-6 fill-[#38bdf8] transform group-hover:scale-110 transition-transform">
                       <path d="M12 2L2 7v2h20V7L12 2zm-8 8v8h3v-8H4zm6 0v8h3v-8h-3zm6 0v8h3v-8h-3zm-14 10v2h20v-2H2z" />
                     </svg>
                   </div>
-                  <span className="text-[11px] font-bold text-slate-800 mt-1">NetBanking</span>
+                  <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">NetBanking</span>
                 </button>
 
-                {/* 3. NEFT / RTGS: Authentic Transfer Loop Badge in Emerald Green */}
+                {/* 3. NEFT / RTGS */}
                 <button
                   type="button"
                   onClick={() => handlePayClick(pendingPayments[0] || payments[0], "neft")}
-                  className="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
+                  className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
                 >
                   <div className="w-8 h-8 flex items-center justify-center my-0.5">
                     <svg
                       viewBox="0 0 24 24"
-                      className="w-6 h-6 fill-none stroke-[#00b074] stroke-[2.2] stroke-linecap-round stroke-linejoin-round transform group-hover:scale-110 transition-transform"
+                      className="w-6 h-6 fill-none stroke-[#34d399] stroke-[2.2] stroke-linecap-round stroke-linejoin-round transform group-hover:scale-110 transition-transform"
                     >
                       <rect x="3" y="4" width="18" height="16" rx="3" />
                       <path d="M16 9l-4-3-4 3" />
                       <path d="M8 15l4 3 4-3" />
                     </svg>
                   </div>
-                  <span className="text-[11px] font-bold text-slate-800 mt-1">NEFT / RTGS</span>
+                  <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">NEFT / RTGS</span>
                 </button>
 
-                {/* 4. Cards: Authentic Rounded Purple Credit Card Glyph */}
+                {/* 4. Cards */}
                 <button
                   type="button"
                   onClick={() => handlePayClick(pendingPayments[0] || payments[0], "card")}
-                  className="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
+                  className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
                 >
                   <div className="w-8 h-8 flex items-center justify-center my-0.5">
                     <svg
                       viewBox="0 0 24 24"
-                      className="w-6 h-6 fill-none stroke-[#7c3aed] stroke-[2.2] stroke-linecap-round stroke-linejoin-round transform group-hover:scale-110 transition-transform"
+                      className="w-6 h-6 fill-none stroke-[#c084fc] stroke-[2.2] stroke-linecap-round stroke-linejoin-round transform group-hover:scale-110 transition-transform"
                     >
                       <rect x="2" y="5" width="20" height="14" rx="3" />
                       <line x1="2" y1="10" x2="22" y2="10" />
-                      <circle cx="6" cy="15" r="1" fill="#7c3aed" />
+                      <circle cx="6" cy="15" r="1" fill="#c084fc" />
                     </svg>
                   </div>
-                  <span className="text-[11px] font-bold text-slate-800 mt-1">Cards</span>
+                  <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">Cards</span>
                 </button>
               </div>
             </div>
 
             {/* GST INVOICES BANNER */}
-            <div className="bg-[#f0fdf4] border border-emerald-300/80 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between shadow-sm">
+            <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-3.5 sm:p-4 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200">
+                <div className="w-8 h-8 rounded-xl bg-emerald-950/60 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-800">
                   <FileText className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-900">
+                  <h4 className="text-xs font-bold text-white">
                     GST Invoices
                   </h4>
-                  <p className="text-[10px] text-slate-600 leading-tight mt-0.5">
+                  <p className="text-[10px] text-zinc-400 leading-tight mt-0.5">
                     Invoices are automatically generated with 18% GST and sent to your registered email.
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-emerald-600 shrink-0" />
+              <ChevronRight className="w-4 h-4 text-emerald-400 shrink-0" />
             </div>
           </div>
         )}
 
         {/* =======================================================================
-            TAB 4: REWARDS / VIP PARTNER REWARDS (1:1 CLONE OF SCREENSHOT 4)
+            TAB 4: REWARDS / OOMA VIP CARD SHOWCASE & APPLE FITNESS REFERRALS
            ======================================================================= */}
         {activeTab === "rewards" && (
-          <div className="space-y-4 animate-in fade-in duration-150">
-            {/* Title & Subtitle */}
-            <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-tight">
-                VIP Partner Rewards
-              </h1>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Invite verified clients and unlock exclusive rewards.
-              </p>
-            </div>
-
-            {/* 0 OF 4 REFERRALS VERIFIED PROGRESS CARD (Dynamic) */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 space-y-2 transition-colors">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">
-                  {verifiedReferrals} of {requiredReferrals} referrals verified
-                </h3>
-                <span className="bg-blue-50 text-blue-600 text-xs font-bold px-2 py-0.5 rounded-full border border-blue-100">
-                  {referralPercent}%
-                </span>
-              </div>
-
-              <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200/60">
-                <div
-                  className="bg-blue-600 h-full rounded-full transition-all duration-500"
-                  style={{ width: `${referralPercent}%` }}
-                />
-              </div>
-
-              <p className="text-[11px] text-slate-500 font-medium">
-                Invite 4 verified clients to unlock your {formatINR(creditAmountINR)} reward.
-              </p>
-            </div>
-
-            {/* 4-STEP HORIZONTAL STEPPER */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm hover:border-slate-300 transition-colors">
-              <div className="relative flex items-center justify-between">
-                <div className="absolute top-3.5 left-4 right-4 h-0.5 bg-slate-200 -z-0" />
-
-                {[1, 2, 3, 4].map((step) => {
-                  const isReached = verifiedReferrals >= step;
-                  return (
-                    <div key={step} className="relative z-10 flex flex-col items-center text-center">
-                      <div
-                        className={`w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center ring-4 ring-white shadow-sm ${isReached ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-600"
-                          }`}
-                      >
-                        {isReached ? "✓" : step}
-                      </div>
-                      <span className="text-[10px] text-slate-500 font-medium mt-1.5">
-                        Client {step}
-                      </span>
-                      <span className="text-xs font-black text-slate-900 mt-0.5">
-                        {step * 25}%
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* VIP PARTNER REWARD CARD (P1-3 with Company Name & P2-4 Copy Code) */}
-            <PortalVipCard
-              verifiedCount={verifiedReferrals}
-              requiredCount={requiredReferrals}
-              cardholderName={clientUser?.name || "Client"}
+          rewardsSubView === "card" ? (
+            <OomaCardShowcaseView
+              verifiedReferrals={verifiedReferrals}
+              requiredReferrals={requiredReferrals}
+              creditAmountINR={creditAmountINR}
+              clientName={clientUser?.name || "Client"}
               companyName={clientUser?.company || activeProject.company}
               referralCode={referralCode}
-              isUnlocked={isCardUnlocked}
-              creditAmountINR={creditAmountINR}
-              onApplyCredit={() => setActiveTab("billing")}
+              isCardUnlocked={isCardUnlocked}
+              onGetStarted={() => handleSetRewardsSubView("invite")}
+              onSkip={() => setActiveTab("home")}
+              onOpenDetailsModal={() => setIsRewardsHowModalOpen(true)}
             />
-
-            {/* ACTION BUTTONS: Invite partners & Copy Code */}
-            <div className="flex gap-2.5">
-              <button
-                onClick={() => setInviteModalOpen(true)}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-3.5 px-4 rounded-xl shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
-              >
-                <Share2 className="w-4 h-4 stroke-[2.2]" />
-                <span>Invite Partners</span>
-              </button>
-              <button
-                onClick={() => handleCopyReferral(referralCode)}
-                className="flex-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 border border-amber-300 font-bold text-xs py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
-              >
-                {copiedCodeOnly ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-amber-600" />}
-                <span>{copiedCodeOnly ? "Code Copied!" : `Copy Code: ${referralCode}`}</span>
-              </button>
-            </div>
-
-            {/* LINK CARDS */}
-            <div className="space-y-2.5 pt-1">
-              <div
-                onClick={() =>
-                  toast.info(
-                    "Each referred client who engages with OOMA LABS unlocks ₹1,000 credit. After 4 verified referrals, your ₹4,000 VIP Card unlocks for instant invoice deduction!"
-                  )
-                }
-                className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
-                    <Gift className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">
-                      How rewards work?
-                    </h4>
-                    <p className="text-[10px] text-slate-500">
-                      Learn about eligibility, verification and payout.
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </div>
-
-              <div
-                onClick={() =>
-                  toast.info(
-                    "OOMA LABS Referral Policy: Verified enterprise referrals with discovery calls or advance fee deposits qualify. Payouts applied as direct invoice deduction or direct bank transfer."
-                  )
-                }
-                className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">
-                      Terms & Conditions
-                    </h4>
-                    <p className="text-[10px] text-slate-500">
-                      Read the full reward policy and eligibility criteria.
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </div>
-            </div>
-          </div>
+          ) : (
+            <AppleFitnessSharingView
+              verifiedReferrals={verifiedReferrals}
+              requiredReferrals={requiredReferrals}
+              creditAmountINR={creditAmountINR}
+              referralCode={referralCode}
+              referralPercent={referralPercent}
+              isCardUnlocked={isCardUnlocked}
+              clientName={clientUser?.name || "Client"}
+              companyName={clientUser?.company || activeProject.company}
+              onOpenInviteModal={() => setInviteModalOpen(true)}
+              onOpenHowModal={() => setIsRewardsHowModalOpen(true)}
+              onOpenTermsModal={() => setIsRewardsTermsModalOpen(true)}
+              onApplyCredit={() => setActiveTab("billing")}
+              handleCopyReferral={handleCopyReferral}
+              copiedLink={copiedLink}
+              onBackToCard={() => handleSetRewardsSubView("card")}
+            />
+          )
         )}
 
         {/* =======================================================================
@@ -1695,10 +1670,10 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           <div className="space-y-4 animate-in fade-in duration-150">
             {/* Title & Subtitle */}
             <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-tight">
+              <h1 className="text-2xl font-black text-white tracking-tight leading-tight">
                 Team & Support
               </h1>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
+              <p className="text-xs text-zinc-400 font-medium mt-0.5">
                 Direct team access, project actions, and dedicated support.
               </p>
             </div>
@@ -1706,80 +1681,81 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             {/* RECENT ACTIVITY */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-white">
                   Recent Activity
                 </h3>
-                <span className="text-xs font-semibold text-blue-600">
+                <span className="text-xs font-semibold text-emerald-400">
                   View All &gt;
                 </span>
               </div>
 
-              <div className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 space-y-3 transition-colors">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs">
-                      <Check className="w-3.5 h-3.5" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-900">Stage {Math.max(1, completedMilestones)} completed</div>
-                      <div className="text-[10px] text-slate-400">UI/UX design and prototypes approved</div>
-                    </div>
+              <div className="bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] space-y-3 transition-colors">
+                {dynamicActivities.length === 0 ? (
+                  <div className="py-3 text-center space-y-1">
+                    <div className="text-xs font-bold text-zinc-200">No activity logged yet</div>
+                    <div className="text-[10px] text-zinc-500">Team sprints and milestones will appear here in real-time.</div>
                   </div>
-                  <span className="text-[10px] text-slate-400 font-medium">Jan 10</span>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs">
-                      <MessageSquare className="w-3.5 h-3.5" />
+                ) : (
+                  dynamicActivities.slice(0, 3).map((act) => (
+                    <div key={act.id} className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-xs shrink-0 ${act.icon === "check"
+                            ? "bg-emerald-500 text-black"
+                            : act.icon === "message"
+                              ? "bg-purple-600 text-white"
+                              : act.icon === "invoice"
+                                ? "bg-amber-500 text-black"
+                                : "bg-sky-600 text-white"
+                            }`}
+                        >
+                          {act.icon === "check" && <Check className="w-3.5 h-3.5" />}
+                          {act.icon === "message" && <MessageSquare className="w-3.5 h-3.5" />}
+                          {act.icon === "invoice" && <FileText className="w-3.5 h-3.5" />}
+                          {act.icon === "url" && <Globe className="w-3.5 h-3.5" />}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate">{act.title}</div>
+                          <div className="text-[10px] text-zinc-400 truncate">{act.desc}</div>
+                        </div>
+                      </div>
+                      <span className="text-[10px] text-zinc-500 font-medium shrink-0">{act.date}</span>
                     </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-900">New message from Engineering</div>
-                      <div className="text-[10px] text-slate-400">Build deployment link shared</div>
-                    </div>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-medium">Jan 09</span>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-xs">
-                      <FileText className="w-3.5 h-3.5" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-900">Invoice {payments[1]?.invoiceNumber || "INV-004"} generated</div>
-                      <div className="text-[10px] text-slate-400">{payments[1]?.milestoneTitle || "Milestone 4: Testing"}</div>
-                    </div>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-medium">Jan 08</span>
-                </div>
+                  ))
+                )}
               </div>
             </div>
 
             {/* QUICK ACTIONS 2x2 GRID */}
             <div className="space-y-2 pt-1">
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-white">
                 Quick Actions
               </h3>
               <div className="grid grid-cols-2 gap-2.5">
                 <a
-                  href={primaryLiveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-[#eff6ff] hover:bg-[#dbeafe] rounded-2xl p-3.5 border border-blue-200 shadow-sm hover:border-blue-300 flex flex-col justify-between transition-all active:scale-[0.98]"
+                  href={primaryLiveUrl || "#"}
+                  target={primaryLiveUrl ? "_blank" : undefined}
+                  rel={primaryLiveUrl ? "noopener noreferrer" : undefined}
+                  onClick={(e) => {
+                    if (!primaryLiveUrl) {
+                      e.preventDefault();
+                      toast.info("Live deployment environment is being provisioned by our DevOps team.");
+                    }
+                  }}
+                  className="bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between transition-all active:scale-[0.98]"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+                    <div className="w-8 h-8 rounded-xl bg-sky-950/60 text-sky-400 border border-sky-800/50 flex items-center justify-center shadow-sm">
                       <Globe className="w-4 h-4" />
                     </div>
-                    <ChevronRight className="w-4 h-4 text-blue-400" />
+                    <ChevronRight className="w-4 h-4 text-zinc-500" />
                   </div>
                   <div className="mt-3">
-                    <span className="text-xs font-bold text-slate-900 block">
+                    <span className="text-xs font-bold text-white block">
                       Launch App
                     </span>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">
-                      Open live application
+                    <span className="text-[10px] text-zinc-400 block mt-0.5">
+                      {primaryLiveUrl ? "Open live application" : "Deployment in progress"}
                     </span>
                   </div>
                 </a>
@@ -1788,118 +1764,123 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   href="https://wa.me/919849021345?text=Hi%20Arjun,%20checking%20in%20from%20OOMA%20LABS%20Hub."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-[#f0fdf4] hover:bg-[#dcfce7] rounded-2xl p-3.5 border border-emerald-200 shadow-sm hover:border-emerald-300 flex flex-col justify-between transition-all active:scale-[0.98]"
+                  className="bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between transition-all active:scale-[0.98]"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-950/60 text-emerald-400 border border-emerald-800/50 flex items-center justify-center shadow-sm">
                       <MessageSquare className="w-4 h-4" />
                     </div>
-                    <ChevronRight className="w-4 h-4 text-emerald-400" />
+                    <ChevronRight className="w-4 h-4 text-zinc-500" />
                   </div>
                   <div className="mt-3">
-                    <span className="text-xs font-bold text-slate-900 block">
+                    <span className="text-xs font-bold text-white block">
                       WhatsApp
                     </span>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                    <span className="text-[10px] text-zinc-400 block mt-0.5">
                       Chat with team
                     </span>
                   </div>
                 </a>
 
-                <div
+                <button
+                  type="button"
                   onClick={() => setTeamDiscussionOpen(true)}
-                  className="bg-[#faf5ff] hover:bg-[#f3e8ff] rounded-2xl p-3.5 border border-purple-200 shadow-sm hover:border-purple-300 flex flex-col justify-between cursor-pointer transition-all active:scale-[0.98]"
+                  className="w-full text-left bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between cursor-pointer transition-all active:scale-[0.98]"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-sm">
+                    <div className="w-8 h-8 rounded-xl bg-purple-950/60 text-purple-400 border border-purple-800/50 flex items-center justify-center shadow-sm">
                       <MessageSquare className="w-4 h-4" />
                     </div>
-                    <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded-full">
+                    <span className="text-[10px] font-bold text-purple-400 bg-purple-950/80 border border-purple-800/60 px-1.5 py-0.5 rounded-full">
                       {activeProject.comments?.length || 0}
                     </span>
                   </div>
                   <div className="mt-3">
-                    <span className="text-xs font-bold text-slate-900 block">
+                    <span className="text-xs font-bold text-white block">
                       Team Discussion
                     </span>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                    <span className="text-[10px] text-zinc-400 block mt-0.5">
                       Chat with Team
                     </span>
                   </div>
-                </div>
+                </button>
 
-                <div
+                <button
+                  type="button"
                   onClick={() => setActiveTab("billing")}
-                  className="bg-[#fffbeb] hover:bg-[#fef3c7] rounded-2xl p-3.5 border border-amber-200 shadow-sm hover:border-amber-300 flex flex-col justify-between cursor-pointer transition-all active:scale-[0.98]"
+                  className="w-full text-left bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between cursor-pointer transition-all active:scale-[0.98]"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
+                    <div className="w-8 h-8 rounded-xl bg-amber-950/60 text-amber-400 border border-amber-800/50 flex items-center justify-center shadow-sm">
                       <FileText className="w-4 h-4" />
                     </div>
-                    <ChevronRight className="w-4 h-4 text-amber-400" />
+                    <ChevronRight className="w-4 h-4 text-zinc-500" />
                   </div>
                   <div className="mt-3">
-                    <span className="text-xs font-bold text-slate-900 block">
+                    <span className="text-xs font-bold text-white block">
                       View Invoices
                     </span>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                    <span className="text-[10px] text-zinc-400 block mt-0.5">
                       Check & pay invoices
                     </span>
                   </div>
-                </div>
+                </button>
               </div>
             </div>
 
             {/* INTERACTIVE LIST CARDS */}
             <div className="space-y-2 pt-1">
               {/* Project Team */}
-              <div
+              <button
+                type="button"
                 onClick={() =>
                   toast.info("Engineering Team: Arjun Mehta (Lead Architect), Sneha Rao (Fullstack), Vikram Joshi (DevOps)")
                 }
-                className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
+                className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700">
                     <Users className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900">Project Team</h4>
-                    <p className="text-[10px] text-slate-500">Contact your dedicated team.</p>
+                    <h4 className="text-xs font-bold text-white">Project Team</h4>
+                    <p className="text-[10px] text-zinc-400">Contact your dedicated team.</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="flex -space-x-2 overflow-hidden">
-                    <WhatsAppAvatar sizeClassName="inline-block h-6 w-6" className="ring-2 ring-white shrink-0" alt="Lead Architect" />
-                    <WhatsAppAvatar sizeClassName="inline-block h-6 w-6" className="ring-2 ring-white shrink-0" alt="Fullstack Engineer" />
-                    <WhatsAppAvatar sizeClassName="inline-block h-6 w-6" className="ring-2 ring-white shrink-0" alt="DevOps Specialist" />
+                    <WhatsAppAvatar sizeClassName="inline-block h-6 w-6" className="ring-2 ring-zinc-900 shrink-0" alt="Lead Architect" />
+                    <WhatsAppAvatar sizeClassName="inline-block h-6 w-6" className="ring-2 ring-zinc-900 shrink-0" alt="Fullstack Engineer" />
+                    <WhatsAppAvatar sizeClassName="inline-block h-6 w-6" className="ring-2 ring-zinc-900 shrink-0" alt="DevOps Specialist" />
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
-              </div>
+              </button>
 
               {/* Key Dates */}
-              <div
+              <button
+                type="button"
                 onClick={() => setActiveTab("stages")}
-                className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
+                className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700">
                     <Calendar className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900">Key Dates</h4>
-                    <p className="text-[10px] text-slate-500">Target Completion</p>
+                    <h4 className="text-xs font-bold text-white">Key Dates</h4>
+                    <p className="text-[10px] text-zinc-400">Target Completion</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-slate-900">{currentStageTarget}</span>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <span className="text-xs font-bold text-white">{currentStageTarget}</span>
+                  <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
-              </div>
+              </button>
 
               {/* Support & Engineering Tickets */}
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   if (onOpenTicketModal) {
                     onOpenTicketModal();
@@ -1907,29 +1888,30 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     window.open("https://wa.me/919849021345?text=Hi%20OOMA%20LABS%20Support,%20I%20need%20assistance%20with%20my%20project.", "_blank");
                   }
                 }}
-                className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
+                className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700">
                     <Headphones className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="text-xs font-bold text-slate-900">Engineering Support & Tickets</h4>
+                      <h4 className="text-xs font-bold text-white">Engineering Support & Tickets</h4>
                       {activeProject.supportTickets?.length > 0 && (
-                        <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-1.5 py-0.2 rounded-full">
+                        <span className="text-[10px] bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 font-bold px-1.5 py-0.2 rounded-full">
                           {activeProject.supportTickets.length}
                         </span>
                       )}
                     </div>
-                    <p className="text-[10px] text-slate-500">Raise bugs, change requests, or track active tickets</p>
+                    <p className="text-[10px] text-zinc-400">Raise bugs, change requests, or track active tickets</p>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </div>
+                <ChevronRight className="w-4 h-4 text-zinc-500" />
+              </button>
 
               {/* Rate Engineering Team & Feedback */}
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   if (onOpenRatingModal) {
                     onOpenRatingModal();
@@ -1937,127 +1919,134 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     toast.success("Thank you for your feedback! You can rate the delivery anytime.");
                   }
                 }}
-                className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
+                className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+                  <div className="w-9 h-9 rounded-xl bg-amber-950/60 text-amber-400 flex items-center justify-center shrink-0 border border-amber-800/50">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900">Rate Engineering Team & Quality</h4>
-                    <p className="text-[10px] text-slate-500">Submit official CSAT rating for Lead Architect & Team</p>
+                    <h4 className="text-xs font-bold text-white">Rate Engineering Team & Quality</h4>
+                    <p className="text-[10px] text-zinc-400">Submit official CSAT rating for Lead Architect & Team</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                    5.0 ★
+                  <span className="text-[10px] font-bold text-amber-400 bg-amber-950/80 px-2 py-0.5 rounded-full border border-amber-800/60">
+                    {activeProject.ratings && activeProject.ratings.length > 0
+                      ? `${(activeProject.ratings.reduce((acc, r) => acc + (r.overallScore || 5), 0) / activeProject.ratings.length).toFixed(1)} ★`
+                      : "Rate Now"}
                   </span>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
-              </div>
+              </button>
 
               {/* About This Project */}
-              <div
+              <button
+                type="button"
                 onClick={() =>
                   toast.info(
                     `${activeProject.title}: Dedicated SOW tier "${activeProject.tier || "Strategic"}". Built by OOMA LABS engineering team.`
                   )
                 }
-                className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-slate-300 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
+                className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700">
                     <Info className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900">About This Project</h4>
-                    <p className="text-[10px] text-slate-500 line-clamp-1">
-                      {activeProject.summary || "Enterprise logistics platform tracking..."}
+                    <h4 className="text-xs font-bold text-white">About This Project</h4>
+                    <p className="text-[10px] text-zinc-400 line-clamp-1">
+                      {activeProject.summary || "Dedicated custom software build by OOMA LABS."}
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </div>
+                <ChevronRight className="w-4 h-4 text-zinc-500" />
+              </button>
             </div>
           </div>
         )}
       </main>
 
       {/* =========================================================================
-          FLOATING BLUE CHATBOT BUTTON (Fixed bottom-right above bottom nav on mobile, bottom-6 on desktop)
+          FLOATING PURPLE GRADIENT CHATBOT BUTTON
          ========================================================================= */}
       <button
         onClick={() => setAiChatOpen(true)}
-        className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-40 w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/40 flex items-center justify-center hover:bg-blue-700 active:scale-95 transition-all"
+        className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-40 w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-gradient-to-r from-[#AA34F8] to-[#DC33CE] text-white shadow-xl shadow-purple-500/30 flex items-center justify-center hover:opacity-95 active:scale-95 transition-all"
         title="OOMA LABS AI Assistant"
       >
         <Bot className="w-6 h-6 lg:w-7 lg:h-7" />
       </button>
 
       {/* =========================================================================
-          BOTTOM STICKY NAVIGATION BAR - 1:1 CLONE (MOBILE ONLY, lg:hidden)
+          BOTTOM STICKY NAVIGATION BAR (MOBILE ONLY, lg:hidden)
           Home, Stages, Billing, Rewards, Hub
-          Active: Blue icon, Blue label, Blue indicator dot below
          ========================================================================= */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(0,0,0,0.03)] max-w-xl mx-auto lg:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#121316]/95 border-t border-[#27272a] backdrop-blur-md px-2 py-1.5 flex items-center justify-around max-w-xl mx-auto lg:hidden shadow-xl">
         {/* Tab 1: Home */}
         <button
           onClick={() => setActiveTab("home")}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "home" ? "text-blue-600 font-bold" : "text-slate-500 hover:text-slate-800 font-medium"
+          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "home" ? "text-emerald-400 font-bold" : "text-zinc-400 hover:text-white font-medium"
             }`}
         >
           <Home className={`w-5 h-5 ${activeTab === "home" ? "stroke-[2.5]" : "stroke-[1.8]"}`} />
           <span className="text-[10px] mt-0.5 tracking-tight">Home</span>
-          {activeTab === "home" && <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-0.5" />}
+          {activeTab === "home" && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-0.5" />}
         </button>
 
         {/* Tab 2: Stages */}
         <button
           onClick={() => setActiveTab("stages")}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "stages" ? "text-blue-600 font-bold" : "text-slate-500 hover:text-slate-800 font-medium"
+          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "stages" ? "text-emerald-400 font-bold" : "text-zinc-400 hover:text-white font-medium"
             }`}
         >
           <Layers className={`w-5 h-5 ${activeTab === "stages" ? "stroke-[2.5]" : "stroke-[1.8]"}`} />
           <span className="text-[10px] mt-0.5 tracking-tight">Stages</span>
-          {activeTab === "stages" && <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-0.5" />}
+          {activeTab === "stages" && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-0.5" />}
         </button>
 
         {/* Tab 3: Billing */}
         <button
           onClick={() => setActiveTab("billing")}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "billing" ? "text-blue-600 font-bold" : "text-slate-500 hover:text-slate-800 font-medium"
+          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "billing" ? "text-emerald-400 font-bold" : "text-zinc-400 hover:text-white font-medium"
             }`}
         >
           <div className="relative">
             <CreditCard className={`w-5 h-5 ${activeTab === "billing" ? "stroke-[2.5]" : "stroke-[1.8]"}`} />
             {pendingPayments.length > 0 && (
-              <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber-500" />
+              <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber-400" />
             )}
           </div>
           <span className="text-[10px] mt-0.5 tracking-tight">Billing</span>
-          {activeTab === "billing" && <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-0.5" />}
+          {activeTab === "billing" && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-0.5" />}
         </button>
 
-        {/* Tab 4: Rewards */}
+        {/* Tab 4: Sharing / Rewards (Apple Fitness 1:1) */}
         <button
           onClick={() => setActiveTab("rewards")}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "rewards" ? "text-blue-600 font-bold" : "text-slate-500 hover:text-slate-800 font-medium"
+          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "rewards"
+            ? "text-[#30D158] font-bold"
+            : "text-zinc-400 hover:text-white font-medium"
             }`}
         >
-          <Gift className={`w-5 h-5 ${activeTab === "rewards" ? "stroke-[2.5]" : "stroke-[1.8]"}`} />
-          <span className="text-[10px] mt-0.5 tracking-tight">Rewards</span>
-          {activeTab === "rewards" && <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-0.5" />}
+          <Users
+            className={`w-5 h-5 ${activeTab === "rewards" ? "stroke-[2.5] text-[#30D158]" : "stroke-[1.8]"
+              }`}
+          />
+          <span className="text-[10px] mt-0.5 tracking-tight">Sharing</span>
+          {activeTab === "rewards" && <span className="w-1.5 h-1.5 rounded-full bg-[#30D158] mt-0.5" />}
         </button>
 
         {/* Tab 5: Support */}
         <button
           onClick={() => setActiveTab("hub")}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "hub" ? "text-blue-600 font-bold" : "text-slate-500 hover:text-slate-800 font-medium"
+          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "hub" ? "text-emerald-400 font-bold" : "text-zinc-400 hover:text-white font-medium"
             }`}
         >
           <Headphones className={`w-5 h-5 ${activeTab === "hub" ? "stroke-[2.5]" : "stroke-[1.8]"}`} />
           <span className="text-[10px] mt-0.5 tracking-tight">Support</span>
-          {activeTab === "hub" && <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-0.5" />}
+          {activeTab === "hub" && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-0.5" />}
         </button>
       </nav>
 
@@ -2065,38 +2054,38 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           HAMBURGER / CLIENT DRAWER MODAL
          ========================================================================= */}
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-        <DialogContent className="max-w-xs sm:max-w-sm rounded-3xl p-5 bg-white text-slate-900 border border-slate-200 shadow-2xl max-h-[92vh] flex flex-col">
+        <DialogContent className="max-w-xs sm:max-w-sm rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl max-h-[92vh] flex flex-col">
           {/* Header */}
-          <DialogHeader className="text-left space-y-1 pb-2 border-b border-slate-100 shrink-0">
+          <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a] shrink-0">
             <div className="flex items-center justify-between">
-              <OomaLogo variant="light" size="sm" subtitle="CLIENT WORKSPACE" />
+              <OomaLogo variant="dark" size="sm" subtitle="CLIENT WORKSPACE" />
             </div>
-            <DialogTitle className="text-base font-black text-slate-900">
+            <DialogTitle className="text-base font-black text-white">
               Workspace & Navigation
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-zinc-400">
               {clientUser?.name} · {clientUser?.company || activeProject.company}
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4 pt-2 pr-1">
             {/* 1. Client Identity Card */}
-            <div className="bg-slate-50 p-3 rounded-2xl flex items-center gap-3 border border-slate-200/80 shadow-2xs">
+            <div className="bg-[#121316] p-3 rounded-2xl flex items-center gap-3 border border-[#27272a] shadow-sm">
               <WhatsAppAvatar
                 src={clientUser?.avatar}
                 alt="Client"
                 sizeClassName="w-10 h-10"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-900 truncate">{clientUser?.name}</div>
-                <div className="text-[11px] text-slate-500 truncate">{clientUser?.email}</div>
-                <div className="text-[10px] text-blue-600 font-semibold truncate">{clientUser?.company || activeProject.company}</div>
+                <div className="text-xs font-bold text-white truncate">{clientUser?.name}</div>
+                <div className="text-[11px] text-zinc-400 truncate">{clientUser?.email}</div>
+                <div className="text-[10px] text-emerald-400 font-semibold truncate">{clientUser?.company || activeProject.company}</div>
               </div>
             </div>
 
             {/* 2. Active Project Status & Switcher */}
             <div className="space-y-1.5">
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
                 {clientRelatedProjects.length > 1 ? "Your Projects" : "Current Project"}
               </div>
 
@@ -2113,8 +2102,8 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                           toast.success(`Switched to ${proj.title}`);
                         }}
                         className={`w-full p-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-colors ${isSelected
-                            ? "bg-blue-600 text-white font-bold shadow-xs"
-                            : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/60"
+                          ? "bg-[#27272a] text-emerald-400 font-bold border border-emerald-500/40 shadow-xs"
+                          : "bg-[#121316] text-zinc-300 hover:bg-[#27272a] border border-[#27272a]"
                           }`}
                       >
                         <span className="truncate">{proj.title}</span>
@@ -2124,15 +2113,15 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200/70 text-left space-y-1.5">
+                <div className="p-3 rounded-2xl bg-[#121316] border border-[#27272a] text-left space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-blue-950 truncate max-w-[180px]">{activeProject.title}</span>
-                    <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded-full">{activeProject.overallProgress}%</span>
+                    <span className="text-xs font-bold text-white truncate max-w-[180px]">{activeProject.title}</span>
+                    <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/80 px-1.5 py-0.2 rounded-full border border-emerald-800/50">{activeProject.overallProgress}%</span>
                   </div>
-                  <div className="w-full bg-blue-200/60 h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-blue-600 h-full rounded-full transition-all duration-500" style={{ width: `${overallProgress}%` }} />
+                  <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
+                    <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500" style={{ width: `${overallProgress}%` }} />
                   </div>
-                  <span className="text-[10px] text-blue-700 font-medium block">
+                  <span className="text-[10px] text-zinc-400 font-medium block">
                     Stage {currentStageIdx + 1}: {currentStageName}
                   </span>
                 </div>
@@ -2141,14 +2130,14 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
 
             {/* 3. Main Portal Navigation Jump Links */}
             <div className="space-y-1">
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+              <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
                 Portal Sections
               </div>
               {[
                 { key: "home" as MobileTabKey, label: "Overview & Metrics", icon: Home },
                 { key: "stages" as MobileTabKey, label: "Sprint Stages", icon: Layers, badge: `${completedMilestones}/${totalMilestones}` },
                 { key: "billing" as MobileTabKey, label: "Billing & Invoices", icon: CreditCard, badge: pendingPayments.length > 0 ? "Due" : undefined },
-                { key: "rewards" as MobileTabKey, label: "VIP Partner Rewards", icon: Gift, badge: "₹4,000" },
+                { key: "rewards" as MobileTabKey, label: "VIP Partner Rewards", icon: Gift, badge: "₹5,000" },
                 { key: "hub" as MobileTabKey, label: "Team & Support", icon: Headphones },
               ].map(({ key, label, icon: ItemIcon, badge }) => {
                 const isActive = activeTab === key;
@@ -2160,16 +2149,16 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                       setMenuOpen(false);
                     }}
                     className={`w-full p-2 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-colors ${isActive
-                        ? "bg-slate-100 text-blue-700 font-bold"
-                        : "text-slate-700 hover:bg-slate-50"
+                      ? "bg-[#27272a] text-white font-bold border border-[#3f3f46]"
+                      : "text-zinc-400 hover:text-white hover:bg-zinc-800/50"
                       }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <ItemIcon className={`w-4 h-4 ${isActive ? "text-blue-600" : "text-slate-400"}`} />
+                      <ItemIcon className={`w-4 h-4 ${isActive ? "text-emerald-400" : "text-zinc-500"}`} />
                       <span>{label}</span>
                     </div>
                     {badge && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">
+                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-300">
                         {badge}
                       </span>
                     )}
@@ -2179,8 +2168,8 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             </div>
 
             {/* 4. Quick Actions */}
-            <div className="space-y-1 pt-1 border-t border-slate-100">
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+            <div className="space-y-1 pt-1 border-t border-[#27272a]">
+              <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
                 Quick Actions
               </div>
 
@@ -2190,13 +2179,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     window.open(primaryLiveUrl, "_blank");
                     setMenuOpen(false);
                   }}
-                  className="w-full p-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-between transition-colors"
+                  className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Globe className="w-4 h-4 text-emerald-600" />
+                    <Globe className="w-4 h-4 text-emerald-400" />
                     <span>Launch Live App</span>
                   </div>
-                  <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+                  <ExternalLink className="w-3.5 h-3.5 text-zinc-500" />
                 </button>
               )}
 
@@ -2205,13 +2194,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   setMenuOpen(false);
                   if (onOpenTicketModal) onOpenTicketModal();
                 }}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-between transition-colors"
+                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <Headphones className="w-4 h-4 text-blue-600" />
+                  <Headphones className="w-4 h-4 text-emerald-400" />
                   <span>Support Desk & Tickets</span>
                 </div>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
               </button>
 
               <button
@@ -2219,13 +2208,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   setMenuOpen(false);
                   setTeamDiscussionOpen(true);
                 }}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-between transition-colors"
+                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <MessageSquare className="w-4 h-4 text-purple-600" />
+                  <MessageSquare className="w-4 h-4 text-purple-400" />
                   <span>Chat with Engineering</span>
                 </div>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
               </button>
 
               <a
@@ -2233,13 +2222,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMenuOpen(false)}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-between transition-colors"
+                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <PhoneCall className="w-4 h-4 text-emerald-600" />
+                  <PhoneCall className="w-4 h-4 text-emerald-400" />
                   <span>WhatsApp Lead Architect</span>
                 </div>
-                <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+                <ExternalLink className="w-3.5 h-3.5 text-zinc-500" />
               </a>
 
               <button
@@ -2247,42 +2236,42 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   setMenuOpen(false);
                   if (onOpenRatingModal) onOpenRatingModal();
                 }}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-between transition-colors"
+                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <Star className="w-4 h-4 text-amber-500" />
+                  <Star className="w-4 h-4 text-amber-400" />
                   <span>Rate Team & Quality</span>
                 </div>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
               </button>
             </div>
 
             {/* 5. Agency Scope & Admin */}
-            <div className="space-y-1 pt-1 border-t border-slate-100">
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+            <div className="space-y-1 pt-1 border-t border-[#27272a]">
+              <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
                 Workspace & Scope
               </div>
 
               <Link
                 to="/free-quotation"
                 onClick={() => setMenuOpen(false)}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-between transition-colors"
+                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <Sparkles className="w-4 h-4 text-blue-600" />
+                  <Sparkles className="w-4 h-4 text-emerald-400" />
                   <span>Request New Scope / AI SOW</span>
                 </div>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
               </Link>
 
               {clientUser?.portalRole === "admin" && (
                 <Link
                   to="/portal/admin"
                   onClick={() => setMenuOpen(false)}
-                  className="w-full p-2 rounded-xl text-left text-xs font-semibold text-purple-700 hover:bg-purple-50 flex items-center justify-between transition-colors"
+                  className="w-full p-2 rounded-xl text-left text-xs font-semibold text-purple-400 hover:text-purple-300 hover:bg-[#27272a] flex items-center justify-between transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Building className="w-4 h-4 text-purple-600" />
+                    <Building className="w-4 h-4 text-purple-400" />
                     <span>Admin Manager & Live Sync</span>
                   </div>
                   <ChevronRight className="w-3.5 h-3.5 text-purple-400" />
@@ -2292,13 +2281,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <Link
                 to="/"
                 onClick={() => setMenuOpen(false)}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center justify-between transition-colors"
+                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-400 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <Globe className="w-4 h-4 text-slate-400" />
+                  <Globe className="w-4 h-4 text-zinc-500" />
                   <span>Visit OOMA LABS Site</span>
                 </div>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
               </Link>
             </div>
 
@@ -2310,7 +2299,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 toast.info("Signed out of client workspace");
                 navigate("/portal/login");
               }}
-              className="w-full py-2.5 px-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 font-bold text-xs flex items-center justify-center gap-2 transition-colors border border-red-100 mt-2 shrink-0 cursor-pointer"
+              className="w-full py-2.5 px-3 rounded-xl bg-red-950/40 text-red-400 hover:bg-red-900/50 hover:text-red-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors border border-red-800/50 mt-2 shrink-0 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Sign Out</span>
@@ -2323,14 +2312,14 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           NATIVE ACTIONABLE NOTIFICATIONS MODAL (HYPERLINK NAVIGATION)
          ========================================================================= */}
       <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
-        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-white text-slate-900 border border-slate-200 shadow-2xl max-h-[85vh] flex flex-col">
-          <DialogHeader className="text-left space-y-1 pb-3 border-b border-slate-100 shrink-0">
+        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader className="text-left space-y-1 pb-3 border-b border-[#27272a] shrink-0">
             <div className="flex items-center justify-between">
-              <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-                <Bell className="w-4 h-4 text-blue-600" />
+              <DialogTitle className="text-base font-black text-white flex items-center gap-2">
+                <Bell className="w-4 h-4 text-emerald-400" />
                 <span>Notifications</span>
                 {unreadCount > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-950/80 text-red-400 border border-red-800/60">
                     {unreadCount} new
                   </span>
                 )}
@@ -2338,14 +2327,14 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               {unreadCount > 0 && (
                 <button
                   onClick={markAllNotificationsAsRead}
-                  className="text-[11px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 hover:underline transition-colors cursor-pointer"
+                  className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 hover:underline transition-colors cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   <span>Mark all read</span>
                 </button>
               )}
             </div>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-zinc-400">
               Click any notification to navigate directly to that section.
             </DialogDescription>
           </DialogHeader>
@@ -2353,12 +2342,12 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           {/* Actionable Notification Feed */}
           <div className="space-y-2 pt-2 flex-1 overflow-y-auto pr-1">
             {notificationsList.length === 0 ? (
-              <div className="py-12 flex flex-col items-center justify-center text-center space-y-2 text-slate-400">
-                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+              <div className="py-12 flex flex-col items-center justify-center text-center space-y-2 text-zinc-500">
+                <div className="w-12 h-12 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400">
                   <Check className="w-6 h-6 stroke-[2.5]" />
                 </div>
-                <p className="text-xs font-semibold text-slate-700">All caught up!</p>
-                <p className="text-[11px] text-slate-400">You don't have any pending alerts right now.</p>
+                <p className="text-xs font-semibold text-zinc-300">All caught up!</p>
+                <p className="text-[11px] text-zinc-500">You don't have any pending alerts right now.</p>
               </div>
             ) : (
               notificationsList.map((notif) => {
@@ -2382,14 +2371,14 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                       }
                     }}
                     className={`group w-full p-3 sm:p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 relative select-none ${isRead
-                        ? "bg-slate-50/70 hover:bg-slate-100/80 border-slate-200/80 text-slate-700 opacity-90"
-                        : "bg-blue-50/40 hover:bg-blue-50/80 border-blue-200 text-slate-900 shadow-xs"
+                      ? "bg-[#121316] hover:bg-[#27272a] border-[#27272a] text-zinc-300 opacity-90"
+                      : "bg-[#18181b] hover:bg-[#27272a] border-emerald-500/40 text-white shadow-sm"
                       }`}
                   >
-                    {/* Unread blue dot */}
+                    {/* Unread emerald dot */}
                     {!isRead && (
                       <span
-                        className="absolute top-3 right-3 w-2 h-2 rounded-full bg-blue-600 ring-2 ring-white"
+                        className="absolute top-3 right-3 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#18181b]"
                         title="Unread"
                       />
                     )}
@@ -2397,14 +2386,14 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     {/* Icon container */}
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border mt-0.5 ${notif.type === "billing"
-                          ? "bg-amber-100/80 text-amber-700 border-amber-200"
-                          : notif.type === "stage"
-                            ? "bg-blue-100/80 text-blue-700 border-blue-200"
-                            : notif.type === "message"
-                              ? "bg-purple-100/80 text-purple-700 border-purple-200"
-                              : notif.type === "reward"
-                                ? "bg-emerald-100/80 text-emerald-700 border-emerald-200"
-                                : "bg-sky-100/80 text-sky-700 border-sky-200"
+                        ? "bg-amber-950/60 text-amber-400 border-amber-800/50"
+                        : notif.type === "stage"
+                          ? "bg-teal-950/60 text-teal-300 border-teal-800/50"
+                          : notif.type === "message"
+                            ? "bg-purple-950/60 text-purple-400 border-purple-800/50"
+                            : notif.type === "reward"
+                              ? "bg-emerald-950/60 text-emerald-400 border-emerald-800/50"
+                              : "bg-sky-950/60 text-sky-400 border-sky-800/50"
                         }`}
                     >
                       <IconComponent className="w-4 h-4" />
@@ -2418,18 +2407,18 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                         >
                           {notif.badge}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-medium">
+                        <span className="text-[10px] text-zinc-500 font-medium">
                           {notif.time}
                         </span>
                       </div>
                       <h4
-                        className={`text-xs font-bold truncate group-hover:text-blue-600 transition-colors flex items-center gap-1 ${isRead ? "text-slate-800" : "text-slate-950 font-black"
+                        className={`text-xs font-bold truncate group-hover:text-emerald-400 transition-colors flex items-center gap-1 ${isRead ? "text-zinc-300" : "text-white font-black"
                           }`}
                       >
                         <span>{notif.title}</span>
-                        <ChevronRight className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all text-blue-600 inline" />
+                        <ChevronRight className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all text-emerald-400 inline" />
                       </h4>
-                      <p className="text-[11px] text-slate-500 leading-snug mt-0.5 line-clamp-2">
+                      <p className="text-[11px] text-zinc-400 leading-snug mt-0.5 line-clamp-2">
                         {notif.description}
                       </p>
                     </div>
@@ -2445,28 +2434,28 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           ENGINEERING LOG MODAL (From Stages Screen)
          ========================================================================= */}
       <Dialog open={engineeringLogOpen} onOpenChange={setEngineeringLogOpen}>
-        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-white text-slate-900 border border-slate-200 shadow-xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader className="text-left space-y-1">
-            <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
+        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a]">
+            <DialogTitle className="text-base font-black text-white flex items-center gap-2">
+              <FileText className="w-4 h-4 text-emerald-400" />
               Engineering Team Activity Log
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-zinc-400">
               Direct telemetry from OOMA LABS engineering team
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 pt-2 text-xs">
             {milestones.map((m, idx) => (
-              <div key={m.id || idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <div key={m.id || idx} className="p-3 rounded-xl bg-[#121316] border border-[#27272a] space-y-1">
                 <div className="flex items-center justify-between">
-                  <strong className="text-slate-900 font-bold">Stage {idx + 1}: {m.title.replace(/^\d+\.\s*/, "")}</strong>
-                  <span className="text-[10px] text-slate-400">{m.completedDate || m.dueDate || "In progress"}</span>
+                  <strong className="text-white font-bold">Stage {idx + 1}: {m.title.replace(/^\d+\.\s*/, "")}</strong>
+                  <span className="text-[10px] text-zinc-500">{m.completedDate || m.dueDate || "In progress"}</span>
                 </div>
-                <p className="text-slate-600 text-[11px]">
+                <p className="text-zinc-400 text-[11px]">
                   {m.notes || m.description || "Engineering tasks executed according to SOW specification."}
                 </p>
-                <div className="text-[10px] text-blue-600 font-semibold">
+                <div className="text-[10px] text-emerald-400 font-semibold">
                   Status: {m.status === "completed" ? "Completed ✓" : m.status === "in_progress" ? `In Progress (${m.progress}%)` : "Upcoming"}
                 </div>
               </div>
@@ -2479,23 +2468,23 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           INVITE PARTNERS REFERRAL MODAL (From Rewards Screen)
          ========================================================================= */}
       <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
-        <DialogContent className="max-w-xs sm:max-w-sm rounded-3xl p-5 bg-white text-slate-900 border border-slate-200 shadow-xl">
-          <DialogHeader className="text-left space-y-1">
-            <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-blue-600" />
+        <DialogContent className="max-w-xs sm:max-w-sm rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl">
+          <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a]">
+            <DialogTitle className="text-base font-black text-white flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-emerald-400" />
               Invite Business Partners
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-zinc-400">
               Share your VIP referral link to unlock your {formatINR(creditAmountINR)} credit card!
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 pt-2">
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+            <div className="bg-[#121316] p-3 rounded-xl border border-[#27272a]">
+              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block">
                 Your Referral Code
               </span>
-              <div className="text-sm font-black text-slate-900 font-mono mt-0.5">
+              <div className="text-sm font-black text-emerald-400 font-mono mt-0.5">
                 {referralCode}
               </div>
             </div>
@@ -2503,29 +2492,29 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             <div className="space-y-1.5">
               <button
                 onClick={() => handleCopyReferral()}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95"
+                className="w-full bg-white hover:bg-zinc-200 text-black font-extrabold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 shadow-md"
               >
-                {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copiedLink ? <Check className="w-4 h-4 text-black" /> : <Copy className="w-4 h-4 text-black" />}
                 <span>{copiedLink ? "Invitation Link Copied!" : "Copy Invitation Link"}</span>
               </button>
 
               <button
                 onClick={() => handleCopyReferral(referralCode)}
-                className="w-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95"
+                className="w-full bg-[#27272a] hover:bg-[#3f3f46] border border-[#3f3f46] text-zinc-200 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95"
               >
-                {copiedCodeOnly ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-slate-600" />}
+                {copiedCodeOnly ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-zinc-400" />}
                 <span>{copiedCodeOnly ? "Referral Code Copied!" : `Copy Code: ${referralCode}`}</span>
               </button>
 
               <a
                 href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                  `Namaste! Check out OOMA LABS for building software & AI systems. Use my referral code ${referralCode} to claim a ₹50,000 discovery audit fee waiver: https://oomalabs.com/free-quotation?ref=${referralCode}`
+                  `Namaste! Want to build an app, website, or intelligent system? Check out OOMA LABS. Use my referral code ${referralCode} to get an instant fee waiver on your project: https://oomalabs.com/free-quotation?ref=${referralCode}`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95"
+                className="w-full bg-[#25D366] hover:bg-[#20ba59] text-black font-extrabold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95"
               >
-                <MessageSquare className="w-4 h-4" />
+                <MessageSquare className="w-4 h-4 text-black" />
                 <span>Share via WhatsApp</span>
               </a>
             </div>
@@ -2534,26 +2523,26 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       </Dialog>
 
       {/* =========================================================================
-          REAL HUMAN TEAM DISCUSSION MODAL (P1-6)
+          REAL HUMAN TEAM DISCUSSION MODAL
          ========================================================================= */}
       <Dialog open={teamDiscussionOpen} onOpenChange={setTeamDiscussionOpen}>
-        <DialogContent className="max-w-xs sm:max-w-lg rounded-3xl p-5 bg-white text-slate-900 border border-slate-200 shadow-xl flex flex-col h-[75vh]">
-          <DialogHeader className="text-left space-y-1 pb-3 border-b border-slate-100">
+        <DialogContent className="max-w-xs sm:max-w-lg rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl flex flex-col h-[75vh]">
+          <DialogHeader className="text-left space-y-1 pb-3 border-b border-[#27272a]">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold">
-                  <MessageSquare className="w-4 h-4" />
+                <div className="w-8 h-8 rounded-xl bg-zinc-800 text-white flex items-center justify-center font-bold">
+                  <MessageSquare className="w-4 h-4 text-emerald-400" />
                 </div>
                 <div>
-                  <DialogTitle className="text-sm sm:text-base font-black text-slate-900">
+                  <DialogTitle className="text-sm sm:text-base font-black text-white">
                     Team Discussion
                   </DialogTitle>
-                  <DialogDescription className="text-[11px] text-slate-500 line-clamp-1">
+                  <DialogDescription className="text-[11px] text-zinc-400 line-clamp-1">
                     Direct messaging with Arjun Mehta and OOMA engineering team
                   </DialogDescription>
                 </div>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-950/80 text-purple-400 border border-purple-800/60">
                 {activeProject.comments?.length || 0} Messages
               </span>
             </div>
@@ -2562,8 +2551,8 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           {/* Messages Feed */}
           <div className="flex-1 overflow-y-auto space-y-3 p-1">
             {(!activeProject.comments || activeProject.comments.length === 0) ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 space-y-2">
-                <MessageSquare className="w-8 h-8 text-slate-300" />
+              <div className="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-500 space-y-2">
+                <MessageSquare className="w-8 h-8 text-zinc-600" />
                 <p className="text-xs">No comments posted yet. Start the conversation with your engineering team below!</p>
               </div>
             ) : (
@@ -2574,9 +2563,9 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     key={comment.id}
                     className={`flex flex-col ${isClient ? "items-end" : "items-start"} space-y-1`}
                   >
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                      <span className="font-bold text-slate-700">{comment.authorName}</span>
-                      <span className="px-1.5 py-0.2 rounded text-[9px] bg-slate-100 text-slate-600 border border-slate-200/60 uppercase font-semibold">
+                    <div className="flex items-center gap-1.5 text-[10px] text-zinc-500">
+                      <span className="font-bold text-zinc-300">{comment.authorName}</span>
+                      <span className="px-1.5 py-0.2 rounded text-[9px] bg-zinc-800 text-zinc-300 border border-zinc-700 uppercase font-semibold">
                         {comment.authorRole === "lead_architect" ? "Lead Architect" : comment.authorRole === "client" ? "Client" : "Engineering Team"}
                       </span>
                       <span>•</span>
@@ -2584,8 +2573,8 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     </div>
                     <div
                       className={`max-w-[85%] p-3 rounded-2xl text-xs leading-relaxed shadow-xs ${isClient
-                          ? "bg-blue-600 text-white rounded-tr-xs"
-                          : "bg-slate-100 text-slate-900 rounded-tl-xs border border-slate-200/60"
+                        ? "bg-emerald-600 text-white rounded-tr-xs"
+                        : "bg-[#121316] text-zinc-200 rounded-tl-xs border border-[#27272a]"
                         }`}
                     >
                       {comment.message}
@@ -2597,19 +2586,19 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           </div>
 
           {/* Composer */}
-          <form onSubmit={handlePostDiscussion} className="pt-2 border-t border-slate-100 flex items-center gap-2">
+          <form onSubmit={handlePostDiscussion} className="pt-2 border-t border-[#27272a] flex items-center gap-2">
             <Input
               value={discussionInput}
               onChange={(e) => setDiscussionInput(e.target.value)}
               placeholder={`Message team as ${clientUser?.name || "Client"}...`}
-              className="bg-slate-50 border-slate-200 text-xs h-10 rounded-xl"
+              className="bg-[#121316] border-[#27272a] text-white text-xs h-10 rounded-xl placeholder:text-zinc-500"
             />
             <Button
               type="submit"
               disabled={isPostingDiscussion || !discussionInput.trim()}
-              className="bg-blue-600 hover:bg-blue-700 text-white h-10 px-3.5 rounded-xl font-bold text-xs shrink-0"
+              className="bg-white hover:bg-zinc-200 text-black h-10 px-3.5 rounded-xl font-extrabold text-xs shrink-0"
             >
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-3.5 h-3.5 text-black" />
             </Button>
           </form>
         </DialogContent>
@@ -2619,15 +2608,15 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           INTERACTIVE AI ASSISTANT CHAT MODAL
          ========================================================================= */}
       <Dialog open={aiChatOpen} onOpenChange={setAiChatOpen}>
-        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-white text-slate-900 border border-slate-200 shadow-xl flex flex-col h-[75vh]">
-          <DialogHeader className="text-left space-y-1 pb-2 border-b border-slate-200">
-            <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center">
+        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl flex flex-col h-[75vh]">
+          <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a]">
+            <DialogTitle className="text-base font-black text-white flex items-center gap-2">
+              <div className="w-7 h-7 rounded-full bg-gradient-to-r from-[#AA34F8] to-[#DC33CE] text-white flex items-center justify-center shadow-sm">
                 <Bot className="w-4 h-4" />
               </div>
               OOMA LABS AI Assistant
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-zinc-400">
               Live SOW, Milestones, and Engineering Support
             </DialogDescription>
           </DialogHeader>
@@ -2640,13 +2629,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               >
                 <div
                   className={`max-w-[85%] rounded-2xl p-3 leading-relaxed ${msg.sender === "user"
-                      ? "bg-blue-600 text-white font-medium rounded-tr-sm"
-                      : "bg-slate-100 text-slate-900 rounded-tl-sm"
+                    ? "bg-gradient-to-r from-[#AA34F8] to-[#DC33CE] text-white font-medium rounded-tr-sm"
+                    : "bg-[#121316] text-zinc-200 rounded-tl-sm border border-[#27272a]"
                     }`}
                 >
                   {msg.text}
                 </div>
-                <span className="text-[9px] text-slate-400 mt-1 px-1">{msg.time}</span>
+                <span className="text-[9px] text-zinc-500 mt-1 px-1">{msg.time}</span>
               </div>
             ))}
           </div>
@@ -2654,39 +2643,177 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           <div className="flex items-center gap-1.5 overflow-x-auto pb-2 no-scrollbar">
             <button
               onClick={() => setChatInput(`What is the status of Stage ${currentStageIdx + 1}?`)}
-              className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
+              className="px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
             >
               Stage Status?
             </button>
             <button
               onClick={() => setChatInput("How can I pay my pending invoices?")}
-              className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
+              className="px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
             >
               Pay Invoices?
             </button>
             <button
               onClick={() => setChatInput("Can I talk with lead engineer on WhatsApp?")}
-              className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
+              className="px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
             >
               WhatsApp Lead?
             </button>
           </div>
 
-          <form onSubmit={handleSendChat} className="flex items-center gap-2 pt-2 border-t border-slate-100">
+          <form onSubmit={handleSendChat} className="flex items-center gap-2 pt-2 border-t border-[#27272a]">
             <input
               type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="Ask anything about your project..."
-              className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="flex-1 bg-[#121316] border border-[#27272a] rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
             <button
               type="submit"
-              className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 active:scale-95 transition-all shrink-0"
+              className="w-9 h-9 rounded-xl bg-gradient-to-r from-[#AA34F8] to-[#DC33CE] text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all shrink-0"
             >
               <Send className="w-4 h-4" />
             </button>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* =========================================================================
+          HOW REWARDS WORK MODAL
+         ========================================================================= */}
+      <Dialog open={isRewardsHowModalOpen} onOpenChange={setIsRewardsHowModalOpen}>
+        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a]">
+            <DialogTitle className="text-base font-black text-white flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-amber-950/60 text-amber-400 border border-amber-800/50 flex items-center justify-center">
+                <Gift className="w-4 h-4" />
+              </div>
+              <span>How VIP Partner Rewards Work</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-zinc-400">
+              5-Tier Verification • ₹5,000 Milestone Credit Program
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3.5 py-2 text-xs">
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-[#121316] border border-[#27272a]">
+              <div className="w-6 h-6 rounded-full bg-zinc-800 text-white font-bold flex items-center justify-center text-xs shrink-0 mt-0.5 border border-zinc-700">
+                1
+              </div>
+              <div>
+                <h4 className="font-bold text-white">Share Your Partner Invitation</h4>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Send your unique invitation link or referral code (<code className="font-mono text-emerald-400 font-bold">{referralCode}</code>) to fellow founders and enterprise leaders.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-[#121316] border border-[#27272a]">
+              <div className="w-6 h-6 rounded-full bg-zinc-800 text-white font-bold flex items-center justify-center text-xs shrink-0 mt-0.5 border border-zinc-700">
+                2
+              </div>
+              <div>
+                <h4 className="font-bold text-white">Client Project Verification</h4>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  When a referred peer joins OOMA LABS, completes scoping, and pays their project initiation advance, they are confirmed as a verified client.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-[#121316] border border-[#27272a]">
+              <div className="w-6 h-6 rounded-full bg-zinc-800 text-white font-bold flex items-center justify-center text-xs shrink-0 mt-0.5 border border-zinc-700">
+                3
+              </div>
+              <div>
+                <h4 className="font-bold text-white">₹1,000 Credit per Verified User</h4>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Each verified peer unlocks ₹1,000 credit (20% progress toward your VIP Card reveal).
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-[#451a03]/30 border border-amber-800/80">
+              <div className="w-6 h-6 rounded-full bg-amber-500 text-black font-black flex items-center justify-center text-xs shrink-0 mt-0.5">
+                4
+              </div>
+              <div>
+                <h4 className="font-bold text-amber-300">₹5,000 VIP Card Unlock</h4>
+                <p className="text-[11px] text-amber-200/90 mt-0.5">
+                  After 5 verified clients, your physical-grade ₹5,000 VIP Credit Card unlocks with coupon code <code className="font-mono font-bold text-amber-300">OOMA-VERIFIED-5X</code>, valid for 20% instant deduction on your invoices.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[#27272a] flex justify-end">
+            <Button
+              type="button"
+              onClick={() => setIsRewardsHowModalOpen(false)}
+              className="bg-white hover:bg-zinc-200 text-black text-xs font-extrabold h-9 px-4 rounded-xl shadow-md"
+            >
+              Got It
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* =========================================================================
+          REWARDS TERMS & CONDITIONS MODAL
+         ========================================================================= */}
+      <Dialog open={isRewardsTermsModalOpen} onOpenChange={setIsRewardsTermsModalOpen}>
+        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a]">
+            <DialogTitle className="text-base font-black text-white flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-zinc-800 text-zinc-300 border border-zinc-700 flex items-center justify-center">
+                <FileText className="w-4 h-4 text-emerald-400" />
+              </div>
+              <span>VIP Referral Terms & Conditions</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-zinc-400">
+              OOMA LABS Intelligent Systems • Partner Governance Policy
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-[11px] text-zinc-400 leading-relaxed">
+            <div>
+              <h4 className="font-bold text-white text-xs mb-1">1. Eligibility</h4>
+              <p>
+                The VIP Partner Rewards Program is open to all active enterprise clients of OOMA LABS with at least one active or completed Scope of Work (SOW).
+              </p>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-white text-xs mb-1">2. Qualified Referral Definition</h4>
+              <p>
+                A referral is deemed &quot;Verified&quot; only when an organization not previously registered in the OOMA LABS database signs a formal engagement contract and completes their initial milestone advance. Self-referrals or duplicate entity registrations are strictly disqualified.
+              </p>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-white text-xs mb-1">3. Credit Redemption & Valuation</h4>
+              <p>
+                Each verified client grants ₹1,000 in credit. Upon reaching 5 verified clients (totaling ₹5,000), the VIP Card coupon code <code className="font-mono font-bold text-emerald-400">OOMA-VERIFIED-5X</code> activates. Credits may be applied toward any milestone payment or future engineering sprint.
+              </p>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-white text-xs mb-1">4. Tax & Governance</h4>
+              <p>
+                Credits are applied against the base service fee before 18% GST (SAC: 998314). All deductions are reflected transparently on final tax invoices with Input Tax Credit (ITC) compliance.
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[#27272a] flex justify-end">
+            <Button
+              type="button"
+              onClick={() => setIsRewardsTermsModalOpen(false)}
+              className="bg-[#27272a] hover:bg-[#3f3f46] text-white text-xs font-bold h-9 px-4 rounded-xl border border-[#3f3f46]"
+            >
+              Close Terms
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

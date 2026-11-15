@@ -144,11 +144,12 @@ export const ClientOnboarding: React.FC = () => {
           navigate("/portal");
         }, 700);
       }, 2500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
-      toast.error(err.message || "Failed to create project workspace. Please try again.");
+      const errorMessage = err instanceof Error ? err.message : "Failed to create project workspace. Please try again.";
+      toast.error(errorMessage);
       setStep(2);
     }
   };

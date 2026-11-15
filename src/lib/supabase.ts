@@ -1,16 +1,13 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-// Check environment variables first, then localStorage (enables live browser configuration)
+// P0-1 Security: Strictly read from environment variables to prevent client-side database hijacking
 export const getSupabaseConfig = (): { url: string; anonKey: string } => {
-  const envUrl = import.meta.env.VITE_SUPABASE_URL || "";
-  const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
-
-  const storedUrl = typeof window !== "undefined" ? localStorage.getItem("ooma_supabase_url") || "" : "";
-  const storedKey = typeof window !== "undefined" ? localStorage.getItem("ooma_supabase_anon_key") || "" : "";
+  const envUrl = (import.meta.env.VITE_SUPABASE_URL || "").trim();
+  const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
 
   return {
-    url: storedUrl.trim() || envUrl.trim(),
-    anonKey: storedKey.trim() || envKey.trim(),
+    url: envUrl,
+    anonKey: envKey,
   };
 };
 
@@ -20,20 +17,9 @@ export const resetSupabaseClient = () => {
   cachedKey = "";
 };
 
-export const saveSupabaseConfig = (url: string, anonKey: string) => {
-  if (typeof window !== "undefined") {
-    if (url.trim()) {
-      localStorage.setItem("ooma_supabase_url", url.trim());
-    } else {
-      localStorage.removeItem("ooma_supabase_url");
-    }
-    if (anonKey.trim()) {
-      localStorage.setItem("ooma_supabase_anon_key", anonKey.trim());
-    } else {
-      localStorage.removeItem("ooma_supabase_anon_key");
-    }
-    resetSupabaseClient();
-  }
+export const saveSupabaseConfig = (_url: string, _anonKey: string) => {
+  // Deprecated: LocalStorage configuration override disabled for security (P0-1 audit)
+  resetSupabaseClient();
 };
 
 let supabaseInstance: SupabaseClient | null = null;

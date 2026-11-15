@@ -8,9 +8,7 @@ import {
   Receipt,
   MessageSquare,
   Server,
-  ShieldCheck,
   Search,
-  ExternalLink,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 

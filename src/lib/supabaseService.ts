@@ -10,7 +10,26 @@ import {
   ClientRating,
   SupportTicket,
   ClientReferralData,
+  ReferralLead,
+  ReferralVettingStatus,
 } from "../types";
+
+interface SupabaseReferralRecord {
+  id: string;
+  referrer_project_id: string;
+  referrer_name: string;
+  referrer_email: string;
+  referee_name: string;
+  referee_email: string;
+  referee_company?: string;
+  referee_phone?: string;
+  requirement_brief?: string;
+  status?: ReferralVettingStatus;
+  advance_paid_inr?: number;
+  reward_amount?: number;
+  created_at?: string;
+  updated_at?: string;
+}
 
 // Canonical 6 stages baseline
 const CANONICAL_6_STAGES = [
@@ -54,17 +73,23 @@ const CANONICAL_6_STAGES = [
 
 export const supabaseService = {
   /**
-   * Fetch all clients (profiles) from Supabase
+   * Fetch clients (profiles) from Supabase - optionally filtered by user ID for tenant isolation
    */
-  async fetchClients(): Promise<ClientUser[]> {
+  async fetchClients(filterUserId?: string): Promise<ClientUser[]> {
     const supabase = getSupabaseClient();
     if (!supabase) return [];
 
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from("profiles")
         .select("*")
         .order("created_at", { ascending: false });
+
+      if (filterUserId) {
+        query = query.eq("id", filterUserId);
+      }
+
+      const { data, error } = await query;
 
       if (error) {
         console.warn("[Supabase] Error fetching profiles:", error.message);
@@ -73,14 +98,14 @@ export const supabaseService = {
 
       return (data || []).map((row) => ({
         id: row.id,
-        name: row.name,
+        name: row.name || row.full_name,
         email: row.email,
-        company: row.company,
+        company: row.company || row.company_name,
         title: row.title || "Client Partner",
         phone: row.phone || "+91 98000 00000",
         avatar: sanitizeAvatarUrl(row.avatar_url),
         joinedDate: row.created_at ? new Date(row.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "Recently",
-        portalRole: "client_admin",
+        portalRole: row.role || "client_admin",
       }));
     } catch (err) {
       console.error("[Supabase] fetchClients failed:", err);
@@ -89,31 +114,55 @@ export const supabaseService = {
   },
 
   /**
-   * Fetch all projects with their milestones, invoices, live URLs, comments, ratings, and tickets
+   * Fetch projects - optionally filtered by client ID for strict tenant isolation
    */
-  async fetchProjects(): Promise<ClientProject[]> {
+  async fetchProjects(filterClientId?: string): Promise<ClientProject[]> {
     const supabase = getSupabaseClient();
     if (!supabase) return [];
 
     try {
-      const { data: projectsData, error: projErr } = await supabase
+      let projectsQuery = supabase
         .from("projects")
         .select("*")
         .order("created_at", { ascending: false });
+
+      if (filterClientId) {
+        projectsQuery = projectsQuery.eq("client_id", filterClientId);
+      }
+
+      const { data: projectsData, error: projErr } = await projectsQuery;
 
       if (projErr || !projectsData) {
         console.warn("[Supabase] Error fetching projects:", projErr?.message);
         return [];
       }
 
-      // Fetch related records in parallel
+      const targetProjectIds = projectsData.map((p) => p.id);
+
+      // Fetch related records in parallel, bounded by target project IDs when filtered
+      let milestonesQuery = supabase.from("milestones").select("*").order("sort_order", { ascending: true });
+      let urlsQuery = supabase.from("live_urls").select("*");
+      let invoicesQuery = supabase.from("invoices").select("*").order("created_at", { ascending: false });
+      let commentsQuery = supabase.from("comments").select("*").order("created_at", { ascending: true });
+      let ratingsQuery = supabase.from("ratings").select("*");
+      let ticketsQuery = supabase.from("support_tickets").select("*").order("created_at", { ascending: false });
+
+      if (filterClientId && targetProjectIds.length > 0) {
+        milestonesQuery = milestonesQuery.in("project_id", targetProjectIds);
+        urlsQuery = urlsQuery.in("project_id", targetProjectIds);
+        invoicesQuery = invoicesQuery.in("project_id", targetProjectIds);
+        commentsQuery = commentsQuery.in("project_id", targetProjectIds);
+        ratingsQuery = ratingsQuery.in("project_id", targetProjectIds);
+        ticketsQuery = ticketsQuery.in("project_id", targetProjectIds);
+      }
+
       const [milestonesRes, urlsRes, invoicesRes, commentsRes, ratingsRes, ticketsRes] = await Promise.all([
-        supabase.from("milestones").select("*").order("sort_order", { ascending: true }),
-        supabase.from("live_urls").select("*"),
-        supabase.from("invoices").select("*").order("created_at", { ascending: false }),
-        supabase.from("comments").select("*").order("created_at", { ascending: true }),
-        supabase.from("ratings").select("*"),
-        supabase.from("support_tickets").select("*").order("created_at", { ascending: false }),
+        milestonesQuery,
+        urlsQuery,
+        invoicesQuery,
+        commentsQuery,
+        ratingsQuery,
+        ticketsQuery,
       ]);
 
       const allMilestones = milestonesRes.data || [];
@@ -256,12 +305,12 @@ export const supabaseService = {
             : `https://oomalabs.com/portal/login?mode=signup&ref=${generatedCode}`,
           totalReferrals: 0,
           verifiedClientsCount: 0,
-          requiredForUnlock: 4,
+          requiredForUnlock: 5,
           isCouponUnlocked: false,
           isCardUnlocked: false,
-          creditCardAmountINR: 4000,
+          creditCardAmountINR: 5000,
           cardholderName: p.company || "VIP Client Partner",
-          unlockedCouponCode: "OOMA-VERIFIED-4X",
+          unlockedCouponCode: "OOMA-VERIFIED-5X",
           discountPercentage: 20,
           totalEarnings: 0,
           pendingPayout: 0,
@@ -828,6 +877,116 @@ export const supabaseService = {
       return !error;
     } catch (err) {
       console.error("[Supabase] createRating failed:", err);
+      return false;
+    }
+  },
+
+  /**
+   * Fetch Referrals for a project from Supabase
+   */
+  async fetchReferrals(projectId: string): Promise<ClientReferralData | null> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return null;
+
+    try {
+      const { data, error } = await supabase
+        .from("referrals")
+        .select("*")
+        .eq("referrer_project_id", projectId)
+        .order("created_at", { ascending: false });
+
+      if (error || !data) return null;
+
+      const rows = data as unknown as SupabaseReferralRecord[];
+      const leads: ReferralLead[] = rows.map((r) => ({
+        id: r.id,
+        contactName: r.referee_name || "",
+        companyName: r.referee_company || "",
+        email: r.referee_email || "",
+        phone: r.referee_phone || "",
+        requirementBrief: r.requirement_brief || "",
+        status: r.status || "under_vetting",
+        advancePaidINR: r.advance_paid_inr || 0,
+        rewardAmount: r.reward_amount || 1000,
+        date: r.created_at ? new Date(r.created_at).toISOString().split("T")[0] : "",
+      }));
+
+      const verifiedCount = leads.filter((l) => l.status === "verified_client").length;
+      const isUnlocked = verifiedCount >= 5;
+
+      return {
+        referralCode: `OOMA-${projectId.slice(0, 4).toUpperCase()}`,
+        shareableUrl: `https://oomalabs.com/onboard?ref=${projectId}`,
+        totalReferrals: leads.length,
+        verifiedClientsCount: verifiedCount,
+        requiredForUnlock: 5,
+        isCouponUnlocked: isUnlocked,
+        isCardUnlocked: isUnlocked,
+        creditCardAmountINR: 5000,
+        cardholderName: "Verified Partner",
+        unlockedCouponCode: "OOMA-VERIFIED-5X",
+        discountPercentage: 20,
+        totalEarnings: verifiedCount * 1000,
+        pendingPayout: 0,
+        history: leads,
+      };
+    } catch (err) {
+      console.error("[Supabase] fetchReferrals failed:", err);
+      return null;
+    }
+  },
+
+  /**
+   * Create Referral lead in Supabase
+   */
+  async createReferralLead(projectId: string, lead: {
+    referrerName: string;
+    referrerEmail: string;
+    refereeName: string;
+    refereeEmail: string;
+    refereeCompany?: string;
+    refereePhone?: string;
+  }): Promise<boolean> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return false;
+
+    try {
+      const { error } = await supabase.from("referrals").insert({
+        referrer_project_id: projectId,
+        referrer_name: lead.referrerName,
+        referrer_email: lead.referrerEmail,
+        referee_name: lead.refereeName,
+        referee_email: lead.refereeEmail,
+        referee_company: lead.refereeCompany || "",
+        referee_phone: lead.refereePhone || "",
+        status: "under_vetting",
+      });
+      return !error;
+    } catch (err) {
+      console.error("[Supabase] createReferralLead failed:", err);
+      return false;
+    }
+  },
+
+  /**
+   * Update Referral Lead status in Supabase
+   */
+  async updateReferralStatus(referralId: string, status: string, advancePaidINR?: number): Promise<boolean> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return false;
+
+    try {
+      const payload: Record<string, unknown> = {
+        status,
+        updated_at: new Date().toISOString(),
+      };
+      if (typeof advancePaidINR === "number") {
+        payload.advance_paid_inr = advancePaidINR;
+      }
+      const { error } = await supabase.from("referrals").update(payload).eq("id", referralId);
+      return !error;
+    } catch (err) {
+      console.error("[Supabase] updateReferralStatus failed:", err);
       return false;
     }
   },

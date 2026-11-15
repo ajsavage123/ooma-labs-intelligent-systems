@@ -1,6 +1,6 @@
 import React from "react";
 import { useClientPortal, CANONICAL_6_STAGES } from "../../context/ClientPortalContext";
-import { Calendar, Layers, FileText, CheckCircle2, Clock } from "lucide-react";
+import { Calendar, Layers, FileText, CheckCircle2 } from "lucide-react";
 
 export const PortalMilestones: React.FC = () => {
   const { activeProject } = useClientPortal();

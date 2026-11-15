@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useClientPortal } from "../../context/ClientPortalContext";
 import { WhatsAppAvatar } from "./WhatsAppAvatar";
-import { MessageSquare, Send, Paperclip, Pin, User, ThumbsUp } from "lucide-react";
+import { MessageSquare, Send, Paperclip, Pin, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";

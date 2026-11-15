@@ -18,7 +18,6 @@ import {
   Lock,
   ArrowRight,
   Sparkles,
-  ExternalLink,
   ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -40,9 +39,9 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
   onConfirmPay,
   initialMethod = "upi",
 }) => {
-  const { activeProject } = useClientPortal();
+  const { activeProject, clientUser } = useClientPortal();
   const [method, setMethod] = useState<PaymentGatewayMethod>(initialMethod);
-  const [upiId, setUpiId] = useState("rajesh.sharma@okhdfcbank");
+  const [upiId, setUpiId] = useState("");
   const [selectedUpiApp, setSelectedUpiApp] = useState<string>("gpay");
   const [selectedBank, setSelectedBank] = useState("HDFC Bank");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -50,50 +49,64 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
   const [copiedBankField, setCopiedBankField] = useState<string | null>(null);
 
   // Card details state
-  const [cardHolder, setCardHolder] = useState("Rajesh Sharma");
-  const [cardNumber, setCardNumber] = useState("4532 8920 1934 5042");
-  const [cardExpiry, setCardExpiry] = useState("09/28");
-  const [cardCvv, setCardCvv] = useState("771");
-  const [saveCardRbi, setSaveCardRbi] = useState(true);
+  const [cardHolder, setCardHolder] = useState("");
+  const [cardNumber, setCardNumber] = useState("");
+  const [cardExpiry, setCardExpiry] = useState("");
+  const [cardCvv, setCardCvv] = useState("");
+  const [saveCardRbi, setSaveCardRbi] = useState(false);
 
   // Coupon / Discount State
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [couponStatusMessage, setCouponStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Sync initial method when modal opens
+  // Sync initial method & client info when modal opens
   useEffect(() => {
-    if (isOpen && initialMethod) {
-      setMethod(initialMethod);
+    if (isOpen) {
+      if (initialMethod) setMethod(initialMethod);
+      if (clientUser?.name && !cardHolder) setCardHolder(clientUser.name);
+      if (clientUser?.email && !upiId) {
+        const handle = clientUser.email.split("@")[0].replace(/[^a-zA-Z0-9]/g, "");
+        setUpiId(`${handle}@okhdfc`);
+      }
     }
-  }, [isOpen, initialMethod]);
+  }, [isOpen, initialMethod, clientUser, cardHolder, upiId]);
 
   if (!payment) return null;
 
   const { referrals } = activeProject;
   const isReferralUnlocked =
-    referrals?.isCouponUnlocked || (referrals?.verifiedClientsCount || 0) >= (referrals?.requiredForUnlock || 4);
-  const unlockedCode = referrals?.unlockedCouponCode || "OOMA-VERIFIED-4X";
+    referrals?.isCouponUnlocked || (referrals?.verifiedClientsCount || 0) >= (referrals?.requiredForUnlock || 5);
+  const unlockedCode = referrals?.unlockedCouponCode || "OOMA-VERIFIED-5X";
 
   const handleApplyCoupon = (codeToApply?: string) => {
     const code = (codeToApply || couponInput).trim().toUpperCase();
     if (!code) {
-      toast.error("Please enter a coupon code");
+      const msg = "Please enter a coupon code";
+      setCouponStatusMessage({ type: "error", text: msg });
+      toast.error(msg);
       return;
     }
 
-    if (code === unlockedCode || code === "OOMA-VERIFIED-4X") {
+    if (code === unlockedCode || code === "OOMA-VERIFIED-5X") {
       if (!isReferralUnlocked) {
-        toast.error("Coupon is locked! You must have 4 verified clients who have paid their project advance.");
+        const msg = "Coupon locked (0/5 verified clients). 5 clients must verify & deposit advance to unlock 20% discount.";
+        setCouponStatusMessage({ type: "error", text: msg });
+        toast.error(msg);
         return;
       }
 
       const discount = Math.round(payment.amount * 0.2); // 20% discount
       setAppliedCoupon(code);
       setDiscountAmount(discount);
-      toast.success(`Coupon ${code} applied! 20% discount (${formatINR(discount)}) deducted.`);
+      const msg = `Coupon ${code} applied! 20% discount (${formatINR(discount)}) deducted.`;
+      setCouponStatusMessage({ type: "success", text: msg });
+      toast.success(msg);
     } else {
-      toast.error(`Invalid coupon code "${code}". Only verified referral codes are accepted.`);
+      const msg = `Invalid coupon code "${code}". Only active VIP referral codes are accepted.`;
+      setCouponStatusMessage({ type: "error", text: msg });
+      toast.error(msg);
     }
   };
 
@@ -101,6 +114,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
     setAppliedCoupon(null);
     setDiscountAmount(0);
     setCouponInput("");
+    setCouponStatusMessage(null);
     toast.info("Coupon removed.");
   };
 
@@ -148,17 +162,17 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg bg-white border border-slate-200 text-slate-900 rounded-3xl p-0 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <DialogContent className="max-w-lg bg-white border border-slate-200 text-slate-900 rounded-3xl p-0 shadow-2xl max-h-[85vh] flex flex-col overflow-hidden">
         <DialogHeader className="sr-only">
           <DialogTitle>Payment Settlement Desk</DialogTitle>
           <DialogDescription>
-            Secure Indian payment settlement desk for milestone invoices
+            Secure payment settlement desk for milestone invoices
           </DialogDescription>
         </DialogHeader>
         {/* =======================================================================
-            HIGH-TRUST HEADER: RAZORPAY & NPCI OFFICIAL VERIFIED SCHEME
+            HIGH-TRUST HEADER: VERIFIED PAYMENT DESK SCHEME
            ======================================================================= */}
-        <div className="bg-[#0c2340] text-white p-5 sm:p-6 rounded-t-3xl relative overflow-hidden">
+        <div className="shrink-0 bg-[#0c2340] text-white p-5 sm:p-6 rounded-t-3xl relative overflow-hidden">
           {/* Subtle Trust Pattern / Watermark */}
           <div className="absolute -right-6 -bottom-6 w-32 h-32 opacity-10 pointer-events-none">
             <svg viewBox="0 0 100 100" className="w-full h-full fill-white">
@@ -167,7 +181,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
           </div>
 
           <div className="flex items-center justify-between">
-            {/* Razorpay Trust Badge */}
+            {/* Trust Badge */}
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-[#00BAF2] flex items-center justify-center shadow-sm">
                 <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#0c2340]">
@@ -176,18 +190,18 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
               </div>
               <div>
                 <span className="text-xs font-black tracking-wider uppercase block text-white">
-                  Razorpay Secure
+                  Payment Settlement Desk
                 </span>
                 <span className="text-[10px] text-sky-200 font-medium">
-                  RBI Licensed Gateway · PCI-DSS Level 1
+                  Simulated Gateway · 256-Bit SSL Encrypted
                 </span>
               </div>
             </div>
 
-            {/* NPCI Verified Pill */}
+            {/* Verified Pill */}
             <div className="inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 px-2.5 py-1 rounded-full text-[10px] font-bold">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-              <span>NPCI Verified</span>
+              <span>Desk Verified</span>
             </div>
           </div>
 
@@ -216,7 +230,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
             SUCCESS CONFIRMATION VIEW
            ======================================================================= */}
         {isSuccess ? (
-          <div className="p-8 text-center flex flex-col items-center space-y-3 bg-white">
+          <div className="flex-1 overflow-y-auto p-8 text-center flex flex-col items-center justify-center space-y-3 bg-white">
             <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center border-2 border-emerald-200 shadow-md">
               <CheckCircle2 className="w-8 h-8" />
             </div>
@@ -235,11 +249,12 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
             <p className="text-xs text-slate-600 leading-relaxed max-w-sm pt-1">
               Net Settled:{" "}
               <strong className="text-slate-900 font-bold">{formatINR(netPayable)}</strong>.
-              GST Tax invoice with ITC credentials sent to your registered company email.
+              GST Tax invoice with ITC credentials generated for your records.
             </p>
           </div>
         ) : (
-          <div className="p-5 sm:p-6 space-y-4 bg-white">
+          <>
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 bg-white">
             {/* PAYMENT SETTLEMENT DESK SIMULATION MODE ALERT BANNER */}
             <div className="p-3.5 bg-blue-50 border border-blue-200/90 rounded-2xl flex items-center gap-3">
               <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shrink-0 border border-blue-300/60 shadow-xs">
@@ -298,11 +313,11 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
                 </span>
                 {isReferralUnlocked ? (
                   <span className="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
-                    4/4 Verified Clients ✓
+                    5/5 Verified Clients ✓
                   </span>
                 ) : (
                   <span className="text-[10px] text-emerald-700 font-medium">
-                    {referrals?.verifiedClientsCount || 0}/4 Verified
+                    {referrals?.verifiedClientsCount || 0}/5 Verified
                   </span>
                 )}
               </div>
@@ -322,7 +337,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
                     size="sm"
                     type="button"
                     onClick={() => handleApplyCoupon(unlockedCode)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 rounded-lg font-bold shadow-xs"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 rounded-lg font-bold shadow-xs min-h-[44px]"
                   >
                     Apply
                   </Button>
@@ -331,21 +346,38 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
 
               {/* Coupon Form */}
               {!appliedCoupon && !isReferralUnlocked && (
-                <div className="flex gap-2">
-                  <Input
-                    value={couponInput}
-                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                    placeholder="Enter referral code (e.g. OOMA-VERIFIED-4X)"
-                    className="bg-white border-emerald-200 text-slate-900 text-xs h-8 font-mono placeholder:font-sans uppercase"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => handleApplyCoupon()}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 px-3 shrink-0 font-bold"
-                  >
-                    Apply
-                  </Button>
+                <div className="space-y-1.5">
+                  <div className="flex gap-2">
+                    <Input
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        if (couponStatusMessage) setCouponStatusMessage(null);
+                      }}
+                      placeholder="Enter referral code (e.g. OOMA-VERIFIED-5X)"
+                      className="bg-white border-emerald-200 text-slate-900 text-base sm:text-xs h-9 sm:h-8 font-mono placeholder:font-sans uppercase"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleApplyCoupon()}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 sm:h-8 px-4 shrink-0 font-bold min-h-[36px]"
+                    >
+                      Apply
+                    </Button>
+                  </div>
+
+                  {couponStatusMessage && (
+                    <div
+                      className={`text-[11px] p-2 rounded-lg font-medium ${
+                        couponStatusMessage.type === "success"
+                          ? "bg-emerald-100/90 text-emerald-800 border border-emerald-200"
+                          : "bg-red-50 text-red-700 border border-red-200"
+                      }`}
+                    >
+                      {couponStatusMessage.text}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -357,7 +389,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
                   <button
                     type="button"
                     onClick={handleRemoveCoupon}
-                    className="text-red-500 hover:text-red-700 text-[11px] font-semibold underline"
+                    className="text-red-500 hover:text-red-700 text-[11px] font-semibold underline min-h-[32px] px-1"
                   >
                     Remove
                   </button>
@@ -853,44 +885,45 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
               </span>
               <span>Instant Tax Invoice (ITC Available)</span>
             </div>
-
-            {/* Bottom Actions */}
-            <div className="flex flex-col gap-2 pt-1">
-              <div className="flex gap-2.5">
-                <Button
-                  variant="outline"
-                  onClick={onClose}
-                  className="flex-1 bg-white hover:bg-slate-100 border-slate-300 text-slate-700 text-xs h-11 rounded-xl font-bold"
-                >
-                  Close Breakdown
-                </Button>
-                <Button
-                  onClick={handlePay}
-                  disabled={isProcessing}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-11 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
-                >
-                  {isProcessing ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Verifying Settlement...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                      <span>Verify &amp; Pay {formatINR(netPayable)}</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-              <p className="text-[10px] text-slate-500 text-center leading-relaxed">
-                Clicking <strong>Verify &amp; Pay</strong> simulates real-time NPCI/Razorpay escrow settlement, marks the milestone invoice as paid, and updates your project balance.
-              </p>
-            </div>
           </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
+
+          {/* Sticky Bottom Actions Bar (Always Visible) */}
+          <div className="shrink-0 bg-white border-t border-slate-200 p-4 z-20 shadow-lg flex flex-col gap-2">
+            <div className="flex gap-2.5">
+              <Button
+                variant="outline"
+                onClick={onClose}
+                className="flex-1 bg-white hover:bg-slate-100 border-slate-300 text-slate-700 text-xs h-11 rounded-xl font-bold"
+              >
+                Close Breakdown
+              </Button>
+              <Button
+                onClick={handlePay}
+                disabled={isProcessing}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-11 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
+              >
+                {isProcessing ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Verifying Settlement...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                    <span>Verify &amp; Pay {formatINR(netPayable)}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+            <p className="text-[10px] text-slate-500 text-center leading-relaxed">
+              Clicking <strong>Verify &amp; Pay</strong> simulates real-time escrow settlement, marks invoice #{payment.invoiceNumber} as paid, and updates your project balance.
+            </p>
+          </div>
+        </>
+      )}
+    </DialogContent>
+  </Dialog>
+);
 };
 
 export default PortalPayModal;

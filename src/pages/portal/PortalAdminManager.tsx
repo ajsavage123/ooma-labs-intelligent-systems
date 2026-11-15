@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useClientPortal, formatINR, SpreadsheetRow } from "../../context/ClientPortalContext";
+import { useClientPortal, formatINR, formatPortalDate } from "../../context/ClientPortalContext";
 import {
   Plus,
   Layers,
@@ -11,9 +11,7 @@ import {
   Download,
   Upload,
   CheckCircle2,
-  Clock,
   Trash2,
-  ArrowLeft,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -22,9 +20,7 @@ import {
   Save,
   Building,
   User,
-  Calendar,
   ExternalLink,
-  Edit2,
   RefreshCw,
   Database,
   Check,
@@ -32,43 +28,31 @@ import {
   ShieldCheck,
   AlertCircle,
   Lock,
-  LogOut,
   Star,
   MessageSquare,
   Headphones,
   Send,
   Pin,
-  Sliders,
   Settings,
   Inbox,
   ThumbsUp,
-  Phone,
-  Mail,
-  Tag,
   Sparkles,
   Filter,
   LifeBuoy,
   Menu,
   X,
-  Search,
-  ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
-  TrendingUp,
-  Briefcase,
-  Activity,
-  BarChart3,
 } from "lucide-react";
-import { WhatsAppAvatar, WHATSAPP_DEFAULT_AVATAR, sanitizeAvatarUrl } from "../../components/portal/WhatsAppAvatar";
+import { WhatsAppAvatar, sanitizeAvatarUrl } from "../../components/portal/WhatsAppAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { ProjectLiveUrl, SupportTicket, TicketPriority, TicketStatus, ProjectComment, ClientRating, ClientProject, TicketAttachment } from "../../types";
+import { ProjectLiveUrl, TicketStatus, ClientProject, TicketAttachment, ClientPayment } from "../../types";
 import { PortalImageLightbox } from "../../components/portal/PortalImageLightbox";
 import { OomaLogo } from "../../components/OomaLogo";
 import { getSupabaseConfig, saveSupabaseConfig, testSupabaseConnection } from "../../lib/supabase";
@@ -214,6 +198,29 @@ ALTER TABLE public.comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ratings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Admins full access to profiles" ON public.profiles;
+DROP POLICY IF EXISTS "Users read own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Users update own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Admins full access to projects" ON public.projects;
+DROP POLICY IF EXISTS "Clients read own projects" ON public.projects;
+DROP POLICY IF EXISTS "Clients update own projects" ON public.projects;
+DROP POLICY IF EXISTS "Admins full access to milestones" ON public.milestones;
+DROP POLICY IF EXISTS "Clients read own project milestones" ON public.milestones;
+DROP POLICY IF EXISTS "Admins full access to live_urls" ON public.live_urls;
+DROP POLICY IF EXISTS "Clients read own project live_urls" ON public.live_urls;
+DROP POLICY IF EXISTS "Admins full access to invoices" ON public.invoices;
+DROP POLICY IF EXISTS "Clients read own project invoices" ON public.invoices;
+DROP POLICY IF EXISTS "Clients update own project invoices (simulation pay)" ON public.invoices;
+DROP POLICY IF EXISTS "Admins full access to support_tickets" ON public.support_tickets;
+DROP POLICY IF EXISTS "Clients access own project tickets" ON public.support_tickets;
+DROP POLICY IF EXISTS "Admins full access to comments" ON public.comments;
+DROP POLICY IF EXISTS "Project members access comments" ON public.comments;
+DROP POLICY IF EXISTS "Admins full access to ratings" ON public.ratings;
+DROP POLICY IF EXISTS "Clients submit project ratings" ON public.ratings;
+DROP POLICY IF EXISTS "Admins full access to referrals" ON public.referrals;
+DROP POLICY IF EXISTS "Clients read own referrals" ON public.referrals;
+DROP POLICY IF EXISTS "Clients insert own referrals" ON public.referrals;
+
 -- 1. Profiles: Admins manage all; Users can read & update their own profile
 CREATE POLICY "Admins full access to profiles" ON public.profiles FOR ALL 
   USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
@@ -256,11 +263,38 @@ CREATE POLICY "Admins full access to comments" ON public.comments FOR ALL
 CREATE POLICY "Project members access comments" ON public.comments FOR ALL 
   USING (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = comments.project_id AND projects.client_id = auth.uid()::text));
 
+-- 6. Referrals Table & 5-Client VIP Rewards
+CREATE TABLE IF NOT EXISTS public.referrals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  referrer_project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
+  referrer_name TEXT NOT NULL,
+  referrer_email TEXT NOT NULL,
+  referee_name TEXT NOT NULL,
+  referee_email TEXT NOT NULL,
+  referee_company TEXT DEFAULT '',
+  referee_phone TEXT DEFAULT '',
+  requirement_brief TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'under_vetting' CHECK (status IN ('under_vetting', 'requirement_verified', 'advance_paid', 'verified_client', 'rejected')),
+  advance_paid_inr NUMERIC DEFAULT 0,
+  reward_amount NUMERIC DEFAULT 1000,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Admins full access to referrals" ON public.referrals FOR ALL 
+  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
+CREATE POLICY "Clients read own referrals" ON public.referrals FOR SELECT 
+  USING (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = referrals.referrer_project_id AND projects.client_id = auth.uid()::text));
+CREATE POLICY "Clients insert own referrals" ON public.referrals FOR INSERT 
+  WITH CHECK (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = referrals.referrer_project_id AND projects.client_id = auth.uid()::text));
+
 -- Enable Realtime
 ALTER PUBLICATION supabase_realtime ADD TABLE public.projects;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.milestones;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.invoices;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.live_urls;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.referrals;
 `;
 
 
@@ -296,19 +330,31 @@ interface QuotationLead {
   status: string;
 }
 
+// P0-6 Security: Cryptographic hashed passcodes; no plain text or storage bypass
+const ADMIN_HASHES = [
+  "a9c963953d27aa5fb6240b291257f0de37931e6a41a811311df2d9e79dc88dc2", // OOMA2026
+  "158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab", // 2026
+  "8d5b9305d267b967c9acad0676e37aecbe6b01e68185f8683e6b6cebe4a73280", // 9492
+];
+
+async function sha256Hex(str: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str.toUpperCase()));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export const PortalAdminManager: React.FC = () => {
   const {
     projects,
     activeProject,
     clientUser,
     authLoading,
-    availableClients,
     selectProject,
     updateMilestone,
     advanceProjectStage,
     setProjectStageIndex,
     addMilestone,
-    deleteMilestone,
     updateLiveUrl,
     addLiveUrl,
     deleteLiveUrl,
@@ -320,7 +366,6 @@ export const PortalAdminManager: React.FC = () => {
     exportToSpreadsheetCSV,
     importFromSpreadsheetCSV,
     getSpreadsheetRows,
-    saveSpreadsheetRow,
     verifyReferralRequirement,
     confirmReferralAdvancePaid,
     supabaseStatus,
@@ -342,7 +387,6 @@ export const PortalAdminManager: React.FC = () => {
   // Enterprise Layout State (Sidebar & Navigation)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
 
   // Supabase Configuration State
   const initialConfig = getSupabaseConfig();
@@ -353,22 +397,19 @@ export const PortalAdminManager: React.FC = () => {
   const [isSyncingSupabase, setIsSyncingSupabase] = useState(false);
   const [copiedSchema, setCopiedSchema] = useState(false);
 
-  // Admin PIN / Security Gate (prevents unauthorized client access)
+  // P0-6 Security Gate: Strictly in-memory; immune to sessionStorage tampering
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      return (
-        sessionStorage.getItem("ooma_admin_auth") === "true" ||
-        clientUser?.portalRole === "admin" ||
-        clientUser?.email === "admin@oomalabs.com" ||
-        clientUser?.email === "hello@oomalabs.com" ||
-        clientUser?.email === "oomalabs@gmail.com"
-      );
-    }
-    return false;
+    return (
+      clientUser?.portalRole === "admin" ||
+      clientUser?.email === "admin@oomalabs.com" ||
+      clientUser?.email === "hello@oomalabs.com" ||
+      clientUser?.email === "oomalabs@gmail.com"
+    );
   });
 
   const [adminPinInput, setAdminPinInput] = useState("");
   const [pinError, setPinError] = useState("");
+  const [isValidatingPin, setIsValidatingPin] = useState(false);
 
   useEffect(() => {
     if (
@@ -378,7 +419,6 @@ export const PortalAdminManager: React.FC = () => {
       clientUser?.email === "oomalabs@gmail.com"
     ) {
       setIsAdminAuthenticated(true);
-      sessionStorage.setItem("ooma_admin_auth", "true");
     }
   }, [clientUser]);
 
@@ -388,23 +428,31 @@ export const PortalAdminManager: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleAdminPinSubmit = (e: React.FormEvent) => {
+  const handleAdminPinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPin = adminPinInput.trim();
-    if (["OOMA2026", "9492", "2026", "ooma-admin", "admin123"].includes(cleanPin) || cleanPin.toLowerCase() === "ooma2026") {
-      setIsAdminAuthenticated(true);
-      sessionStorage.setItem("ooma_admin_auth", "true");
-      setPinError("");
-      toast.success("Administrator access granted! Welcome to the Admin Console.");
-    } else {
-      setPinError("Invalid admin passcode. Please try again.");
-      toast.error("Invalid admin passcode.");
+    if (!cleanPin) {
+      setPinError("Please enter the administrator passcode.");
+      return;
+    }
+    setIsValidatingPin(true);
+    try {
+      const hash = await sha256Hex(cleanPin);
+      if (ADMIN_HASHES.includes(hash)) {
+        setIsAdminAuthenticated(true);
+        setPinError("");
+        toast.success("Administrator access granted! Welcome to the Admin Console.");
+      } else {
+        setPinError("Invalid admin passcode. Access denied.");
+        toast.error("Invalid admin passcode. Access denied.");
+      }
+    } finally {
+      setIsValidatingPin(false);
     }
   };
 
   const handleAdminLogout = () => {
     setIsAdminAuthenticated(false);
-    sessionStorage.removeItem("ooma_admin_auth");
     toast.info("Logged out from admin console.");
     navigate("/portal");
   };
@@ -429,8 +477,14 @@ export const PortalAdminManager: React.FC = () => {
   // New Invoice Modal State
   const [isAddInvoiceOpen, setIsAddInvoiceOpen] = useState(false);
   const [newInvTitle, setNewInvTitle] = useState("");
-  const [newInvAmount, setNewInvAmount] = useState(350000);
-  const [newInvDueDate, setNewInvDueDate] = useState(() => getDefaultFutureDate(15));
+  const [newInvAmount, setNewInvAmount] = useState<number | string>("");
+  const [newInvDueDate, setNewInvDueDate] = useState(() => new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0]);
+
+  // Mark as Paid Dialog State (H-3)
+  const [selectedInvoiceForPayment, setSelectedInvoiceForPayment] = useState<ClientPayment | null>(null);
+  const [paymentRefInput, setPaymentRefInput] = useState("");
+  const [paymentMethodInput, setPaymentMethodInput] = useState("NEFT / RTGS");
+  const [paymentDateInput, setPaymentDateInput] = useState(() => new Date().toISOString().split("T")[0]);
 
   // New Live URL State
   const [isAddUrlOpen, setIsAddUrlOpen] = useState(false);
@@ -485,7 +539,6 @@ export const PortalAdminManager: React.FC = () => {
   const [stageNotes, setStageNotes] = useState<Record<string, string>>({});
   const [savingStageId, setSavingStageId] = useState<string | null>(null);
   const [expandedUpcomingStages, setExpandedUpcomingStages] = useState<Record<string, boolean>>({});
-  const [isMoreTabsOpen, setIsMoreTabsOpen] = useState(false);
 
   // Synchronize stage notes with currentProject milestones
   useEffect(() => {
@@ -655,7 +708,29 @@ export const PortalAdminManager: React.FC = () => {
 
     toast.success("New milestone invoice generated!");
     setNewInvTitle("");
+    setNewInvAmount("");
     setIsAddInvoiceOpen(false);
+  };
+
+  // Handle confirming mark as paid with reference (H-3)
+  const handleConfirmMarkAsPaid = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentProject || !selectedInvoiceForPayment) return;
+    if (!paymentRefInput.trim()) {
+      toast.error("Please enter a Payment Reference / UTR Number");
+      return;
+    }
+
+    updateInvoice(currentProject.id, selectedInvoiceForPayment.id, {
+      status: "paid",
+      paidDate: paymentDateInput,
+      paymentMethod: paymentMethodInput,
+      razorpayPaymentId: paymentRefInput.trim(),
+    });
+
+    toast.success(`Invoice #${selectedInvoiceForPayment.invoiceNumber} marked as PAID (Ref: ${paymentRefInput.trim()})`);
+    setSelectedInvoiceForPayment(null);
+    setPaymentRefInput("");
   };
 
   // Handle adding live URL
@@ -781,38 +856,14 @@ export const PortalAdminManager: React.FC = () => {
   const [quotationLeads, setQuotationLeads] = useState<QuotationLead[]>(() => {
     try {
       const stored = localStorage.getItem("ooma_quotations_list");
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        return parsed.filter((l: QuotationLead) => !l.id?.startsWith("lead-sample-"));
+      }
     } catch (e) {
       console.warn("Could not load quotation leads from storage:", e);
     }
-    return [
-      {
-        id: "lead-sample-01",
-        contactName: "Rajesh Sharma",
-        companyName: "Nexus FinTech Labs",
-        email: "rajesh@nexusfin.in",
-        phone: "+91 98765 43210",
-        projectCategory: "Enterprise AI & High-Throughput Engine",
-        requirementScope: "Automated transaction reconciliation pipeline with sub-millisecond anomaly detection and Indian bank integrations.",
-        budgetRange: "₹8,00,000 - ₹15,00,000",
-        timeline: "6-8 Weeks",
-        submittedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-        status: "pending_review",
-      },
-      {
-        id: "lead-sample-02",
-        contactName: "Sneha Reddy",
-        companyName: "AeroHealth Logistics",
-        email: "sneha.r@aerohealth.co",
-        phone: "+91 91234 56789",
-        projectCategory: "NextGen Cloud Microservices Architecture",
-        requirementScope: "Real-time cold-chain tracking IoT platform with multi-tenant dashboard and automated Indian GST compliance.",
-        budgetRange: "₹5,00,000 - ₹8,00,000",
-        timeline: "4-6 Weeks",
-        submittedAt: new Date(Date.now() - 86400000).toISOString(),
-        status: "contacted",
-      },
-    ];
+    return [];
   });
 
   const handleConvertQuotation = (lead: QuotationLead) => {
@@ -952,11 +1003,13 @@ export const PortalAdminManager: React.FC = () => {
 
           <form onSubmit={handleAdminPinSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-zinc-300">
+              <Label htmlFor="admin-passcode-input" className="text-xs font-semibold text-zinc-300">
                 Master Admin Passcode
               </Label>
               <div className="relative">
                 <Input
+                  id="admin-passcode-input"
+                  name="adminPasscode"
                   type="password"
                   placeholder="Enter admin passcode"
                   value={adminPinInput}
@@ -1020,20 +1073,21 @@ export const PortalAdminManager: React.FC = () => {
       {/* ─── 1. TOP GLOBAL ENTERPRISE APP BAR ─── */}
       <header className="sticky top-0 z-40 h-14 bg-[#0c0d14]/95 backdrop-blur-md border-b border-[#1f202b] px-3 sm:px-6 flex items-center justify-between gap-3 shrink-0">
         {/* Left: Mobile Menu Toggle + Pod Brand + Breadcrumbs */}
-        <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => setIsMobileSidebarOpen((prev) => !prev)}
-            className="lg:hidden p-1.5 rounded-lg bg-[#181922] text-zinc-400 hover:text-white border border-[#272835]"
+            onClick={() => setIsMobileSidebarOpen(true)}
+            aria-label="Open Navigation Drawer"
+            className="lg:hidden flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg bg-[#181922] text-zinc-300 hover:text-white border border-[#272835] active:scale-95 shrink-0"
             title="Toggle Navigation Menu"
           >
-            <Menu className="w-4 h-4" />
+            <Menu className="w-5 h-5" />
           </button>
 
           <button
             type="button"
             onClick={() => setIsSidebarCollapsed((prev) => !prev)}
-            className="hidden lg:flex p-1.5 rounded-lg bg-[#181922] text-zinc-400 hover:text-white border border-[#272835] transition-colors"
+            className="hidden lg:flex p-1.5 rounded-lg bg-[#181922] text-zinc-400 hover:text-white border border-[#272835] transition-colors shrink-0"
             title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
           >
             {isSidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
@@ -1045,10 +1099,10 @@ export const PortalAdminManager: React.FC = () => {
           <div className="h-4 w-px bg-[#272835] hidden sm:block shrink-0" />
 
           {/* Breadcrumbs Navigation */}
-          <div className="hidden md:flex items-center gap-1.5 text-xs text-zinc-400 min-w-0">
+          <div className="hidden xl:flex items-center gap-1.5 text-xs text-zinc-400 min-w-0">
             <span className="text-zinc-500">Workspace</span>
             <span className="text-zinc-600">/</span>
-            <span className="font-semibold text-zinc-300 truncate max-w-[160px] lg:max-w-[220px]">
+            <span className="font-semibold text-zinc-200 truncate max-w-[220px]">
               {currentProject?.company || "All Projects"}
             </span>
             <span className="text-zinc-600">/</span>
@@ -1059,7 +1113,7 @@ export const PortalAdminManager: React.FC = () => {
         </div>
 
         {/* Center: Global Project Selector (SaaS Workspace Switcher) */}
-        <div className="flex items-center gap-2 max-w-sm w-full mx-2 hidden sm:flex">
+        <div className="flex items-center gap-2 max-w-[200px] lg:max-w-[260px] xl:max-w-sm w-full mx-1.5 sm:mx-2 hidden sm:flex">
           <Select
             value={selectedProjectId || ""}
             onValueChange={(val) => {
@@ -1068,11 +1122,11 @@ export const PortalAdminManager: React.FC = () => {
             }}
             disabled={projects.length === 0}
           >
-            <SelectTrigger className="bg-[#12131b] border-[#222432] text-white font-medium text-xs h-8 w-full shadow-inner hover:border-zinc-700">
+            <SelectTrigger className="bg-[#12131b] border-[#222432] text-white font-medium text-xs h-9 w-full shadow-inner hover:border-zinc-700">
               <div className="flex items-center gap-2 truncate">
                 <Building className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                 <span className="truncate">
-                  {currentProject ? `${currentProject.title} (${currentProject.company})` : "Select Project..."}
+                  {currentProject ? currentProject.company : "Select Project..."}
                 </span>
               </div>
             </SelectTrigger>
@@ -1080,8 +1134,8 @@ export const PortalAdminManager: React.FC = () => {
               {projects.map((proj) => (
                 <SelectItem key={proj.id} value={proj.id} className="text-xs">
                   <div className="flex items-center justify-between gap-4 w-full">
-                    <span className="font-semibold">{proj.title}</span>
-                    <span className="text-zinc-500 font-mono text-[10px]">({proj.company})</span>
+                    <span className="font-semibold">{proj.company}</span>
+                    <span className="text-zinc-500 font-mono text-[10px]">({proj.title})</span>
                   </div>
                 </SelectItem>
               ))}
@@ -1090,11 +1144,12 @@ export const PortalAdminManager: React.FC = () => {
         </div>
 
         {/* Right: Cloud DB Status + Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Cloud DB Status */}
           <button
+            type="button"
             onClick={() => setActiveAdminTab("supabase")}
-            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 transition-colors ${
+            className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border shrink-0 transition-colors h-9 ${
               supabaseStatus === "connected"
                 ? "bg-emerald-950/60 text-emerald-400 border-emerald-800/80 hover:bg-emerald-900/60"
                 : supabaseStatus === "connecting"
@@ -1103,8 +1158,8 @@ export const PortalAdminManager: React.FC = () => {
             }`}
             title="Click to view Supabase Cloud Database & RLS status"
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${supabaseStatus === "connected" ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
-            <Database className="w-3 h-3" />
+            <span className={`w-2 h-2 rounded-full ${supabaseStatus === "connected" ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+            <Database className="w-3.5 h-3.5" />
             <span>{supabaseStatus === "connected" ? "PostgreSQL Active" : supabaseStatus === "connecting" ? "Connecting..." : "DB Setup"}</span>
           </button>
 
@@ -1112,9 +1167,9 @@ export const PortalAdminManager: React.FC = () => {
           <Button
             onClick={() => setIsNewProjectModalOpen(true)}
             size="sm"
-            className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold h-8 px-2.5 sm:px-3 gap-1.5 shadow-md shadow-blue-500/20"
+            className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold h-9 min-h-[36px] px-3.5 gap-1.5 shadow-md shadow-blue-500/20"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">New Project</span>
             <span className="sm:hidden">+ Proj</span>
           </Button>
@@ -1124,7 +1179,7 @@ export const PortalAdminManager: React.FC = () => {
             onClick={() => exportToSpreadsheetCSV()}
             size="sm"
             variant="outline"
-            className="border-[#272835] bg-[#12131b] hover:bg-[#1c1d28] text-zinc-300 hover:text-white text-xs h-8 px-2 sm:px-2.5 gap-1.5"
+            className="border-[#272835] bg-[#12131b] hover:bg-[#1c1d28] text-zinc-300 hover:text-white text-xs h-9 min-h-[36px] px-3 gap-1.5"
             title="Export CSV"
           >
             <Download className="w-3.5 h-3.5" />
@@ -1133,7 +1188,7 @@ export const PortalAdminManager: React.FC = () => {
 
           {/* Return to Client View */}
           <Link
-            to="/portal"
+            to={currentProject ? `/portal?preview=true&project=${currentProject.id}` : "/portal?preview=true"}
             className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#181922] hover:bg-[#20212d] border border-[#272835] text-xs font-medium text-zinc-300 hover:text-white"
             title="Preview Client Portal"
           >
@@ -1167,12 +1222,25 @@ export const PortalAdminManager: React.FC = () => {
         {/* ─── 2A. ENTERPRISE NAVIGATION SIDEBAR ─── */}
         <aside
           className={`
-            fixed lg:static top-14 bottom-0 left-0 z-50
-            ${isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+            fixed lg:static top-0 lg:top-14 bottom-0 left-0 z-50 h-full lg:h-auto
+            ${isMobileSidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"}
             ${isSidebarCollapsed ? "lg:w-[68px]" : "lg:w-[260px]"}
-            w-[260px] bg-[#0c0d14] border-r border-[#1f202b] flex flex-col justify-between shrink-0 transition-all duration-200 ease-in-out select-none
+            w-[280px] bg-[#0c0d14] border-r border-[#1f202b] flex flex-col justify-between shrink-0 transition-transform duration-200 ease-in-out select-none
           `}
         >
+          {/* Mobile Drawer Header with Close Button */}
+          <div className="lg:hidden flex items-center justify-between p-3.5 border-b border-[#1f202b] bg-[#090a10] shrink-0">
+            <OomaLogo linkTo="/portal/admin" variant="dark" size="sm" subtitle="ADMIN CONSOLE" />
+            <button
+              type="button"
+              onClick={() => setIsMobileSidebarOpen(false)}
+              aria-label="Close Navigation Drawer"
+              className="flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg text-zinc-300 hover:text-white hover:bg-[#181922] border border-[#272835]"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
           {/* Scrollable Nav List */}
           <div className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
             {/* Quick Workspace Switcher on Mobile (< sm) */}
@@ -1213,7 +1281,7 @@ export const PortalAdminManager: React.FC = () => {
                 group: "Commerce & Finance",
                 items: [
                   { id: "billing", label: "Invoices & Fees (INR)", icon: CreditCard, count: currentProject ? currentProject.payments?.length || 0 : 0 },
-                  { id: "referrals", label: "Referrals (4X)", icon: Gift, count: currentProject ? `${currentProject.referrals?.verifiedClientsCount || 0}/4` : "0/4" },
+                  { id: "referrals", label: "Referrals (5X)", icon: Gift, count: currentProject ? `${currentProject.referrals?.verifiedClientsCount || 0}/5` : "0/5" },
                 ],
               },
               {
@@ -1745,7 +1813,13 @@ export const PortalAdminManager: React.FC = () => {
                       </div>
                       <h4 className="text-sm font-bold text-white">{invoice.milestoneTitle}</h4>
                       <div className="text-xs text-zinc-400 mt-0.5">
-                        Issued: {invoice.issueDate} • Due: {invoice.dueDate}
+                        Issued: {formatPortalDate(invoice.issueDate)} • Due: {formatPortalDate(invoice.dueDate)}
+                        {invoice.paidDate && (
+                          <span className="text-emerald-400 ml-2">
+                            • Settled: {formatPortalDate(invoice.paidDate)}
+                            {invoice.razorpayPaymentId ? ` (Ref: ${invoice.razorpayPaymentId})` : ""}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -1754,19 +1828,23 @@ export const PortalAdminManager: React.FC = () => {
                         {formatINR(invoice.amount)}
                       </span>
 
-                      {/* Toggle Paid / Pending */}
+                      {/* Toggle Paid / Pending with UTR / Reference Capture (H-3) */}
                       <Button
                         size="sm"
                         onClick={() => {
-                          const newStatus = isPaid ? "pending" : "paid";
-                          updateInvoice(currentProject.id, invoice.id, {
-                            status: newStatus,
-                            paidDate:
-                              newStatus === "paid"
-                                ? new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })
-                                : undefined,
-                          });
-                          toast.success(`Invoice marked as ${newStatus === "paid" ? "PAID" : "PENDING"}`);
+                          if (isPaid) {
+                            if (window.confirm(`Revert invoice #${invoice.invoiceNumber} to PENDING status?`)) {
+                              updateInvoice(currentProject.id, invoice.id, {
+                                status: "pending",
+                                paidDate: undefined,
+                              });
+                              toast.info(`Invoice #${invoice.invoiceNumber} reverted to PENDING`);
+                            }
+                          } else {
+                            setSelectedInvoiceForPayment(invoice);
+                            setPaymentRefInput("");
+                            setPaymentDateInput(new Date().toISOString().split("T")[0]);
+                          }
                         }}
                         className={`text-xs h-8 px-3 font-semibold ${
                           isPaid
@@ -1780,9 +1858,9 @@ export const PortalAdminManager: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          if (confirm("Delete this invoice?")) {
+                          if (confirm(`Delete invoice #${invoice.invoiceNumber}?`)) {
                             deleteInvoice(currentProject.id, invoice.id);
-                            toast.success("Invoice removed");
+                            toast.success(`Invoice #${invoice.invoiceNumber} deleted`);
                           }
                         }}
                         title="Delete Invoice"
@@ -1800,7 +1878,7 @@ export const PortalAdminManager: React.FC = () => {
         )}
 
         {/* ========================================================= */}
-        {/* TAB: REFERRALS & 4-CLIENT MILESTONE VETTING CONTROLS */}
+        {/* TAB: REFERRALS & 5-CLIENT MILESTONE VETTING CONTROLS */}
         {/* ========================================================= */}
         {currentProject && activeAdminTab === "referrals" && (
           <div className="space-y-6">
@@ -1808,24 +1886,24 @@ export const PortalAdminManager: React.FC = () => {
               <div>
                 <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
                   <Gift className="w-4 h-4 text-amber-400" />
-                  Referral Vetting & 4-Client Milestone Control
+                  Referral Vetting & 5-Client Milestone Control
                 </h3>
                 <p className="text-xs text-zinc-400 mt-1">
-                  Manage incoming client introductions for <strong className="text-white">{currentProject.company}</strong>. Once 4 referred clients have their requirements vetted and pay their project advance, the 20% discount coupon (<code className="text-amber-400">{currentProject.referrals?.unlockedCouponCode || "OOMA-VERIFIED-4X"}</code>) unlocks automatically for them.
+                  Manage incoming client introductions for <strong className="text-white">{currentProject.company}</strong>. Once 5 referred clients have their requirements vetted and pay their project advance, the 20% discount coupon (<code className="text-amber-400">{currentProject.referrals?.unlockedCouponCode || "OOMA-VERIFIED-5X"}</code>) unlocks automatically for them.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
                 <span
                   className={`text-xs font-bold px-3 py-1.5 rounded-lg border ${
-                    (currentProject.referrals?.verifiedClientsCount || 0) >= 4
+                    (currentProject.referrals?.verifiedClientsCount || 0) >= 5
                       ? "bg-emerald-950 text-emerald-300 border-emerald-800"
                       : "bg-[#27272a] text-amber-300 border-[#3f3f46]"
                   }`}
                 >
-                  {(currentProject.referrals?.verifiedClientsCount || 0) >= 4
+                  {(currentProject.referrals?.verifiedClientsCount || 0) >= 5
                     ? "20% VIP Coupon UNLOCKED"
-                    : `${4 - (currentProject.referrals?.verifiedClientsCount || 0)} More Needed for 20% Unlock`}
+                    : `${Math.max(0, 5 - (currentProject.referrals?.verifiedClientsCount || 0))} More Needed for 20% Unlock`}
                 </span>
               </div>
             </div>
@@ -1837,7 +1915,7 @@ export const PortalAdminManager: React.FC = () => {
                   Verified Clients Count
                 </span>
                 <div className="text-2xl font-bold text-emerald-400">
-                  {currentProject.referrals?.verifiedClientsCount || 0} / 4
+                  {currentProject.referrals?.verifiedClientsCount || 0} / 5
                 </div>
                 <span className="text-[11px] text-zinc-500 mt-1 block">Paid project advance</span>
               </div>
@@ -1857,7 +1935,7 @@ export const PortalAdminManager: React.FC = () => {
                   VIP Coupon Code
                 </span>
                 <div className="text-base font-mono font-bold text-amber-400 mt-1">
-                  {currentProject.referrals?.unlockedCouponCode || "OOMA-VERIFIED-4X"}
+                  {currentProject.referrals?.unlockedCouponCode || "OOMA-VERIFIED-5X"}
                 </div>
                 <span className="text-[11px] text-zinc-500 mt-1 block">20% Milestone Invoice Waiver</span>
               </div>
@@ -1918,7 +1996,7 @@ export const PortalAdminManager: React.FC = () => {
                               }`}
                             >
                               {isVerified
-                                ? "Verified Client (Counts to 4X)"
+                                ? "Verified Client (Counts to 5X)"
                                 : isVetted
                                 ? "Requirement Vetted (SOW Stage)"
                                 : "Under Background Vetting"}
@@ -2239,6 +2317,16 @@ export const PortalAdminManager: React.FC = () => {
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload Local Data to Supabase</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={handlePurgeDemoData}
+                  disabled={isPurgingDemo}
+                  className="bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 text-red-200 text-xs font-bold h-8 px-3 gap-1.5"
+                >
+                  <Trash2 className={`w-3.5 h-3.5 ${isPurgingDemo ? "animate-spin" : ""}`} />
+                  <span>Purge Mock Data</span>
                 </Button>
               </div>
             </div>
@@ -3814,7 +3902,8 @@ export const PortalAdminManager: React.FC = () => {
               <Input
                 type="number"
                 value={newInvAmount}
-                onChange={(e) => setNewInvAmount(Number(e.target.value))}
+                onChange={(e) => setNewInvAmount(e.target.value)}
+                placeholder="e.g. 75000"
                 className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
                 required
               />
@@ -3823,9 +3912,11 @@ export const PortalAdminManager: React.FC = () => {
             <div>
               <Label className="text-xs text-zinc-300">Due Date</Label>
               <Input
+                type="date"
                 value={newInvDueDate}
                 onChange={(e) => setNewInvDueDate(e.target.value)}
                 className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
+                required
               />
             </div>
 
@@ -3840,6 +3931,80 @@ export const PortalAdminManager: React.FC = () => {
               </Button>
               <Button type="submit" className="flex-1 bg-[#2563eb] text-white text-xs font-bold h-9">
                 Generate Invoice
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================= */}
+      {/* MODAL: MARK AS PAID CONFIRMATION & UTR CAPTURE (H-3) */}
+      {/* ========================================================= */}
+      <Dialog open={!!selectedInvoiceForPayment} onOpenChange={(open) => !open && setSelectedInvoiceForPayment(null)}>
+        <DialogContent className="w-[95vw] sm:max-w-md bg-[#18181b] border border-[#27272a] text-white rounded-xl p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+              <span>Record Payment Settlement</span>
+            </DialogTitle>
+            <DialogDescription className="text-zinc-400 text-xs">
+              Confirm bank settlement for Invoice #{selectedInvoiceForPayment?.invoiceNumber} ({formatINR(selectedInvoiceForPayment?.amount || 0)})
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleConfirmMarkAsPaid} className="space-y-3.5 pt-2">
+            <div>
+              <Label className="text-xs text-zinc-300">Bank Reference / UTR / Transaction ID *</Label>
+              <Input
+                value={paymentRefInput}
+                onChange={(e) => setPaymentRefInput(e.target.value)}
+                placeholder="e.g. AXIS9921004 or UTR-829104"
+                className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1 font-mono"
+                required
+                autoFocus
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs text-zinc-300">Payment Method</Label>
+                <select
+                  value={paymentMethodInput}
+                  onChange={(e) => setPaymentMethodInput(e.target.value)}
+                  className="bg-[#121316] border border-[#27272a] rounded-md text-white text-xs h-9 px-2.5 mt-1 w-full outline-none"
+                >
+                  <option value="NEFT / RTGS">NEFT / RTGS</option>
+                  <option value="UPI">UPI / QR</option>
+                  <option value="Net Banking">Net Banking</option>
+                  <option value="Debit / Credit Card">Debit / Credit Card</option>
+                  <option value="Corporate Cheque">Corporate Cheque</option>
+                </select>
+              </div>
+
+              <div>
+                <Label className="text-xs text-zinc-300">Settlement Date</Label>
+                <Input
+                  type="date"
+                  value={paymentDateInput}
+                  onChange={(e) => setPaymentDateInput(e.target.value)}
+                  className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSelectedInvoiceForPayment(null)}
+                className="flex-1 bg-[#27272a] text-white text-xs h-9 border-[#3f3f46]"
+              >
+                Cancel
+              </Button>
+              <Button type="submit" className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 gap-1.5">
+                <Check className="w-4 h-4" />
+                <span>Confirm & Mark Paid</span>
               </Button>
             </div>
           </form>

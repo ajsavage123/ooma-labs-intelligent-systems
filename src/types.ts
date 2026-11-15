@@ -160,6 +160,7 @@ export interface ClientPayment {
   appliedDiscountINR?: number;
   appliedCouponCode?: string;
   netPayableINR?: number;
+  razorpayPaymentId?: string;
 }
 
 export type TicketPriority = "urgent" | "high" | "medium" | "low";
@@ -227,13 +228,13 @@ export interface ClientReferralData {
   referralCode: string;
   shareableUrl: string;
   totalReferrals: number;
-  verifiedClientsCount: number; // Counter towards the 4 required
-  requiredForUnlock: number;    // Exactly 4 verified clients
-  isCouponUnlocked: boolean;    // true when verifiedClientsCount >= 4
-  isCardUnlocked?: boolean;     // Unlocks VIP Partner credit card when verifiedClientsCount >= 4
-  creditCardAmountINR?: number; // e.g. 4000
+  verifiedClientsCount: number; // Counter towards the 5 required
+  requiredForUnlock: number;    // Exactly 5 verified clients
+  isCouponUnlocked: boolean;    // true when verifiedClientsCount >= 5
+  isCardUnlocked?: boolean;     // Unlocks VIP Partner credit card when verifiedClientsCount >= 5
+  creditCardAmountINR?: number; // e.g. 5000
   cardholderName?: string;
-  unlockedCouponCode?: string;  // e.g. "OOMA-VERIFIED-4X"
+  unlockedCouponCode?: string;  // e.g. "OOMA-VERIFIED-5X"
   discountPercentage: number;   // e.g. 20%
   totalEarnings: number;
   pendingPayout: number;

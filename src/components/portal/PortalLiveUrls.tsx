@@ -1,6 +1,6 @@
 import React from "react";
 import { useClientPortal } from "../../context/ClientPortalContext";
-import { Globe, ArrowUpRight, Copy, Check, ShieldCheck, Zap, Code2, Figma, Server, RefreshCw } from "lucide-react";
+import { Globe, ArrowUpRight, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
 
 export const PortalLiveUrls: React.FC = () => {

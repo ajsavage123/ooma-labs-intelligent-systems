@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, Link, Navigate } from "react-router-dom";
 import { useClientPortal } from "../../context/ClientPortalContext";
 import { PortalPayModal } from "../../components/portal/PortalPayModal";
@@ -8,26 +8,50 @@ import { PortalMobileView, MobileTabKey } from "../../components/portal/PortalMo
 import { OomaLogo, OomaLogoGlyph } from "../../components/OomaLogo";
 import { AppleSpinner } from "../../components/AppleSpinner";
 import { Button } from "@/components/ui/button";
-import { ClientPayment } from "../../types";
-import { Cpu, Code2, ArrowRight, LogOut, ShieldCheck, Mail, Phone, ExternalLink, Layers, Plus } from "lucide-react";
+import { ClientPayment, ClientUser } from "../../types";
+import { Cpu, Code2, ArrowRight, LogOut, ShieldCheck, ExternalLink, Layers, Plus, Eye } from "lucide-react";
 
 export const ClientPortal: React.FC = () => {
   const {
     clientUser,
     authLoading,
     activeProject,
-    userProjects,
     projects,
+    selectProject,
     logoutClient,
     payInvoice,
     submitRating,
-    createSupportTicket,
     supabaseStatus,
   } = useClientPortal();
 
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const tabFromQuery = (searchParams.get("tab") as MobileTabKey) || "home";
+  const isPreviewMode = searchParams.get("preview") === "true";
+  const projectIdParam = searchParams.get("project");
+
+  useEffect(() => {
+    if (projectIdParam && projects.some((p) => p.id === projectIdParam)) {
+      selectProject(projectIdParam);
+    }
+  }, [projectIdParam, projects, selectProject]);
+
+  // If in admin preview mode without client session, generate preview persona
+  const effectiveUser: ClientUser | null =
+    clientUser ||
+    (isPreviewMode && activeProject
+      ? {
+          id: activeProject.clientId || "preview-client",
+          name: "Admin Preview (Client View)",
+          email: "preview@oomalabs.com",
+          company: activeProject.company || "OOMA LABS Engineering",
+          phone: "+91 98000 00000",
+          title: "Lead Stakeholder",
+          joinedDate: new Date().toISOString(),
+          portalRole: "client_admin",
+          onboarded: true,
+        }
+      : null);
 
   // Modals state
   const [payModalPayment, setPayModalPayment] = useState<ClientPayment | null>(null);
@@ -37,7 +61,7 @@ export const ClientPortal: React.FC = () => {
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
 
   // 1. Loading State (only display full-screen blocker if no cached user session exists to render immediately)
-  if (authLoading && !clientUser) {
+  if (authLoading && !effectiveUser) {
     return (
       <div className="min-h-[100dvh] bg-[#050505] flex items-center justify-center p-4">
         <AppleSpinner size={24} label="Loading" />
@@ -46,12 +70,12 @@ export const ClientPortal: React.FC = () => {
   }
 
   // 2. Authentication Required - Auto-redirect directly to login once auth verification finishes
-  if (!clientUser && !authLoading) {
+  if (!effectiveUser && !authLoading) {
     return <Navigate to="/portal/login" replace />;
   }
 
   // 2b. Authenticated but No Active Projects & hasn't onboarded
-  if (clientUser && clientUser.portalRole !== "admin" && clientUser.onboarded === false && !activeProject) {
+  if (effectiveUser && effectiveUser.portalRole !== "admin" && effectiveUser.onboarded === false && !activeProject) {
     return <Navigate to="/portal/onboarding" replace />;
   }
 
@@ -65,8 +89,8 @@ export const ClientPortal: React.FC = () => {
             <OomaLogo linkTo="/" variant="dark" size="sm" subtitle="CLIENT PORTAL" />
             <div className="hidden sm:block h-6 w-px bg-zinc-800" />
             <div className="hidden sm:block">
-              <div className="text-xs font-bold text-white">{clientUser.name}</div>
-              <div className="text-[11px] text-zinc-400">{clientUser.company}</div>
+              <div className="text-xs font-bold text-white">{effectiveUser.name}</div>
+              <div className="text-[11px] text-zinc-400">{effectiveUser.company}</div>
             </div>
           </div>
 
@@ -98,7 +122,7 @@ export const ClientPortal: React.FC = () => {
                   Project Dashboard Setup In Progress
                 </div>
                 <h1 className="text-xl sm:text-2xl font-bold text-white">
-                  Welcome, {clientUser.name}!
+                  Welcome, {effectiveUser.name}!
                 </h1>
                 <p className="text-xs sm:text-sm text-zinc-400">
                   Your client account is authenticated and securely registered in our PostgreSQL database.
@@ -170,7 +194,7 @@ export const ClientPortal: React.FC = () => {
             </div>
 
             {/* Admin Bypass Link if user has admin privileges */}
-            {clientUser.portalRole === "admin" && (
+            {effectiveUser.portalRole === "admin" && (
               <div className="pt-4 border-t border-[#27272a] flex items-center justify-between">
                 <span className="text-xs text-zinc-400">Admin Privileges Active:</span>
                 <Button
@@ -196,7 +220,21 @@ export const ClientPortal: React.FC = () => {
 
   // 4. Authenticated & Active Project Present
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-[#09090b] text-white">
+      {/* Admin Preview Mode Banner */}
+      {isPreviewMode && (
+        <div className="bg-[#18181b] border-b border-[#27272a] text-zinc-200 px-4 py-2 text-xs flex items-center justify-between shadow-md sticky top-0 z-50">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <Eye className="w-4 h-4 text-emerald-400" />
+            <span>Viewing in <strong>Admin Client Preview Mode</strong> — {activeProject.title} ({activeProject.company})</span>
+          </div>
+          <Link to="/portal/admin" className="bg-[#27272a] hover:bg-[#3f3f46] text-white font-bold px-3 py-1 rounded-md text-[11px] flex items-center gap-1 border border-[#3f3f46] transition-colors">
+            <span>Return to Admin Console</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
       {/* =======================================================================
           UNIFIED CLIENT PROJECT DASHBOARD (MOBILE & DESKTOP PARITY)
           Backed by 100% Real-Time Supabase WebSocket database synchronisation.

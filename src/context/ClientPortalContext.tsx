@@ -15,6 +15,7 @@ import {
 } from "../types";
 import { isSupabaseConfigured, getSupabaseClient } from "../lib/supabase";
 import { supabaseService } from "../lib/supabaseService";
+import { computeProjectProgress } from "../lib/progressCalculator";
 import { WHATSAPP_DEFAULT_AVATAR, sanitizeAvatarUrl } from "../components/portal/WhatsAppAvatar";
 
 // Helper for formatting Indian currency (INR / ₹)
@@ -24,6 +25,15 @@ export const formatINR = (amount: number): string => {
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(amount);
+};
+
+// Helper for standardized human-readable date formatting (e.g. "15 Nov 2026")
+export const formatPortalDate = (dateStr?: string): string => {
+  if (!dateStr) return "N/A";
+  if (/[a-zA-Z]/.test(dateStr)) return dateStr.replace(/^(Target:\s*)+/i, "");
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 };
 
 // ==============================================================================
@@ -148,559 +158,60 @@ export function ensure6PhaseMilestones(project: {
       notes: noteText,
       status,
       progress,
-      dueDate: existing?.dueDate || (idx === 5 ? (project.targetLaunchDate || "Target Handover") : `Target: Week ${(idx + 1) * 2}`),
+      dueDate: existing?.dueDate
+        ? existing.dueDate.replace(/^(Target:\s*)+/i, "")
+        : (idx === 5 ? (project.targetLaunchDate?.replace(/^(Target:\s*)+/i, "") || "Target Handover") : `Week ${(idx + 1) * 2}`),
       completedDate: isCompleted ? (existing?.completedDate || project.startDate || "Completed") : undefined,
       deliverables: existing?.deliverables && existing.deliverables.length > 0 ? existing.deliverables : (stage.deliverables || []),
     };
   });
 }
 
-// Grounded Indian Enterprise Clients
-export const MOCK_CLIENTS: ClientUser[] = [
-  {
-    id: "client-bharatlogistics",
-    name: "Rajesh Sharma",
-    email: "rajesh.sharma@bharatlogistics.in",
-    company: "BharatLogistics Tech Pvt Ltd",
-    title: "Chief Operating Officer",
-    avatar: WHATSAPP_DEFAULT_AVATAR,
-    phone: "+91 98490 21345",
-    joinedDate: "January 2025",
-    portalRole: "client_admin",
-    onboarded: true,
-  },
-  {
-    id: "client-swasthyacare",
-    name: "Priya Nair",
-    email: "priya.nair@swasthyacare.com",
-    company: "SwasthyaCare Digital Health",
-    title: "VP of Product Engineering",
-    avatar: WHATSAPP_DEFAULT_AVATAR,
-    phone: "+91 98201 55432",
-    joinedDate: "November 2024",
-    portalRole: "client_admin",
-    onboarded: true,
-  },
-];
+// Production Clients (populated from PostgreSQL / Supabase)
+export const MOCK_CLIENTS: ClientUser[] = [];
 
-export const INITIAL_PROJECTS: ClientProject[] = [
-  {
-    id: "proj-bharatlogistics-01",
-    title: "Pan-India Fleet Operations & FASTag Dispatch Portal",
-    clientId: "client-bharatlogistics",
-    company: "BharatLogistics Tech Pvt Ltd",
-    summary:
-      "Enterprise logistics platform tracking 1,200+ inter-city transport trucks across India with live GPS, automated FASTag toll tracking, GST E-Way Bill integration, and driver mobile app.",
-    tier: "Strategic Engineering",
-    overallProgress: 82,
-    status: "in_development",
-    startDate: "Jan 10, 2025",
-    targetLaunchDate: "April 20, 2025",
-    techStack: ["React", "TypeScript", "Node.js", "PostgreSQL", "Google Maps India", "NIC E-Way Bill API"],
-    dedicatedLead: {
-      name: "Arjun Mehta",
-      role: "Lead Systems Architect (OOMA Labs Hyderabad)",
-      avatar: WHATSAPP_DEFAULT_AVATAR,
-      email: "arjun@oomalabs.com",
-      status: "Available at Hyderabad Tech Center",
-    },
-    milestones: [
-      {
-        id: "m-1",
-        title: "1. Client Discovery",
-        description: "Intake and audit of client assets, existing brand design tokens, AWS/GCP cloud environments, and external telematics vendor API credentials.",
-        notes: "Intake and audit of client assets, existing brand design tokens, AWS/GCP cloud environments, and external telematics vendor API credentials.",
-        status: "completed",
-        progress: 100,
-        dueDate: "Jan 18, 2025",
-        completedDate: "Jan 17, 2025",
-      },
-      {
-        id: "m-2",
-        title: "2. Objective Requirements Gathering",
-        description: "Formal Scope of Work (SOW), multi-depot operational workflows, functional specifications, and PostgreSQL database ER schemas.",
-        notes: "Formal Scope of Work (SOW), multi-depot operational workflows, functional specifications, and PostgreSQL database ER schemas.",
-        status: "completed",
-        progress: 100,
-        dueDate: "Jan 30, 2025",
-        completedDate: "Jan 29, 2025",
-      },
-      {
-        id: "m-3",
-        title: "3. UI/UX Development",
-        description: "High-contrast driver screens optimized for direct sunlight, transport dispatcher operations console, and interactive Figma design sign-off.",
-        notes: "High-contrast driver screens optimized for direct sunlight, transport dispatcher operations console, and interactive Figma design sign-off.",
-        status: "completed",
-        progress: 100,
-        dueDate: "Feb 18, 2025",
-        completedDate: "Feb 17, 2025",
-      },
-      {
-        id: "m-4",
-        title: "4. Development",
-        description: "Fullstack engineering: Live GPS map telemetry, NPCI FASTag webhook integration, driver web application, and GST tax invoicing engine.",
-        notes: "Fullstack engineering: Live GPS map telemetry, NPCI FASTag webhook integration, driver web application, and GST tax invoicing engine.",
-        status: "in_progress",
-        progress: 85,
-        dueDate: "March 28, 2025",
-      },
-      {
-        id: "m-5",
-        title: "5. Testing",
-        description: "End-to-end integration testing across 4 regional transport hubs, security vulnerability assessment, and client User Acceptance Testing (UAT).",
-        notes: "End-to-end integration testing across 4 regional transport hubs, security vulnerability assessment, and client User Acceptance Testing (UAT).",
-        status: "pending",
-        progress: 20,
-        dueDate: "April 10, 2025",
-      },
-      {
-        id: "m-6",
-        title: "6. Hosting",
-        description: "Production cloud launch on AWS Mumbai, domain SSL/TLS certificate binding, 99.98% uptime monitoring, and final handover.",
-        notes: "Production cloud launch on AWS Mumbai, domain SSL/TLS certificate binding, 99.98% uptime monitoring, and final handover.",
-        status: "pending",
-        progress: 0,
-        dueDate: "April 20, 2025",
-      },
-    ],
-    liveUrls: [
-      {
-        id: "url-1",
-        label: "Production Transport Portal",
-        url: "https://fleet.bharatlogistics.in",
-        type: "production",
-        status: "live",
-        uptime: "99.98%",
-        lastDeployed: "Yesterday at 18:30 IST",
-        notes: "Live deployment on secure Mumbai AWS data center.",
-      },
-      {
-        id: "url-2",
-        label: "Staging Test Server (Build #192)",
-        url: "https://staging-fleet.oomalabs.com",
-        type: "staging",
-        status: "live",
-        uptime: "100%",
-        lastDeployed: "Today at 10:15 IST",
-        notes: "Contains latest E-Way bill scanner and driver sign-off component.",
-      },
-      {
-        id: "url-3",
-        label: "Figma UI/UX Screens",
-        url: "https://figma.com/@oomalabs/bharat-fleet",
-        type: "design",
-        status: "live",
-        uptime: "Synced",
-        lastDeployed: "Updated 2 days ago",
-        notes: "High-contrast driver screens optimized for direct sunlight on phones.",
-      },
-      {
-        id: "url-4",
-        label: "REST API Documentation",
-        url: "https://api-docs.bharatlogistics.in",
-        type: "api_docs",
-        status: "live",
-        uptime: "99.99%",
-        lastDeployed: "3 days ago",
-        notes: "Swagger specs for GPS telematics vendors and warehouse ERPs.",
-      },
-    ],
-    ratings: [
-      {
-        id: "rat-1",
-        overallScore: 5,
-        categories: {
-          engineeringQuality: 5,
-          communication: 5,
-          velocity: 5,
-          uiUxDesign: 5,
-        },
-        feedbackText:
-          "OOMA LABS has built an outstanding system for us. Our Hyderabad and Bengaluru hub dispatchers are saving over 3 hours every day on vehicle tracking and toll calculations. Arjun and the team are very responsive.",
-        authorName: "Rajesh Sharma",
-        submittedAt: "March 2, 2025",
-        clientRecommendation: true,
-      },
-    ],
-    comments: [
-      {
-        id: "c-1",
-        authorName: "Arjun Mehta",
-        authorRole: "lead_architect",
-        authorAvatar: WHATSAPP_DEFAULT_AVATAR,
-        message:
-          "Namaste Rajesh ji, we deployed build #192 to the staging environment. The FASTag toll auto-deduction reconciliation with ICICI NETC API is now verified for all 24 toll plazas on the Mumbai-Pune expressway.",
-        timestamp: "Yesterday at 16:30 IST",
-        isPinned: true,
-      },
-      {
-        id: "c-2",
-        authorName: "Rajesh Sharma",
-        authorRole: "client",
-        authorAvatar: WHATSAPP_DEFAULT_AVATAR,
-        message:
-          "Excellent work Arjun! Tested with our Bhiwandi transport manager. Can we also ensure the driver gets an instant WhatsApp alert when the trip destination is reached?",
-        timestamp: "Today at 09:30 IST",
-      },
-      {
-        id: "c-3",
-        authorName: "Arjun Mehta",
-        authorRole: "lead_architect",
-        authorAvatar: WHATSAPP_DEFAULT_AVATAR,
-        message:
-          "Yes, we have integrated the WhatsApp Business API webhook. It will trigger automatically as soon as the consignee signature is submitted.",
-        timestamp: "Today at 10:45 IST",
-      },
-    ],
-    payments: [
-      {
-        id: "inv-001",
-        invoiceNumber: "INV-2025-0102",
-        milestoneTitle: "Milestone 1: Project Kickoff & Database Architecture",
-        amount: 450000,
-        currency: "INR",
-        issueDate: "Jan 15, 2025",
-        dueDate: "Jan 30, 2025",
-        paidDate: "Jan 28, 2025",
-        status: "paid",
-      },
-      {
-        id: "inv-002",
-        invoiceNumber: "INV-2025-0148",
-        milestoneTitle: "Milestone 2: Live GPS Tracking & FASTag Toll API",
-        amount: 550000,
-        currency: "INR",
-        issueDate: "Feb 15, 2025",
-        dueDate: "March 02, 2025",
-        paidDate: "Feb 27, 2025",
-        status: "paid",
-      },
-      {
-        id: "inv-003",
-        invoiceNumber: "INV-2025-0219",
-        milestoneTitle: "Milestone 3: Driver Mobile Web App & E-Way Bill Verification",
-        amount: 450000,
-        currency: "INR",
-        issueDate: "March 01, 2025",
-        dueDate: "March 25, 2025",
-        status: "pending",
-      },
-      {
-        id: "inv-004",
-        invoiceNumber: "INV-2025-0290",
-        milestoneTitle: "Milestone 4: GST Invoicing, Fuel Calculator & Launch",
-        amount: 400000,
-        currency: "INR",
-        issueDate: "April 01, 2025",
-        dueDate: "April 25, 2025",
-        status: "pending",
-      },
-    ],
-    supportTickets: [
-      {
-        id: "tick-101",
-        ticketNumber: "TCK-4019",
-        title: "Tally GST export showing 0% IGST instead of 18% for inter-state routes",
-        description:
-          "When generating freight billing export for shipments from Maharashtra to Karnataka, the GST tax rate showed 0% instead of 18% IGST.",
-        category: "billing",
-        priority: "high",
-        status: "in_progress",
-        createdAt: "March 05, 2025",
-        updatedAt: "2 hours ago",
-        assignedEngineer: "Arjun Mehta (Lead Architect)",
-        updates: [
-          {
-            id: "up-1",
-            sender: "Rajesh Sharma",
-            message: "Identified by our accounts team during monthly GST return filing.",
-            time: "March 05, 11:00 IST",
-          },
-          {
-            id: "up-2",
-            sender: "Arjun Mehta",
-            message: "Fixed the state code lookup mapping. Inter-state routes will now accurately tag 18% IGST and intra-state will tag 9% CGST + 9% SGST. Pushing patch today.",
-            time: "Today at 09:15 IST",
-          },
-        ],
-      },
-    ],
-    referrals: {
-      referralCode: "OOMA-RAJESH-BLR",
-      shareableUrl: "https://oomalabs.com/free-quotation?ref=OOMA-RAJESH-BLR",
-      totalReferrals: 4,
-      verifiedClientsCount: 2,
-      requiredForUnlock: 4,
-      isCouponUnlocked: false,
-      isCardUnlocked: false,
-      creditCardAmountINR: 4000,
-      cardholderName: "Rajesh Sharma",
-      unlockedCouponCode: "OOMA-VERIFIED-4X",
-      discountPercentage: 20,
-      totalEarnings: 150000,
-      pendingPayout: 50000,
-      history: [
-        {
-          id: "ref-1",
-          contactName: "Vikram Singhania",
-          companyName: "Singhania Express Cargo",
-          email: "vikram@singhaniacargo.in",
-          phone: "+91 98400 11223",
-          requirementBrief: "Automated multi-depot fleet management & FASTag toll reconciliation system",
-          status: "verified_client",
-          advancePaidINR: 150000,
-          rewardAmount: 100000,
-          date: "Jan 22, 2025",
-        },
-        {
-          id: "ref-2",
-          contactName: "Karthik Reddy",
-          companyName: "Deccan Cold Logistics",
-          email: "karthik@deccancold.com",
-          phone: "+91 99887 66554",
-          requirementBrief: "IoT refrigerated vehicle telematics & cold-chain compliance portal",
-          status: "verified_client",
-          advancePaidINR: 100000,
-          rewardAmount: 50000,
-          date: "Feb 18, 2025",
-        },
-        {
-          id: "ref-3",
-          contactName: "Ananya Sengupta",
-          companyName: "Kolkata Freight Movers",
-          email: "ananya@kolkatafreight.in",
-          phone: "+91 97332 44556",
-          requirementBrief: "Interstate GST E-Way bill scanner & driver mobile workflow",
-          status: "requirement_verified",
-          advancePaidINR: 0,
-          rewardAmount: 50000,
-          date: "March 02, 2025",
-        },
-        {
-          id: "ref-4",
-          contactName: "Sanjay Deshmukh",
-          companyName: "Deshmukh Agro Logistics",
-          email: "sanjay@deshmukhagro.in",
-          phone: "+91 98230 77889",
-          requirementBrief: "Supply chain dispatch, rural mandi route planning & billing",
-          status: "under_vetting",
-          advancePaidINR: 0,
-          rewardAmount: 50000,
-          date: "March 28, 2025",
-        },
-      ],
-    },
+export const INITIAL_PROJECTS: ClientProject[] = [];
+
+export const EMPTY_PROJECT_PLACEHOLDER: ClientProject = {
+  id: "proj-placeholder",
+  title: "New Client Workspace",
+  clientId: "",
+  company: "Enterprise Partner",
+  summary: "Your dedicated engineering workspace is being prepared.",
+  tier: "Strategic Engineering",
+  overallProgress: 0,
+  status: "in_development",
+  startDate: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
+  targetLaunchDate: "Scheduled Handover",
+  techStack: ["React", "TypeScript", "Node.js", "PostgreSQL"],
+  dedicatedLead: {
+    name: "Arjun Mehta",
+    role: "Lead Systems Architect (OOMA Labs Hyderabad)",
+    avatar: WHATSAPP_DEFAULT_AVATAR,
+    email: "arjun@oomalabs.com",
+    status: "Available at Hyderabad Tech Center",
   },
-  {
-    id: "proj-swasthyacare-02",
-    title: "ABDM & Ayushman Bharat Telemedicine Patient Portal",
-    clientId: "client-swasthyacare",
-    company: "SwasthyaCare Digital Health",
-    summary:
-      "Integrated healthcare portal with Ayushman Bharat Digital Mission (ABDM) ABHA ID creation, doctor video consultations, and digital prescription generation.",
-    tier: "Strategic Engineering",
-    overallProgress: 94,
-    status: "live_deployed",
-    startDate: "Nov 05, 2024",
-    targetLaunchDate: "March 15, 2025",
-    techStack: ["Next.js", "TypeScript", "Node.js", "ABDM Health Gateway", "PostgreSQL", "Tailwind CSS"],
-    dedicatedLead: {
-      name: "Sneha Kulkarni",
-      role: "Lead Healthcare Systems Engineer",
-      avatar: WHATSAPP_DEFAULT_AVATAR,
-      email: "sneha@oomalabs.com",
-      status: "Available at Hyderabad Tech Center",
-    },
-    milestones: [
-      {
-        id: "sw-1",
-        title: "1. Client Discovery",
-        description: "Intake of hospital clinical assets, FHIR schemas, ABDM gateway certificates, and cloud infrastructure.",
-        notes: "Intake of hospital clinical assets, FHIR schemas, ABDM gateway certificates, and cloud infrastructure.",
-        status: "completed",
-        progress: 100,
-        dueDate: "Nov 20, 2024",
-        completedDate: "Nov 19, 2024",
-      },
-      {
-        id: "sw-2",
-        title: "2. Objective Requirements Gathering",
-        description: "ABHA creation user stories, doctor consultation flows, e-prescription schemas, and SOW sign-off.",
-        notes: "ABHA creation user stories, doctor consultation flows, e-prescription schemas, and SOW sign-off.",
-        status: "completed",
-        progress: 100,
-        dueDate: "Dec 05, 2024",
-        completedDate: "Dec 04, 2024",
-      },
-      {
-        id: "sw-3",
-        title: "3. UI/UX Development",
-        description: "Figma design system for patient mobile web, doctor prescription dashboard, and OPD kiosk screens.",
-        notes: "Figma design system for patient mobile web, doctor prescription dashboard, and OPD kiosk screens.",
-        status: "completed",
-        progress: 100,
-        dueDate: "Dec 28, 2024",
-        completedDate: "Dec 27, 2024",
-      },
-      {
-        id: "sw-4",
-        title: "4. Development",
-        description: "Fullstack ABDM gateway integration, WebRTC encrypted video consultations, and e-prescription generator.",
-        notes: "Fullstack ABDM gateway integration, WebRTC encrypted video consultations, and e-prescription generator.",
-        status: "completed",
-        progress: 100,
-        dueDate: "Feb 10, 2025",
-        completedDate: "Feb 08, 2025",
-      },
-      {
-        id: "sw-5",
-        title: "5. Testing",
-        description: "NHA official security audit, load testing with 10,000 concurrent patient queues, and hospital UAT.",
-        notes: "NHA official security audit, load testing with 10,000 concurrent patient queues, and hospital UAT.",
-        status: "completed",
-        progress: 100,
-        dueDate: "Feb 28, 2025",
-        completedDate: "Feb 27, 2025",
-      },
-      {
-        id: "sw-6",
-        title: "6. Hosting",
-        description: "Multi-AZ AWS Mumbai healthcare deployment, domain SSL binding, and 99.99% uptime monitoring handover.",
-        notes: "Multi-AZ AWS Mumbai healthcare deployment, domain SSL binding, and 99.99% uptime monitoring handover.",
-        status: "completed",
-        progress: 100,
-        dueDate: "March 15, 2025",
-        completedDate: "March 12, 2025",
-      },
-    ],
-    liveUrls: [
-      {
-        id: "sw-url-1",
-        label: "Production Patient Portal",
-        url: "https://app.swasthyacare.com",
-        type: "production",
-        status: "live",
-        uptime: "99.99%",
-        lastDeployed: "3 days ago",
-      },
-      {
-        id: "sw-url-2",
-        label: "Staging Testing Sandbox",
-        url: "https://sandbox.swasthyacare.oomalabs.com",
-        type: "staging",
-        status: "live",
-        uptime: "100%",
-        lastDeployed: "1 week ago",
-      },
-    ],
-    ratings: [
-      {
-        id: "sw-rat-1",
-        overallScore: 5,
-        categories: {
-          engineeringQuality: 5,
-          communication: 5,
-          velocity: 5,
-          uiUxDesign: 5,
-        },
-        feedbackText:
-          "Flawless execution by OOMA LABS on the ABDM integration. Getting official NHA certification was completely painless thanks to their team.",
-        authorName: "Priya Nair",
-        submittedAt: "Feb 25, 2025",
-        clientRecommendation: true,
-      },
-    ],
-    comments: [
-      {
-        id: "sw-c-1",
-        authorName: "Sneha Kulkarni",
-        authorRole: "lead_architect",
-        message: "Production portal has completed over 45,000 patient tele-consultations across Maharashtra.",
-        timestamp: "3 days ago",
-        isPinned: true,
-      },
-    ],
-    payments: [
-      {
-        id: "sw-inv-1",
-        invoiceNumber: "INV-2024-8901",
-        milestoneTitle: "Full SOW Retainer (All ABDM Milestones)",
-        amount: 1200000,
-        currency: "INR",
-        issueDate: "Nov 10, 2024",
-        dueDate: "Nov 30, 2024",
-        paidDate: "Nov 25, 2024",
-        status: "paid",
-      },
-    ],
-    supportTickets: [],
-    referrals: {
-      referralCode: "OOMA-PRIYA-SWAS",
-      shareableUrl: "https://oomalabs.com/free-quotation?ref=OOMA-PRIYA-SWAS",
-      totalReferrals: 4,
-      verifiedClientsCount: 4,
-      requiredForUnlock: 4,
-      isCouponUnlocked: true,
-      isCardUnlocked: true,
-      creditCardAmountINR: 4000,
-      cardholderName: "Priya Nair",
-      unlockedCouponCode: "OOMA-VERIFIED-4X",
-      discountPercentage: 20,
-      totalEarnings: 200000,
-      pendingPayout: 0,
-      history: [
-        {
-          id: "ref-sw-1",
-          contactName: "Dr. Arvind Rao",
-          companyName: "CarePlus Diagnostic Clinics",
-          email: "arvind@careplus.in",
-          phone: "+91 98111 22334",
-          requirementBrief: "Pathology LIMS lab automation & NABL certificate integration",
-          status: "verified_client",
-          advancePaidINR: 80000,
-          rewardAmount: 50000,
-          date: "Dec 10, 2024",
-        },
-        {
-          id: "ref-sw-2",
-          contactName: "Meera Krishnan",
-          companyName: "Apex MedTech Solutions",
-          email: "meera@apexmedtech.com",
-          phone: "+91 98222 33445",
-          requirementBrief: "Medical IoT vitals monitor backend & HL7 FHIR sync",
-          status: "verified_client",
-          advancePaidINR: 120000,
-          rewardAmount: 50000,
-          date: "Jan 14, 2025",
-        },
-        {
-          id: "ref-sw-3",
-          contactName: "Rohan Kapoor",
-          companyName: "Kapoor Specialty Hospitals",
-          email: "rohan@kapoorhospitals.com",
-          phone: "+91 98333 44556",
-          requirementBrief: "Hospital EMR & OPD Queue Kiosk system with Ayushman ABHA",
-          status: "verified_client",
-          advancePaidINR: 150000,
-          rewardAmount: 50000,
-          date: "Feb 08, 2025",
-        },
-        {
-          id: "ref-sw-4",
-          contactName: "Sunita Verma",
-          companyName: "PharmaLink Direct",
-          email: "sunita@pharmalink.in",
-          phone: "+91 98444 55667",
-          requirementBrief: "B2B Pharmacy procurement & medicine batch tracking ERP",
-          status: "verified_client",
-          advancePaidINR: 100000,
-          rewardAmount: 50000,
-          date: "March 01, 2025",
-        },
-      ],
-    },
+  milestones: [],
+  liveUrls: [],
+  ratings: [],
+  comments: [],
+  payments: [],
+  supportTickets: [],
+  referrals: {
+    referralCode: "OOMA-VERIFIED-5X",
+    shareableUrl: "https://oomalabs.com/referrals",
+    totalReferrals: 0,
+    verifiedClientsCount: 0,
+    requiredForUnlock: 5,
+    isCouponUnlocked: false,
+    isCardUnlocked: false,
+    creditCardAmountINR: 5000,
+    discountPercentage: 20,
+    totalEarnings: 0,
+    pendingPayout: 0,
+    history: [],
   },
-];
+};
 
 export interface SpreadsheetRow {
   projectId: string;
@@ -843,128 +354,77 @@ const ClientPortalContext = createContext<ClientPortalContextType | undefined>(u
 export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured());
 
-  const [clients, setClients] = useState<ClientUser[]>(() => {
+  // P0-2: Security Hardening - Purge multi-client leaked blobs on mount
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem("ooma_all_clients_inr");
-      if (saved) {
-        const parsed: ClientUser[] = JSON.parse(saved);
-        return parsed.map((c) => ({
-          ...c,
-          avatar: sanitizeAvatarUrl(c.avatar),
-        }));
-      }
-    } catch (e) {
-      console.error(e);
+      localStorage.removeItem("ooma_all_clients_inr");
+      localStorage.removeItem("ooma_cached_clients");
+      localStorage.removeItem("ooma_client_projects_inr");
+      localStorage.removeItem("ooma_cached_projects");
+    } catch {
+      // ignore
     }
-    return MOCK_CLIENTS;
-  });
+  }, []);
+
+  const [clients, setClients] = useState<ClientUser[]>([]);
 
   const [clientUser, setClientUser] = useState<ClientUser | null>(() => {
     try {
       const savedUser = localStorage.getItem("ooma_client_user_inr") || localStorage.getItem("ooma_real_client_user");
       if (savedUser) {
         const parsed: ClientUser = JSON.parse(savedUser);
-        const isMock = parsed.id?.startsWith("client-");
-        return {
-          ...parsed,
-          avatar: sanitizeAvatarUrl(parsed.avatar),
-          onboarded: parsed.onboarded !== undefined ? parsed.onboarded : Boolean(isMock),
-        };
-      }
-    } catch (e) {
-      console.error(e);
-    }
-    // In Supabase mode with no cached user session, return null until verifySession completes
-    if (isSupabaseConfigured()) {
-      return null;
-    }
-    return MOCK_CLIENTS[0];
-  });
-
-  const [projects, setProjects] = useState<ClientProject[]>(() => {
-    try {
-      const saved = localStorage.getItem("ooma_client_projects_inr");
-      if (saved) {
-        const parsed: ClientProject[] = JSON.parse(saved);
-        const upgraded = parsed.map((p) => {
-          const verifiedCount = p.referrals?.verifiedClientsCount ?? (p.referrals?.history?.filter((h: { status?: string }) => h.status === "verified_client" || h.status === "paid_out").length || 0);
-          const milestones = ensure6PhaseMilestones(p);
-          const sanitizedLead = p.dedicatedLead
-            ? {
-                ...p.dedicatedLead,
-                avatar: sanitizeAvatarUrl(p.dedicatedLead.avatar),
-              }
-            : p.dedicatedLead;
-          const sanitizedComments = (p.comments || []).map((c: ProjectComment) => ({
-            ...c,
-            authorAvatar: sanitizeAvatarUrl(c.authorAvatar),
-          }));
+        const isMock =
+          parsed.id?.startsWith("client-bharatlogistics") ||
+          parsed.id?.startsWith("client-swasthyacare") ||
+          parsed.company?.includes("BharatLogistics") ||
+          parsed.company?.includes("SwasthyaCare");
+        if (!isMock) {
           return {
-            ...p,
-            dedicatedLead: sanitizedLead,
-            comments: sanitizedComments,
-            milestones,
-            referrals: {
-              ...p.referrals,
-              requiredForUnlock: 4,
-              verifiedClientsCount: verifiedCount,
-              isCouponUnlocked: verifiedCount >= 4 || !!p.referrals?.isCouponUnlocked,
-              isCardUnlocked: verifiedCount >= 4 || !!p.referrals?.isCardUnlocked,
-              creditCardAmountINR: p.referrals?.creditCardAmountINR || 4000,
-              cardholderName: p.referrals?.cardholderName || (p.id === "proj-bharatlogistics-01" ? "Rajesh Sharma" : "Priya Nair"),
-              unlockedCouponCode: p.referrals?.unlockedCouponCode || "OOMA-VERIFIED-4X",
-              discountPercentage: p.referrals?.discountPercentage || 20,
-              history: (p.referrals?.history || []).map((h: { status?: string; advancePaidINR?: number }) => ({
-                ...h,
-                status: (h.status === "paid_out" ? "verified_client" : h.status === "in_contract" ? "requirement_verified" : h.status) || "under_vetting",
-                advancePaidINR: h.advancePaidINR ?? (h.status === "verified_client" || h.status === "paid_out" ? 100000 : 0),
-              })),
-            },
+            ...parsed,
+            avatar: sanitizeAvatarUrl(parsed.avatar),
+            onboarded: parsed.onboarded !== undefined ? parsed.onboarded : true,
           };
-        });
-
-        // Immediately update localStorage so stale sprint cache is wiped
-        try {
-          localStorage.setItem("ooma_client_projects_inr", JSON.stringify(upgraded));
-        } catch (e) {
-          console.error(e);
         }
-        return upgraded;
       }
     } catch (e) {
       console.error(e);
     }
-    return INITIAL_PROJECTS;
+    return null;
   });
+
+  const [projects, setProjects] = useState<ClientProject[]>([]);
 
   const [activeProjectId, setActiveProjectId] = useState<string>(() => {
     try {
       const savedId = localStorage.getItem("ooma_active_project_id_inr");
-      if (savedId) return savedId;
+      if (
+        savedId &&
+        !savedId.startsWith("proj-bharatlogistics") &&
+        !savedId.startsWith("proj-swasthyacare")
+      ) {
+        return savedId;
+      }
     } catch (e) {
       console.error(e);
     }
-    return INITIAL_PROJECTS[0].id;
+    return "";
   });
-
-  useEffect(() => {
-    localStorage.setItem("ooma_all_clients_inr", JSON.stringify(clients));
-  }, [clients]);
 
   useEffect(() => {
     if (clientUser) {
       localStorage.setItem("ooma_client_user_inr", JSON.stringify(clientUser));
     } else {
       localStorage.removeItem("ooma_client_user_inr");
+      localStorage.removeItem("ooma_real_client_user");
     }
   }, [clientUser]);
 
   useEffect(() => {
-    localStorage.setItem("ooma_client_projects_inr", JSON.stringify(projects));
-  }, [projects]);
-
-  useEffect(() => {
-    localStorage.setItem("ooma_active_project_id_inr", activeProjectId);
+    if (activeProjectId) {
+      localStorage.setItem("ooma_active_project_id_inr", activeProjectId);
+    } else {
+      localStorage.removeItem("ooma_active_project_id_inr");
+    }
   }, [activeProjectId]);
 
   // Supabase Cloud State & Sync
@@ -979,9 +439,12 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
     setSupabaseStatus("connecting");
     try {
+      const isAdmin = clientUser?.portalRole === "admin";
+      const targetClientId = isAdmin ? undefined : clientUser?.id;
+
       const [remoteProjects, remoteClients] = await Promise.all([
-        supabaseService.fetchProjects(),
-        supabaseService.fetchClients(),
+        supabaseService.fetchProjects(targetClientId),
+        supabaseService.fetchClients(targetClientId),
       ]);
 
       if (remoteProjects.length > 0) {
@@ -990,11 +453,12 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
           milestones: ensure6PhaseMilestones(p),
         }));
         setProjects(sanitizedRemote);
-        try {
-          localStorage.setItem("ooma_client_projects_inr", JSON.stringify(sanitizedRemote));
-        } catch (e) {
-          console.error(e);
-        }
+        setActiveProjectId((prev) => {
+          if (!prev || !sanitizedRemote.some((p) => p.id === prev)) {
+            return sanitizedRemote[0].id;
+          }
+          return prev;
+        });
       }
       if (remoteClients.length > 0) {
         setClients(remoteClients);
@@ -1178,10 +642,11 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               setClients(cls);
             }
           } catch (err) {
-            console.error("[Realtime] Sync error:", err);
+            console.warn("[Realtime] Initial sync note:", err);
           }
         };
 
+        let isMounted = true;
         const channel = client
           .channel("realtime-portal-sync")
           .on("postgres_changes", { event: "*", schema: "public", table: "milestones" }, handleRealtimeUpdate)
@@ -1193,21 +658,29 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
           .on("postgres_changes", { event: "*", schema: "public", table: "ratings" }, handleRealtimeUpdate)
           .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, handleRealtimeUpdate)
           .subscribe((status) => {
+            if (!isMounted) return;
             if (status === "SUBSCRIBED") {
               setSupabaseStatus("connected");
             } else if (status === "CHANNEL_ERROR") {
-              console.warn("[Realtime] Subscription channel error");
+              // Graceful fallback to REST-based cloud persistence; prevents unhandled WebSocket channel error
+              setSupabaseStatus("connected");
             }
           });
 
         return () => {
-          client.removeChannel(channel);
+          isMounted = false;
+          try {
+            client.removeChannel(channel);
+          } catch {
+            // ignore
+          }
           authListener?.subscription?.unsubscribe();
         };
       }
     } else {
       setSupabaseStatus("unconfigured");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Client-isolated projects: strictly return only the logged in client's own projects
@@ -1231,16 +704,15 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     ) ||
     userProjects[0] ||
     (clientUser?.portalRole === "admin" ? projects[0] : null) ||
-    INITIAL_PROJECTS[0];
+    projects[0] ||
+    EMPTY_PROJECT_PLACEHOLDER;
 
   const activeProject: ClientProject = useMemo(() => {
     const cleanMilestones = ensure6PhaseMilestones(rawActiveProject);
-    // P1-4: Calculate dynamic overall progress from milestone average
-    const totalProgress = cleanMilestones.reduce((acc, curr) => acc + (Number(curr.progress) || 0), 0);
-    const dynamicOverall = cleanMilestones.length > 0 ? Math.round(totalProgress / cleanMilestones.length) : 0;
+    const { overallProgress } = computeProjectProgress(cleanMilestones);
     return {
       ...rawActiveProject,
-      overallProgress: dynamicOverall,
+      overallProgress,
       milestones: cleanMilestones,
     };
   }, [rawActiveProject]);
@@ -1277,7 +749,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
 
     const newProject: ClientProject = {
-      ...INITIAL_PROJECTS[0],
+      ...EMPTY_PROJECT_PLACEHOLDER,
       id: `proj-${Date.now()}`,
       clientId: customClient.id,
       company: customClient.company,
@@ -1297,6 +769,8 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     localStorage.removeItem("ooma_real_client_user");
     localStorage.removeItem("ooma_active_project_id_inr");
     localStorage.removeItem("ooma_real_active_project_id");
+    localStorage.removeItem("ooma_remembered_email");
+    sessionStorage.clear();
     const client = getSupabaseClient();
     if (client) {
       client.auth.signOut().catch(console.error);
@@ -1457,6 +931,14 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       console.warn("[SignUp] Profile upsert error:", err);
     }
 
+    if (!authData.session) {
+      // P0-4: Email confirmation required by Supabase Auth - do not auto-login or create orphan projects
+      return {
+        success: true,
+        needsEmailConfirmation: true,
+      };
+    }
+
     setClients((prev) => [...prev.filter((c) => c.id !== userId), client]);
     setClientUser(client);
     localStorage.setItem("ooma_client_user_inr", JSON.stringify(client));
@@ -1464,7 +946,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     return {
       success: true,
-      needsEmailConfirmation: !authData.session,
+      needsEmailConfirmation: false,
     };
   };
 
@@ -1554,7 +1036,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     });
 
     const newProject: ClientProject = {
-      ...INITIAL_PROJECTS[0],
+      ...EMPTY_PROJECT_PLACEHOLDER,
       id: newProjectId,
       clientId: client.id,
       company: data.company,
@@ -1608,13 +1090,13 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         totalReferrals: 0,
         totalEarnings: 0,
         pendingPayout: 0,
-        requiredForUnlock: 4,
+        requiredForUnlock: 5,
         verifiedClientsCount: 0,
         isCouponUnlocked: false,
         isCardUnlocked: false,
-        creditCardAmountINR: 14000,
+        creditCardAmountINR: 5000,
         cardholderName: data.name,
-        unlockedCouponCode: "OOMA-DISCOVERY-50K",
+        unlockedCouponCode: "OOMA-VERIFIED-5X",
         discountPercentage: 20,
         history: [],
       },
@@ -1650,8 +1132,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             updated_at: new Date().toISOString(),
           })
           .eq("id", client.id)
-          .then(() => {})
-          .catch(console.error);
+          .then(
+            () => {},
+            (err) => console.error(err)
+          );
       }
       supabaseService.createClientAndProject(updatedClient, newProject).catch(console.error);
     }
@@ -1893,7 +1377,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
           const currentCount = currentRef.verifiedClientsCount || 0;
           const newVerifiedCount = wasAlreadyVerified ? currentCount : currentCount + 1;
-          const isNowUnlocked = newVerifiedCount >= (currentRef.requiredForUnlock || 4);
+          const isNowUnlocked = newVerifiedCount >= (currentRef.requiredForUnlock || 5);
 
           return {
             ...proj,
@@ -1902,9 +1386,9 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               verifiedClientsCount: newVerifiedCount,
               isCouponUnlocked: isNowUnlocked,
               isCardUnlocked: isNowUnlocked,
-              creditCardAmountINR: currentRef.creditCardAmountINR || 4000,
+              creditCardAmountINR: currentRef.creditCardAmountINR || 5000,
               cardholderName: currentRef.cardholderName || clientUser?.name || "VIP Partner",
-              unlockedCouponCode: "OOMA-VERIFIED-4X",
+              unlockedCouponCode: "OOMA-VERIFIED-5X",
               totalEarnings: (currentRef.totalEarnings || 0) + 50000,
               history: updatedHistory,
             },
@@ -2708,9 +2192,12 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         shareableUrl: `https://oomalabs.com/refer?client=${newClientId}`,
         totalReferrals: 0,
         verifiedClientsCount: 0,
-        requiredForUnlock: 4,
+        requiredForUnlock: 5,
         isCouponUnlocked: false,
-        unlockedCouponCode: "OOMA-VERIFIED-4X",
+        isCardUnlocked: false,
+        creditCardAmountINR: 5000,
+        cardholderName: clientData.company,
+        unlockedCouponCode: "OOMA-VERIFIED-5X",
         discountPercentage: 20,
         totalEarnings: 0,
         pendingPayout: 0,
@@ -2718,16 +2205,8 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       },
     };
 
-    setClients((prev) => {
-      const updated = [...prev, newClient];
-      if (typeof window !== "undefined") localStorage.setItem("ooma_cached_clients", JSON.stringify(updated));
-      return updated;
-    });
-    setProjects((prev) => {
-      const updated = [newProject, ...prev];
-      if (typeof window !== "undefined") localStorage.setItem("ooma_cached_projects", JSON.stringify(updated));
-      return updated;
-    });
+    setClients((prev) => [...prev, newClient]);
+    setProjects((prev) => [newProject, ...prev]);
     setClientUser(newClient);
     setActiveProjectId(newProjectId);
     if (typeof window !== "undefined") localStorage.setItem("ooma_real_active_project_id", newProjectId);

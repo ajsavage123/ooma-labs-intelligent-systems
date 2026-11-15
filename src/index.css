@@ -43,6 +43,13 @@
     @apply border-border;
   }
 
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #050505;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-family: "DM Sans", system-ui, sans-serif;

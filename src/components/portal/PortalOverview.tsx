@@ -4,7 +4,6 @@ import { ClientPayment } from "../../types";
 import { WhatsAppAvatar } from "./WhatsAppAvatar";
 import {
   ArrowUpRight,
-  CheckCircle2,
   CreditCard,
   ExternalLink,
   Globe,
@@ -54,9 +53,9 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
   const currentNote = currentStage?.notes || currentStage?.description || CANONICAL_6_STAGES[currentStageIdx]?.defaultNotes;
 
   const verifiedReferrals = activeProject.referrals.verifiedClientsCount || 0;
-  const requiredReferrals = activeProject.referrals.requiredForUnlock || 4;
+  const requiredReferrals = activeProject.referrals.requiredForUnlock || 5;
   const isCardUnlocked = activeProject.referrals.isCardUnlocked || verifiedReferrals >= requiredReferrals;
-  const creditAmountINR = activeProject.referrals.creditCardAmountINR || 4000;
+  const creditAmountINR = activeProject.referrals.creditCardAmountINR || 5000;
 
   return (
     <div className="space-y-4 sm:space-y-6 w-full max-w-7xl mx-auto">
@@ -202,7 +201,7 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
             {formatINR(creditAmountINR)}
           </div>
           <div className="text-[11px] text-zinc-400 flex items-center justify-between">
-            <span className="text-emerald-400 font-semibold">{verifiedReferrals}/4 Vetted</span>
+            <span className="text-emerald-400 font-semibold">{verifiedReferrals}/5 Vetted</span>
             <span className="text-emerald-400 font-semibold">→</span>
           </div>
         </button>
@@ -285,7 +284,7 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
                 <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 font-mono font-semibold">VIP</span>
               </div>
               <p className="text-[11px] text-zinc-400 mt-0.5">
-                {isCardUnlocked ? "Card Active: ₹4,000 credit applied to next sprint" : "Refer 4 verified clients to unlock your ₹4,000 credit card"}
+                {isCardUnlocked ? "Card Active: ₹5,000 credit applied to next sprint" : "Refer 5 verified clients to unlock your ₹5,000 credit card"}
               </p>
             </div>
           </div>

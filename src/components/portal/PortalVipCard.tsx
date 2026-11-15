@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Copy,
   Sparkles,
-  ShieldCheck,
   ArrowRight,
   CreditCard,
   ChevronRight,
@@ -17,6 +16,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { formatINR } from "../../context/ClientPortalContext";
+import { toast } from "sonner";
 
 interface PortalVipCardProps {
   verifiedCount: number;
@@ -31,12 +31,12 @@ interface PortalVipCardProps {
 
 export const PortalVipCard: React.FC<PortalVipCardProps> = ({
   verifiedCount,
-  requiredCount = 4,
-  cardholderName = "Rajesh Sharma",
+  requiredCount = 5,
+  cardholderName = "Client Partner",
   companyName,
-  referralCode = "OOMA-VERIFIED-4X",
+  referralCode = "OOMA-VERIFIED-5X",
   isUnlocked = false,
-  creditAmountINR = 4000,
+  creditAmountINR = 5000,
   onApplyCredit,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -63,7 +63,7 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
     setIsHovered(false);
   };
 
-  const handleCopyCode = async (codeToCopy = referralCode || "OOMA-VERIFIED-4X") => {
+  const handleCopyCode = async (codeToCopy = referralCode || "OOMA-VERIFIED-5X") => {
     try {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(codeToCopy);
@@ -79,9 +79,11 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
         document.body.removeChild(textArea);
       }
       setCopied(true);
+      toast.success(`Referral code ${codeToCopy} copied to clipboard!`);
       setTimeout(() => setCopied(false), 2500);
     } catch (e) {
       console.warn("Clipboard copy failed:", e);
+      toast.error("Failed to copy referral code.");
     }
   };
 
@@ -114,11 +116,11 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
             VIP Partner Credit Card ({formatINR(creditAmountINR)})
           </h2>
           <p className="text-[11px] sm:text-sm text-zinc-400 mt-0.5 sm:mt-1 max-w-xl leading-snug sm:leading-relaxed hidden sm:block">
-            Invite 4 verified enterprise peers to unlock your{" "}
+            Invite 5 verified enterprise peers to unlock your{" "}
             <span className="text-amber-400 font-semibold">{formatINR(creditAmountINR)} Credit Card</span>, directly applicable on milestone invoices.
           </p>
           <p className="text-[10px] text-zinc-400 mt-0.5 sm:hidden">
-            Invite 4 peers to unlock your <strong className="text-amber-400">{formatINR(creditAmountINR)} Credit Card</strong>.
+            Invite 5 peers to unlock your <strong className="text-amber-400">{formatINR(creditAmountINR)} Credit Card</strong>.
           </p>
         </div>
 
@@ -129,7 +131,7 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
             <span className="text-xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500">
               {progressPercent}%
             </span>
-            <span className="text-[10px] sm:text-xs text-zinc-400 font-medium">({verifiedCount}/4 Verified)</span>
+            <span className="text-[10px] sm:text-xs text-zinc-400 font-medium">({verifiedCount}/{requiredCount} Verified)</span>
           </div>
         </div>
       </div>
@@ -143,7 +145,7 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
           </span>
           <span className="font-medium text-amber-400">
             {actuallyUnlocked
-              ? "All 4 Clients Verified • Card Ready"
+              ? "All 5 Clients Verified • Card Ready"
               : `${requiredCount - verifiedCount} more advance needed`}
           </span>
         </div>
@@ -160,33 +162,34 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
           />
         </div>
 
-        {/* 4 Quarter Milestone Cards - Ultra compact horizontal stepper */}
-        <div className="grid grid-cols-4 gap-1 sm:gap-2.5 pt-0.5 sm:pt-1">
+        {/* 5 Milestone Cards - Ultra compact horizontal stepper */}
+        <div className="grid grid-cols-5 gap-1 sm:gap-2 pt-0.5 sm:pt-1">
           {[
-            { step: 1, label: "Client 1", reveal: "25%" },
-            { step: 2, label: "Client 2", reveal: "50%" },
-            { step: 3, label: "Client 3", reveal: "75%" },
-            { step: 4, label: "Client 4", reveal: "100%" },
+            { step: 1, label: "Client 1", reveal: "20%" },
+            { step: 2, label: "Client 2", reveal: "40%" },
+            { step: 3, label: "Client 3", reveal: "60%" },
+            { step: 4, label: "Client 4", reveal: "80%" },
+            { step: 5, label: "Client 5", reveal: "100%" },
           ].map((item) => {
             const isDone = verifiedCount >= item.step;
             return (
               <div
                 key={item.step}
-                className={`p-1 sm:p-2.5 rounded-md sm:rounded-xl border text-center sm:text-left transition-all ${
+                className={`p-1 sm:p-2 rounded-md sm:rounded-xl border text-center sm:text-left transition-all ${
                   isDone
                     ? "bg-amber-500/10 border-amber-500/40 text-amber-300 shadow-sm"
                     : "bg-zinc-950/60 border-zinc-800/80 text-zinc-500"
                 }`}
               >
                 <div className="flex items-center justify-center sm:justify-between mb-0.5">
-                  <span className="font-bold text-[9px] sm:text-[11px] uppercase tracking-wider">{item.label}</span>
+                  <span className="font-bold text-[8px] sm:text-[10px] uppercase tracking-wider">{item.label}</span>
                   {isDone ? (
-                    <CheckCircle2 className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-amber-400 hidden sm:inline" />
+                    <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-400 hidden sm:inline" />
                   ) : (
-                    <span className="text-[9px] text-zinc-600 font-mono hidden sm:inline">0/1</span>
+                    <span className="text-[8px] text-zinc-600 font-mono hidden sm:inline">0/1</span>
                   )}
                 </div>
-                <span className="text-[9px] sm:text-[11px] font-semibold text-zinc-300 sm:text-zinc-400 block truncate">
+                <span className="text-[8px] sm:text-[10px] font-semibold text-zinc-300 sm:text-zinc-400 block truncate">
                   {isDone ? `✓ ${item.reveal}` : item.reveal}
                 </span>
               </div>
@@ -251,7 +254,7 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
               ) : (
                 <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[11px] font-bold tracking-wide uppercase bg-black/70 text-amber-300 border border-amber-500/50 shadow-lg backdrop-blur-md">
                   <Gift className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-amber-400" />
-                  Gift Ribbon Tied • {verifiedCount}/4 Verified
+                  Gift Ribbon Tied • {verifiedCount}/{requiredCount} Verified
                 </span>
               )}
             </div>
@@ -265,44 +268,6 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
                 •••• {creditAmountINR}
               </span>
             </div>
-          </div>
-
-          {/* Ribbon State Interactive Preview Controls */}
-          <div className="flex items-center justify-center gap-1.5 sm:gap-2 pt-0.5 text-xs">
-            <span className="text-[10px] sm:text-[11px] text-zinc-500 font-semibold uppercase tracking-wider mr-0.5">Preview:</span>
-            <button
-              type="button"
-              onClick={() => setDemoUnlocked(false)}
-              className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg border text-[10px] sm:text-xs font-medium transition-all ${
-                !actuallyUnlocked
-                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm"
-                  : "bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-white"
-              }`}
-            >
-              🎁 Ribbon Tied (Locked)
-            </button>
-            <button
-              type="button"
-              onClick={() => setDemoUnlocked(true)}
-              className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg border text-[10px] sm:text-xs font-medium transition-all ${
-                actuallyUnlocked
-                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm"
-                  : "bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-white"
-              }`}
-            >
-              ✨ Ribbon Removed (Unlocked)
-            </button>
-            {demoUnlocked !== null && (
-              <button
-                type="button"
-                onClick={() => setDemoUnlocked(null)}
-                className="px-1.5 py-0.5 rounded-md text-zinc-500 hover:text-zinc-300 text-[10px] sm:text-xs flex items-center gap-1 transition-colors"
-                title="Reset to real status"
-              >
-                <RotateCcw className="w-2.5 h-2.5" />
-                Reset
-              </button>
-            )}
           </div>
         </div>
 
@@ -325,7 +290,7 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
                 <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   <strong className="text-white">Lifetime 20% Sprint Discount</strong>
-                  <span className="hidden sm:inline">: Unlocks coupon code <code className="text-amber-300 font-mono font-bold">OOMA-VERIFIED-4X</code> for all future modules.</span>
+                  <span className="hidden sm:inline">: Unlocks coupon code <code className="text-amber-300 font-mono font-bold">OOMA-VERIFIED-5X</code> for all future modules.</span>
                 </span>
               </li>
               <li className="flex items-start gap-1.5 sm:gap-2">
@@ -353,7 +318,7 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
 
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <div className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[10px] sm:text-xs font-mono text-amber-300 flex items-center justify-between">
-                  <span>COUPON: OOMA-VERIFIED-4X</span>
+                  <span>COUPON: OOMA-VERIFIED-5X</span>
                   <button
                     type="button"
                     onClick={() => handleCopyCode()}
@@ -383,7 +348,7 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
                 </button>
               </div>
               <div className="inline-flex items-center gap-1 text-[10px] sm:text-xs text-amber-400 font-bold">
-                <span>Status: {verifiedCount} of 4 Verified Clients</span>
+                <span>Status: {verifiedCount} of {requiredCount} Verified Clients</span>
                 <ChevronRight className="w-3 h-3" />
               </div>
             </div>

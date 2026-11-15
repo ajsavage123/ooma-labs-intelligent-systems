@@ -8,13 +8,25 @@ export const PortalRatings: React.FC = () => {
   const { activeProject, submitRating } = useClientPortal();
   const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
 
-  const avgOverall =
-    activeProject.ratings.length > 0
-      ? (
-          activeProject.ratings.reduce((acc, r) => acc + r.overallScore, 0) /
-          activeProject.ratings.length
-        ).toFixed(1)
-      : "5.0";
+  const ratings = activeProject.ratings || [];
+  const hasRatings = ratings.length > 0;
+
+  const avgOverall = hasRatings
+    ? (ratings.reduce((acc, r) => acc + (r.overallScore || 5), 0) / ratings.length).toFixed(1)
+    : "0.0";
+
+  const calcVectorScore = (getter: (r: (typeof ratings)[0]) => number | undefined) => {
+    if (!hasRatings) return 0;
+    const total = ratings.reduce((acc, r) => acc + (getter(r) || 5), 0);
+    return Math.round((total / (ratings.length * 5)) * 100);
+  };
+
+  const vectorBreakdown = [
+    { label: "Engineering Quality & Reliability", score: calcVectorScore((r) => r.categories?.engineeringQuality) },
+    { label: "Communication & Response Time", score: calcVectorScore((r) => r.categories?.communication) },
+    { label: "Phase Deadlines & Delivery Velocity", score: calcVectorScore((r) => r.categories?.velocity) },
+    { label: "UI Design & Ease of Use", score: calcVectorScore((r) => r.categories?.uiUxDesign) },
+  ];
 
   const renderStars = (score: number) => (
     <div className="flex gap-1 text-amber-400">
@@ -64,7 +76,7 @@ export const PortalRatings: React.FC = () => {
           </div>
           {renderStars(Math.round(Number(avgOverall)))}
           <span className="text-[11px] sm:text-xs text-zinc-400 mt-2 sm:mt-3">
-            {activeProject.ratings.length} verified review on file
+            {ratings.length} verified {ratings.length === 1 ? "review" : "reviews"} on file
           </span>
         </div>
 
@@ -74,20 +86,15 @@ export const PortalRatings: React.FC = () => {
             Performance Breakdown
           </h3>
 
-          {[
-            { label: "Engineering Quality & Reliability", score: 98 },
-            { label: "Communication & Response Time", score: 96 },
-            { label: "Phase Deadlines & Delivery Velocity", score: 95 },
-            { label: "UI Design & Ease of Use", score: 94 },
-          ].map(({ label, score }, idx) => (
+          {vectorBreakdown.map(({ label, score }, idx) => (
             <div key={idx} className="space-y-1">
               <div className="flex justify-between text-xs">
                 <span className="text-zinc-300 font-medium">{label}</span>
-                <span className="text-zinc-400 font-mono">{score}%</span>
+                <span className="text-zinc-400 font-mono">{hasRatings ? `${score}%` : "—"}</span>
               </div>
               <div className="w-full bg-[#27272a] h-2 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#2563eb] rounded-full"
+                  className="h-full bg-[#2563eb] rounded-full transition-all duration-500"
                   style={{ width: `${score}%` }}
                 />
               </div>
@@ -100,7 +107,18 @@ export const PortalRatings: React.FC = () => {
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-white uppercase tracking-wider">Client Reviews</h3>
 
-        {activeProject.ratings.map((rating) => (
+        {!hasRatings ? (
+          <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-8 text-center space-y-2">
+            <div className="w-10 h-10 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center mx-auto mb-1">
+              <Star className="w-5 h-5 text-amber-400" />
+            </div>
+            <h4 className="text-sm font-semibold text-white">No Reviews Submitted Yet</h4>
+            <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+              When milestone phases are completed and verified, your rating, delivery pace feedback, and recommendation score will display here.
+            </p>
+          </div>
+        ) : (
+          ratings.map((rating) => (
           <div
             key={rating.id}
             className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 sm:p-6 space-y-3"
@@ -145,7 +163,7 @@ export const PortalRatings: React.FC = () => {
               )}
             </div>
           </div>
-        ))}
+        )))}
       </div>
 
       {/* Modal */}
