@@ -14,15 +14,15 @@ const WaveHelixBackground = () => {
       <div className="absolute top-1/3 right-[10%] md:right-[15%] -translate-y-1/2 w-[240px] md:w-[500px] h-[240px] md:h-[500px] bg-[#FF5522]/20 blur-[90px] md:blur-[130px] rounded-full pointer-events-none" />
       <div className="absolute bottom-1/4 left-[10%] w-[220px] md:w-[400px] h-[220px] md:h-[400px] bg-[#991100]/20 blur-[90px] md:blur-[120px] rounded-full pointer-events-none" />
 
-      {/* The 3D Wave Helix Graphic — proportional landscape framing on mobile, full-bleed on desktop */}
+      {/* The 3D Wave Helix Graphic — true radial alpha mask so zero edges/borders are ever visible */}
       <motion.div
         animate={{
           y: [-8, 8, -8],
           scale: [1, 1.025, 1],
           filter: [
-            "drop-shadow(0 0 35px rgba(255,51,0,0.25)) brightness(1)",
-            "drop-shadow(0 0 60px rgba(255,85,34,0.45)) brightness(1.1)",
-            "drop-shadow(0 0 35px rgba(255,51,0,0.25)) brightness(1)"
+            "brightness(1)",
+            "brightness(1.08)",
+            "brightness(1)"
           ]
         }}
         transition={{
@@ -30,7 +30,11 @@ const WaveHelixBackground = () => {
           repeat: Infinity,
           ease: "easeInOut",
         }}
-        className="absolute top-6 sm:top-10 inset-x-0 h-[260px] sm:h-[380px] md:inset-0 md:h-full flex items-center justify-center"
+        style={{
+          maskImage: "radial-gradient(ellipse 74% 70% at 50% 50%, #000 35%, rgba(0,0,0,0.6) 65%, transparent 96%)",
+          WebkitMaskImage: "radial-gradient(ellipse 74% 70% at 50% 50%, #000 35%, rgba(0,0,0,0.6) 65%, transparent 96%)",
+        }}
+        className="absolute top-6 sm:top-10 inset-x-0 h-[280px] sm:h-[400px] md:inset-0 md:h-full flex items-center justify-center"
       >
         <img
           src="/helix-up.webp"
