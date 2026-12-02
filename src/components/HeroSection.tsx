@@ -60,7 +60,7 @@ const HeroSection = () => {
             className="sr-only"
             aria-hidden="false"
           >
-            Web Development, App Development & AI Automation for Businesses in Hyderabad — Ooma Labs
+            Ooma Labs — Software and Agentic Development Company | Autonomous AI &amp; Intelligent Systems
           </h1>
           <motion.h1
             initial={{ opacity: 0, y: 20 }}
@@ -78,7 +78,7 @@ const HeroSection = () => {
             transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="text-responsive-body text-white/60 mb-10 max-w-3xl mx-auto reveal-subtext"
           >
-            Building the intelligence that moves businesses forward. Ooma Labs designs and engineers high-performance web platforms, custom software, and AI automations.
+            Building the intelligence that moves businesses forward. Ooma Labs is a software and agentic development company engineering autonomous AI systems and high-performance platforms.
           </motion.p>
 
           <motion.div
