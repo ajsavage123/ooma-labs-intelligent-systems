@@ -5,14 +5,19 @@ import { motion } from "framer-motion";
 import { BookOpen, Bell, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useFormBotGuard } from "@/hooks/useFormBotGuard";
+import HoneypotField from "@/components/HoneypotField";
 
 const Blog = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const { honeypotValue, setHoneypotValue, assertHuman } = useFormBotGuard("blog_notify");
 
   const handleNotify = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
+    const canProceed = assertHuman(() => setEmail(""));
+    if (!canProceed) return;
     toast.success("You're on the list!", {
       description: "We'll notify you when our blog launches.",
     });
@@ -53,7 +58,8 @@ const Blog = () => {
             </p>
 
             {/* Notify form */}
-            <form onSubmit={handleNotify} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto mb-10">
+            <form onSubmit={handleNotify} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto mb-10 relative">
+              <HoneypotField value={honeypotValue} onChange={setHoneypotValue} fieldId="blog_ext_ref" />
               <input
                 type="email"
                 value={email}

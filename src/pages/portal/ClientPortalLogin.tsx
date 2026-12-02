@@ -29,6 +29,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { OomaLogo } from "../../components/OomaLogo";
+import { useFormBotGuard } from "@/hooks/useFormBotGuard";
+import HoneypotField from "@/components/HoneypotField";
 
 export const ClientPortalLogin: React.FC = () => {
   const {
@@ -47,6 +49,10 @@ export const ClientPortalLogin: React.FC = () => {
 
   // Mode: "signin" | "signup" | "magic"
   const [authMode, setAuthMode] = useState<"signin" | "signup" | "magic">("signin");
+  const authBotGuard = useFormBotGuard("portal_auth_email", {
+    cooldownMs: 15_000,
+    maxSubmissionsPerWindow: 6,
+  });
   const [isResendingVerification, setIsResendingVerification] = useState(false);
   const [showResendPrompt, setShowResendPrompt] = useState(false);
   const expiredParam = searchParams.get("expired") === "true";
@@ -183,6 +189,7 @@ export const ClientPortalLogin: React.FC = () => {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (authBotGuard.honeypotValue.trim()) return;
     if (!email.trim() || !password) {
       toast.error("Please enter both email and password.");
       return;
@@ -243,6 +250,8 @@ export const ClientPortalLogin: React.FC = () => {
       return;
     }
 
+    if (!authBotGuard.assertHuman()) return;
+
     setIsSubmitting(true);
     try {
       const res = await signUpWithPassword({
@@ -284,6 +293,7 @@ export const ClientPortalLogin: React.FC = () => {
       toast.error("Please enter your email address.");
       return;
     }
+    if (!authBotGuard.assertHuman()) return;
 
     setIsSubmitting(true);
     try {
@@ -318,6 +328,7 @@ export const ClientPortalLogin: React.FC = () => {
       toast.error("Please enter your work email to receive a password reset link.");
       return;
     }
+    if (!authBotGuard.assertHuman()) return;
 
     const supabase = getSupabaseClient();
     if (!supabase) {
@@ -555,6 +566,11 @@ export const ClientPortalLogin: React.FC = () => {
             )}
 
             {/* FORM: Sign In */}
+            <HoneypotField
+              value={authBotGuard.honeypotValue}
+              onChange={authBotGuard.setHoneypotValue}
+              fieldId="portal_ext_ref"
+            />
             {authMode === "signin" && (
               <form onSubmit={handleSignIn} className="space-y-3 sm:space-y-3.5">
                 {/* Email */}

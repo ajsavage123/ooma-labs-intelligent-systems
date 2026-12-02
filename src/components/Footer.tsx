@@ -3,10 +3,13 @@ import { motion } from "framer-motion";
 import { Instagram, Linkedin, Twitter, Mail, Phone, MessageCircle, MapPin, ArrowRight, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useFormBotGuard } from "@/hooks/useFormBotGuard";
+import HoneypotField from "./HoneypotField";
 
 const Footer = () => {
   const [email, setEmail] = useState("");
   const [openSection, setOpenSection] = useState<string | null>(null);
+  const { honeypotValue, setHoneypotValue, assertHuman } = useFormBotGuard("footer_newsletter");
 
   const toggleSection = (section: string) => {
     setOpenSection(openSection === section ? null : section);
@@ -15,6 +18,8 @@ const Footer = () => {
   const handleNewsletter = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
+    const canProceed = assertHuman(() => setEmail(""));
+    if (!canProceed) return;
     toast.success("Thank you for subscribing!", {
       description: "You'll receive our latest updates and insights.",
     });
@@ -63,7 +68,8 @@ const Footer = () => {
                 Get the latest insights, updates, and project highlights from Ooma Labs.
               </p>
             </div>
-            <form onSubmit={handleNewsletter} className="flex w-full md:w-auto gap-3">
+            <form onSubmit={handleNewsletter} className="flex w-full md:w-auto gap-3 relative">
+              <HoneypotField value={honeypotValue} onChange={setHoneypotValue} fieldId="footer_ext_ref" />
               <input
                 type="email"
                 value={email}

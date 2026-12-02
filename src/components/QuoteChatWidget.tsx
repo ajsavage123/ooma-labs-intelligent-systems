@@ -9,6 +9,8 @@ import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motio
 import { X, Send, Phone, User, Mail, Briefcase, Laptop, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { submitToGoogleSheets } from "@/lib/googleSheets";
+import { useFormBotGuard } from "@/hooks/useFormBotGuard";
+import HoneypotField from "./HoneypotField";
 
 /* ─── Constants ─────────────────────────────────────────── */
 const WA_NUMBER = "919492827058";
@@ -148,6 +150,8 @@ interface QuoteFormProps {
   setBizType: (v: string) => void;
   service: string;
   setService: (v: string) => void;
+  honeypotValue: string;
+  setHoneypotValue: (v: string) => void;
   errs: Record<string, string>;
   onSend: () => void;
 }
@@ -162,13 +166,16 @@ const QuoteForm = React.memo(
     setBizType,
     service,
     setService,
+    honeypotValue,
+    setHoneypotValue,
     errs,
     onSend,
   }: QuoteFormProps) => {
     const gap = compact ? "space-y-2.5" : "space-y-3.5";
 
     return (
-      <div className={gap}>
+      <div className={`${gap} relative`}>
+        <HoneypotField value={honeypotValue} onChange={setHoneypotValue} fieldId="quote_ext_ref" />
         {/* Name Input */}
         <div>
           <InputField
@@ -321,6 +328,7 @@ const QuoteChatWidget: React.FC = () => {
   const [errs, setErrs]       = useState<Record<string, string>>({});
   const [showBubble, setShowBubble] = useState(true);
   const sadTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { honeypotValue, setHoneypotValue, resetTimer, assertHuman } = useFormBotGuard("quote_chatbot");
 
   useEffect(() => {
     return () => {
@@ -408,6 +416,7 @@ const QuoteChatWidget: React.FC = () => {
   };
 
   const openChat  = useCallback(() => {
+    resetTimer();
     setWidgetState("chat");
     setHasUnread(false);
     setMood("happy");
@@ -415,7 +424,7 @@ const QuoteChatWidget: React.FC = () => {
       clearTimeout(sadTimeoutRef.current);
       sadTimeoutRef.current = null;
     }
-  }, []);
+  }, [resetTimer]);
 
   const closeChat = useCallback(() => {
     setWidgetState("bubble");
@@ -442,6 +451,13 @@ const QuoteChatWidget: React.FC = () => {
     if (!service) e.service = "Select a service";
     setErrs(e);
     if (Object.keys(e).length > 0) return;
+
+    const canProceed = assertHuman(() => {
+      setWidgetState("bubble");
+      setMood("happy");
+      setShowBubble(false);
+    });
+    if (!canProceed) return;
 
     // Send to Google Sheets first in background
     submitToGoogleSheets("Chatbot Quotes", {
@@ -473,7 +489,7 @@ const QuoteChatWidget: React.FC = () => {
     setTimeout(() => {
       triggerJump();
     }, 400);
-  }, [bizType, service]);
+  }, [assertHuman, bizType, service]);
 
   const isDesktop = windowSize.width >= 1024;
   const bubbleRadius = isDesktop ? 32 : 24; // 64px on desktop, 48px on mobile
@@ -490,6 +506,7 @@ const QuoteChatWidget: React.FC = () => {
     nameRef, emailRef, phoneRef,
     bizType, setBizType,
     service, setService,
+    honeypotValue, setHoneypotValue,
     errs, onSend: handleSend,
   };
 

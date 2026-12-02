@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Form, FormField, FormItem, FormLabel, FormMessage, FormControl } from "@/components/ui/form";
 import { toast } from "sonner";
 import { ArrowLeft, Upload } from "lucide-react";
+import { useFormBotGuard } from "@/hooks/useFormBotGuard";
+import HoneypotField from "@/components/HoneypotField";
 
 const MAX_FILE_SIZE = 5000000; // 5MB
 const ACCEPTED_FILE_TYPES = [
@@ -36,6 +38,7 @@ type FormValues = z.infer<typeof schema>;
 const FreelancerApplication: React.FC = () => {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { honeypotValue, setHoneypotValue, assertHuman } = useFormBotGuard("freelancer_application");
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -49,6 +52,12 @@ const FreelancerApplication: React.FC = () => {
   });
 
   const onSubmit = async (values: FormValues) => {
+    const canProceed = assertHuman(() => {
+      toast.success("Application submitted successfully! We will contact you soon.");
+      form.reset();
+    }, values.address);
+    if (!canProceed) return;
+
     setIsSubmitting(true);
     try {
       const scriptUrl = import.meta.env.VITE_GOOGLE_SCRIPT_URL;
@@ -147,7 +156,8 @@ const FreelancerApplication: React.FC = () => {
           </div>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3.5 sm:space-y-6">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3.5 sm:space-y-6 relative">
+              <HoneypotField value={honeypotValue} onChange={setHoneypotValue} fieldId="freelancer_ext_ref" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
                 {/* Full Name */}
                 <div className="sm:col-span-2">

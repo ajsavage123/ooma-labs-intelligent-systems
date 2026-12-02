@@ -3,6 +3,8 @@ import { useRef, useState } from "react";
 import { MessageCircle, Phone, Mail, Send, User, AtSign, FileText, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 import { submitToGoogleSheets } from "@/lib/googleSheets";
+import { useFormBotGuard } from "@/hooks/useFormBotGuard";
+import HoneypotField from "./HoneypotField";
 import WaveHelixBackground from "./WaveHelixBackground";
 
 const CTASection = () => {
@@ -10,6 +12,7 @@ const CTASection = () => {
   const isInView = useInView(ref, { once: true, margin: "0px" });
   const [formData, setFormData] = useState({ name: "", email: "", phone: "", message: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { honeypotValue, setHoneypotValue, assertHuman } = useFormBotGuard("contact_cta");
 
   const contactOptions = [
     {
@@ -40,6 +43,15 @@ const CTASection = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const canProceed = assertHuman(() => {
+      toast.success("Message sent successfully!", {
+        description: "We'll get back to you within 24 hours.",
+      });
+      setFormData({ name: "", email: "", phone: "", message: "" });
+    }, formData.message);
+    if (!canProceed) return;
+
     setIsSubmitting(true);
 
     // Submit to Google Sheets
@@ -144,7 +156,8 @@ const CTASection = () => {
                 </div>
               </div>
 
-              <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+              <form onSubmit={handleSubmit} className="flex flex-col gap-5 relative">
+                <HoneypotField value={honeypotValue} onChange={setHoneypotValue} fieldId="cta_ext_ref" />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {/* Name */}
                   <div className="relative">

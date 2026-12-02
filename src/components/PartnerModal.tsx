@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import emailjs from "@emailjs/browser";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/select";
 import { CheckCircle2, Send, Globe, Briefcase, User, Phone, MapPin, Linkedin } from "lucide-react";
 import { toast } from "sonner";
+import { useFormBotGuard } from "@/hooks/useFormBotGuard";
+import HoneypotField from "./HoneypotField";
 
 const formSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
@@ -49,6 +51,13 @@ interface PartnerModalProps {
 
 const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const { honeypotValue, setHoneypotValue, resetTimer, assertHuman } = useFormBotGuard("partner_modal");
+
+  useEffect(() => {
+    if (isOpen) {
+      resetTimer();
+    }
+  }, [isOpen, resetTimer]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -65,6 +74,12 @@ const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    const canProceed = assertHuman(() => {
+      setIsSubmitted(true);
+      form.reset();
+    });
+    if (!canProceed) return;
+
     try {
       const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
       const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
@@ -123,7 +138,8 @@ const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
                 </DialogHeader>
 
                 <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 relative">
+                    <HoneypotField value={honeypotValue} onChange={setHoneypotValue} fieldId="partner_ext_ref" />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {/* Basic Info */}
                       <FormField
