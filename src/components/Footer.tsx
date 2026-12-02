@@ -224,7 +224,6 @@ const Footer = () => {
             © {new Date().getFullYear()} Ooma Labs. All rights reserved.
           </p>
           <div className="flex flex-wrap gap-4 sm:gap-6">
-            <Link to="/portal/admin" className="text-[10px] tracking-[0.15em] uppercase text-white/40 hover:text-white transition-colors font-bold">Admin Console</Link>
             <Link to="/portal" className="text-[10px] tracking-[0.15em] uppercase text-white/40 hover:text-white transition-colors font-bold">Client Portal</Link>
             <Link to="/privacy-policy" className="text-[10px] tracking-[0.15em] uppercase text-white/20 hover:text-white/60 transition-colors font-bold">Privacy Policy</Link>
             <Link to="/terms-of-service" className="text-[10px] tracking-[0.15em] uppercase text-white/20 hover:text-white/60 transition-colors font-bold">Terms of Service</Link>

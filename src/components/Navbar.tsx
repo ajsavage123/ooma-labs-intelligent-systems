@@ -57,7 +57,6 @@ const Navbar = ({ onOpenPartner }: NavbarProps) => {
   const navItems = [
     { label: 'Home', href: '/' },
     { label: 'Client Portal', href: '/portal', isSpecial: true },
-    { label: 'Admin Console', href: '/portal/admin' },
     { label: 'Services', href: '#services' },
     { label: 'Portfolio', href: '#portfolio' },
     { label: 'Vision', href: '#vision' },

@@ -441,7 +441,7 @@ export const PortalAdminManager: React.FC = () => {
       if (ADMIN_HASHES.includes(hash)) {
         setIsAdminAuthenticated(true);
         setPinError("");
-        toast.success("Administrator access granted! Welcome to the Admin Console.");
+        toast.success("Administrator access granted.");
       } else {
         setPinError("Invalid admin passcode. Access denied.");
         toast.error("Invalid admin passcode. Access denied.");
@@ -1033,7 +1033,7 @@ export const PortalAdminManager: React.FC = () => {
               type="submit"
               className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-11 rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
             >
-              <span>Unlock Admin Console</span>
+              <span>Unlock Admin Access</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
           </form>
@@ -1202,7 +1202,7 @@ export const PortalAdminManager: React.FC = () => {
             size="sm"
             variant="ghost"
             className="text-zinc-400 hover:text-white hover:bg-[#181922] h-8 w-8 p-0"
-            title="Lock Admin Console"
+            title="Lock Admin"
           >
             <Lock className="w-3.5 h-3.5" />
           </Button>
