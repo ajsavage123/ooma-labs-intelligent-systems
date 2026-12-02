@@ -33,7 +33,7 @@ const WaveHelixBackground = () => {
         className="absolute inset-0 flex items-center justify-center"
       >
         <img
-          src="/wave-helix.png"
+          src="/helix-up.webp"
           alt="3D Sinusoidal Disc Wave Helix"
           className="w-full h-full object-cover object-center max-w-none opacity-85 md:opacity-95 contrast-125 saturate-125 mix-blend-screen scale-105 md:scale-110 pointer-events-none"
         />
