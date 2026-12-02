@@ -30,9 +30,9 @@ const features = [
 
 const HeroSection = () => {
   return (
-    <section className="hero-container relative pt-16 pb-12 md:pt-40 md:pb-24 overflow-hidden stitch-grid bg-[#050505]">
-      {/* Video Background Layer */}
-      <div className="absolute inset-0 md:inset-auto md:top-[42%] md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[86%] md:max-w-5xl md:h-[72%] w-full h-full overflow-hidden z-0 md:rounded-3xl pointer-events-none transition-all duration-700 md:shadow-[0_0_40px_rgba(66,133,244,0.12)] md:border md:border-white/5">
+    <section className="hero-container relative pt-16 pb-12 md:pt-40 md:pb-24 overflow-hidden bg-[#050505]">
+      {/* Seamless Dark Video Background Layer (no borders or box edges) */}
+      <div className="absolute top-0 inset-x-0 h-[460px] sm:h-[560px] md:inset-0 md:h-full overflow-hidden z-0 pointer-events-none">
         <video
           autoPlay
           loop
@@ -40,18 +40,18 @@ const HeroSection = () => {
           playsInline
           poster="/hero-video-poster.jpg"
           preload="auto"
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 min-w-full min-h-full w-auto h-auto opacity-80 saturate-150 contrast-105 object-cover"
+          className="absolute inset-0 w-full h-full object-cover object-center scale-105 md:scale-110 opacity-90 brightness-110 saturate-150 contrast-115 mix-blend-screen"
         >
-          <source src="/Video%20Project.mp4" type="video/mp4" />
+          <source src="/hero-video.mp4" type="video/mp4" />
           Your browser does not support the video tag.
         </video>
-        {/* Soft overlay for crisp text readability */}
-        <div className="absolute inset-0 bg-[#050505]/30" />
-        {/* Ambient edge fades */}
-        <div className="absolute inset-y-0 left-0 w-16 md:w-32 bg-gradient-to-r from-[#050505] to-transparent pointer-events-none" />
-        <div className="absolute inset-y-0 right-0 w-16 md:w-32 bg-gradient-to-l from-[#050505] to-transparent pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-full h-20 md:h-28 bg-gradient-to-t from-[#050505] to-transparent pointer-events-none" />
-        <div className="absolute top-0 left-0 w-full h-20 md:h-28 bg-gradient-to-b from-[#050505] to-transparent pointer-events-none" />
+        {/* Light contrast veil & soft radial/edge vignette for seamless #050505 blend */}
+        <div className="absolute inset-0 bg-[#050505]/15" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,#050505_92%)]" />
+        <div className="absolute inset-y-0 left-0 w-12 sm:w-20 md:w-40 bg-gradient-to-r from-[#050505] to-transparent" />
+        <div className="absolute inset-y-0 right-0 w-12 sm:w-20 md:w-40 bg-gradient-to-l from-[#050505] to-transparent" />
+        <div className="absolute bottom-0 left-0 w-full h-24 sm:h-32 md:h-40 bg-gradient-to-t from-[#050505] to-transparent" />
+        <div className="absolute top-0 left-0 w-full h-20 md:h-32 bg-gradient-to-b from-[#050505] to-transparent" />
       </div>
 
       <div className="hero-content max-w-7xl mx-auto px-6 md:px-12 relative z-10 w-full">
