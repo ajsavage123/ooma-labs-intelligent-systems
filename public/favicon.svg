@@ -1,3 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <path d="M 35 15 A 40 40 0 1 1 20 35" stroke="#FFD700" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <defs>
+    <linearGradient id="bevelEdge" x1="80%" y1="10%" x2="20%" y2="90%">
+      <stop offset="0%" stop-color="#9E630B"/>
+      <stop offset="30%" stop-color="#704004"/>
+      <stop offset="65%" stop-color="#9E630B"/>
+      <stop offset="100%" stop-color="#704004"/>
+    </linearGradient>
+    <linearGradient id="goldBody" x1="82%" y1="12%" x2="18%" y2="88%">
+      <stop offset="0%" stop-color="#FFE67A"/>
+      <stop offset="22%" stop-color="#D99414"/>
+      <stop offset="50%" stop-color="#C27B08"/>
+      <stop offset="76%" stop-color="#F2B829"/>
+      <stop offset="100%" stop-color="#FFE169"/>
+    </linearGradient>
+    <linearGradient id="goldRidge" x1="82%" y1="12%" x2="18%" y2="88%">
+      <stop offset="0%" stop-color="#FFF7BA"/>
+      <stop offset="24%" stop-color="#FAD05A"/>
+      <stop offset="50%" stop-color="#DE9A1C"/>
+      <stop offset="78%" stop-color="#FFE885"/>
+      <stop offset="100%" stop-color="#FFF3AD"/>
+    </linearGradient>
+  </defs>
+  <path d="M 26.72 21.25 A 37 37 0 1 1 17.33 32.63" stroke="url(#bevelEdge)" stroke-width="5.6" stroke-linecap="butt" fill="none"/>
+  <path d="M 26.72 21.25 A 37 37 0 1 1 17.33 32.63" stroke="url(#goldBody)" stroke-width="4.0" stroke-linecap="butt" fill="none"/>
+  <path d="M 26.72 21.25 A 37 37 0 1 1 17.33 32.63" stroke="url(#goldRidge)" stroke-width="1.9" stroke-linecap="butt" fill="none"/>
 </svg>
