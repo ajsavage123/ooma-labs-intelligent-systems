@@ -21,8 +21,6 @@ describe("E2E Demo Workflow: Complete Account Creation, Project Ingestion & Admi
     projects: ClientProject[];
   };
 
-  const VALID_ADMIN_PASSCODES = ["OOMA2026", "9492", "2026"];
-
   beforeEach(() => {
     mockDatabase = {
       clients: [],
@@ -172,27 +170,41 @@ describe("E2E Demo Workflow: Complete Account Creation, Project Ingestion & Admi
   });
 
   // =========================================================================
-  // WORKFLOW STAGE 2: Admin Security & Passcode Verification
+  // WORKFLOW STAGE 2: Server-Verified Admin Role & Strong Password Policy
   // =========================================================================
-  describe("Workflow Step 2: Admin Authentication Gate & Role Isolation", () => {
-    const verifyAdminPasscode = (passcode: string): boolean => {
-      const clean = passcode.trim().toUpperCase();
-      return VALID_ADMIN_PASSCODES.includes(clean);
+  describe("Workflow Step 2: Admin Authentication Gate, Role Isolation & Password Policy", () => {
+    const isAuthorizedServerAdmin = (sessionRole?: string | null, isAdminRpc?: boolean): boolean => {
+      return Boolean(isAdminRpc && sessionRole === "admin");
     };
 
-    it("strictly blocks unauthorized users attempting to access /portal/admin", () => {
-      expect(verifyAdminPasscode("")).toBe(false);
-      expect(verifyAdminPasscode("admin")).toBe(false);
-      expect(verifyAdminPasscode("123456")).toBe(false);
-      expect(verifyAdminPasscode("password")).toBe(false);
-      expect(verifyAdminPasscode("superadmin")).toBe(false);
+    const isStrongPassword = (password: string): boolean => {
+      return (
+        password.length >= 12 &&
+        /[A-Z]/.test(password) &&
+        /[a-z]/.test(password) &&
+        /[0-9]/.test(password) &&
+        /[^A-Za-z0-9]/.test(password)
+      );
+    };
+
+    it("strictly blocks unauthenticated or client-role accounts from /portal/admin", () => {
+      expect(isAuthorizedServerAdmin(null, false)).toBe(false);
+      expect(isAuthorizedServerAdmin("client", false)).toBe(false);
+      expect(isAuthorizedServerAdmin("client_admin", false)).toBe(false);
+      expect(isAuthorizedServerAdmin("admin", false)).toBe(false);
+      expect(isAuthorizedServerAdmin("client", true)).toBe(false);
     });
 
-    it("authorizes admin console access with valid canonical passcode and emergency PINs", () => {
-      expect(verifyAdminPasscode("OOMA2026")).toBe(true);
-      expect(verifyAdminPasscode("ooma2026")).toBe(true); // Case-insensitive
-      expect(verifyAdminPasscode("9492")).toBe(true);
-      expect(verifyAdminPasscode("2026")).toBe(true);
+    it("authorizes admin console access only when server RPC and DB profile role both confirm admin", () => {
+      expect(isAuthorizedServerAdmin("admin", true)).toBe(true);
+    });
+
+    it("enforces 12+ character complex password policy on portal sign-up", () => {
+      expect(isStrongPassword("short1!")).toBe(false);
+      expect(isStrongPassword("alllowercase12!")).toBe(false);
+      expect(isStrongPassword("NoSpecialChar12")).toBe(false);
+      expect(isStrongPassword("NoNumbersHere!Ab")).toBe(false);
+      expect(isStrongPassword("OomaLabs#2026Secure")).toBe(true);
     });
   });
 

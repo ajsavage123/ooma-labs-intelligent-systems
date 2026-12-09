@@ -105,7 +105,7 @@ export const supabaseService = {
         phone: row.phone || "+91 98000 00000",
         avatar: sanitizeAvatarUrl(row.avatar_url),
         joinedDate: row.created_at ? new Date(row.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "Recently",
-        portalRole: row.role || "client_admin",
+        portalRole: row.role || "client",
       }));
     } catch (err) {
       console.error("[Supabase] fetchClients failed:", err);

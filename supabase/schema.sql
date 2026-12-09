@@ -151,35 +151,53 @@ STABLE
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.profiles
-    WHERE id = auth.uid() AND role = 'admin'
+    WHERE id = auth.uid()::text AND role = 'admin'
   );
 $$;
 
--- PROFILES: Users read/update their own profile; admins can read all
+-- Helper function to lock role changes during self-profile updates
+CREATE OR REPLACE FUNCTION public.get_my_profile_role()
+RETURNS TEXT
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT role FROM public.profiles
+  WHERE id = auth.uid()::text
+  LIMIT 1;
+$$;
+
+-- PROFILES: Users read/update safe fields of their own profile; admins manage all
 DROP POLICY IF EXISTS "Allow public read access to profiles" ON public.profiles;
 DROP POLICY IF EXISTS "Allow public write access to profiles" ON public.profiles;
+DROP POLICY IF EXISTS "Users can read own profile or admin reads all" ON public.profiles;
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Users can insert own profile on signup" ON public.profiles;
 
 CREATE POLICY "Users can read own profile or admin reads all" ON public.profiles
-  FOR SELECT USING (auth.uid() = id OR public.is_admin());
+  FOR SELECT USING (auth.uid()::text = id OR public.is_admin());
 
 CREATE POLICY "Users can update own profile" ON public.profiles
-  FOR UPDATE USING (auth.uid() = id);
+  FOR UPDATE
+  USING (auth.uid()::text = id)
+  WITH CHECK (auth.uid()::text = id AND role = public.get_my_profile_role());
 
 CREATE POLICY "Users can insert own profile on signup" ON public.profiles
-  FOR INSERT WITH CHECK (auth.uid() = id);
+  FOR INSERT WITH CHECK (auth.uid()::text = id AND role = 'client');
 
 -- PROJECTS: Client reads their own project; admins can read/write all
 DROP POLICY IF EXISTS "Allow public read access to projects" ON public.projects;
 DROP POLICY IF EXISTS "Allow public write access to projects" ON public.projects;
 
 CREATE POLICY "Clients read own projects, admins read all" ON public.projects
-  FOR SELECT USING (auth.uid() = client_id OR public.is_admin());
+  FOR SELECT USING (auth.uid()::text = client_id OR public.is_admin());
 
 CREATE POLICY "Admins or owners insert projects" ON public.projects
-  FOR INSERT WITH CHECK (auth.uid() = client_id OR public.is_admin());
+  FOR INSERT WITH CHECK (auth.uid()::text = client_id OR public.is_admin());
 
 CREATE POLICY "Admins or owners update projects" ON public.projects
-  FOR UPDATE USING (auth.uid() = client_id OR public.is_admin());
+  FOR UPDATE USING (auth.uid()::text = client_id OR public.is_admin());
 
 CREATE POLICY "Admins delete projects" ON public.projects
   FOR DELETE USING (public.is_admin());
@@ -190,12 +208,12 @@ DROP POLICY IF EXISTS "Allow public write access to milestones" ON public.milest
 
 CREATE POLICY "View milestones for own project" ON public.milestones
   FOR SELECT USING (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = milestones.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = milestones.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 CREATE POLICY "Admins or project owner insert milestones" ON public.milestones
   FOR INSERT WITH CHECK (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = milestones.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = milestones.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 CREATE POLICY "Admins update milestones" ON public.milestones
@@ -207,7 +225,7 @@ DROP POLICY IF EXISTS "Allow public write access to live_urls" ON public.live_ur
 
 CREATE POLICY "View live URLs for own project" ON public.live_urls
   FOR SELECT USING (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = live_urls.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = live_urls.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 CREATE POLICY "Admins manage live URLs" ON public.live_urls
@@ -219,7 +237,7 @@ DROP POLICY IF EXISTS "Allow public write access to invoices" ON public.invoices
 
 CREATE POLICY "View invoices for own project" ON public.invoices
   FOR SELECT USING (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = invoices.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = invoices.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 CREATE POLICY "Admins manage invoices" ON public.invoices
@@ -231,12 +249,12 @@ DROP POLICY IF EXISTS "Allow public write access to comments" ON public.comments
 
 CREATE POLICY "View comments for own project" ON public.comments
   FOR SELECT USING (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = comments.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = comments.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 CREATE POLICY "Add comments to own project" ON public.comments
   FOR INSERT WITH CHECK (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = comments.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = comments.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 -- RATINGS: Scoped to project
@@ -245,12 +263,12 @@ DROP POLICY IF EXISTS "Allow public write access to ratings" ON public.ratings;
 
 CREATE POLICY "View ratings for own project" ON public.ratings
   FOR SELECT USING (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = ratings.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = ratings.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 CREATE POLICY "Submit rating for own project" ON public.ratings
   FOR INSERT WITH CHECK (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = ratings.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = ratings.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 -- SUPPORT TICKETS: Scoped to project
@@ -259,18 +277,51 @@ DROP POLICY IF EXISTS "Allow public write access to support_tickets" ON public.s
 
 CREATE POLICY "View support tickets for own project" ON public.support_tickets
   FOR SELECT USING (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = support_tickets.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = support_tickets.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 CREATE POLICY "Create support ticket for own project" ON public.support_tickets
   FOR INSERT WITH CHECK (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = support_tickets.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = support_tickets.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
 
 CREATE POLICY "Update support tickets" ON public.support_tickets
   FOR UPDATE USING (
-    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = support_tickets.project_id AND (p.client_id = auth.uid() OR public.is_admin()))
+    EXISTS (SELECT 1 FROM public.projects p WHERE p.id = support_tickets.project_id AND (p.client_id = auth.uid()::text OR public.is_admin()))
   );
+
+-- 9. Referrals Table & RLS Policies
+CREATE TABLE IF NOT EXISTS public.referrals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  referrer_project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
+  referrer_name TEXT NOT NULL,
+  referrer_email TEXT NOT NULL,
+  referee_name TEXT NOT NULL,
+  referee_email TEXT NOT NULL,
+  referee_company TEXT DEFAULT '',
+  referee_phone TEXT DEFAULT '',
+  requirement_brief TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'under_vetting' CHECK (status IN ('under_vetting', 'requirement_verified', 'advance_paid', 'verified_client', 'rejected')),
+  advance_paid_inr NUMERIC DEFAULT 0,
+  reward_amount NUMERIC DEFAULT 1000,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admins full access to referrals" ON public.referrals;
+DROP POLICY IF EXISTS "Clients read own referrals" ON public.referrals;
+DROP POLICY IF EXISTS "Clients insert own referrals" ON public.referrals;
+
+CREATE POLICY "Admins full access to referrals" ON public.referrals FOR ALL
+  USING (public.is_admin());
+
+CREATE POLICY "Clients read own referrals" ON public.referrals FOR SELECT
+  USING (EXISTS (SELECT 1 FROM public.projects p WHERE p.id = referrals.referrer_project_id AND p.client_id = auth.uid()::text));
+
+CREATE POLICY "Clients insert own referrals" ON public.referrals FOR INSERT
+  WITH CHECK (EXISTS (SELECT 1 FROM public.projects p WHERE p.id = referrals.referrer_project_id AND p.client_id = auth.uid()::text));
 
 -- Enable Realtime WebSockets
 ALTER PUBLICATION supabase_realtime ADD TABLE public.projects;
@@ -279,6 +330,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.invoices;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.live_urls;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.comments;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.support_tickets;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.referrals;
 
 -- ==============================================================================
 -- PRODUCTION SETUP & PURGE OF HISTORICAL DEMO SEED DATA

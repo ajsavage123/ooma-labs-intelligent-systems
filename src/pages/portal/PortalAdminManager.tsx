@@ -55,7 +55,7 @@ import { toast } from "sonner";
 import { ProjectLiveUrl, TicketStatus, ClientProject, TicketAttachment, ClientPayment } from "../../types";
 import { PortalImageLightbox } from "../../components/portal/PortalImageLightbox";
 import { OomaLogo } from "../../components/OomaLogo";
-import { getSupabaseConfig, saveSupabaseConfig, testSupabaseConnection } from "../../lib/supabase";
+import { getSupabaseClient, isSupabaseConfigured, testSupabaseConnection } from "../../lib/supabase";
 
 const SUPABASE_SCHEMA_SQL = `-- ==============================================================================
 -- OOMA LABS INTELLIGENT SYSTEMS - CLIENT PORTAL DATABASE SCHEMA
@@ -221,13 +221,38 @@ DROP POLICY IF EXISTS "Admins full access to referrals" ON public.referrals;
 DROP POLICY IF EXISTS "Clients read own referrals" ON public.referrals;
 DROP POLICY IF EXISTS "Clients insert own referrals" ON public.referrals;
 
--- 1. Profiles: Admins manage all; Users can read & update their own profile
+-- Helper functions for server-side admin verification and role-lock enforcement
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = auth.uid()::text AND role = 'admin'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_my_profile_role()
+RETURNS TEXT
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT role FROM public.profiles WHERE id = auth.uid()::text LIMIT 1;
+$$;
+
+-- 1. Profiles: Admins manage all; Users can read & update safe fields of their own profile
 CREATE POLICY "Admins full access to profiles" ON public.profiles FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
+  USING (public.is_admin());
 CREATE POLICY "Users read own profile" ON public.profiles FOR SELECT 
   USING (id = auth.uid()::text);
 CREATE POLICY "Users update own profile" ON public.profiles FOR UPDATE 
-  USING (id = auth.uid()::text);
+  USING (id = auth.uid()::text)
+  WITH CHECK (id = auth.uid()::text AND role = public.get_my_profile_role());
 
 -- 2. Projects: Admins manage all; Clients can only read their assigned project
 CREATE POLICY "Admins full access to projects" ON public.projects FOR ALL 
@@ -330,26 +355,13 @@ interface QuotationLead {
   status: string;
 }
 
-// P0-6 Security: Cryptographic hashed passcodes; no plain text or storage bypass
-const ADMIN_HASHES = [
-  "a9c963953d27aa5fb6240b291257f0de37931e6a41a811311df2d9e79dc88dc2", // OOMA2026
-  "158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab", // 2026
-  "8d5b9305d267b967c9acad0676e37aecbe6b01e68185f8683e6b6cebe4a73280", // 9492
-];
-
-async function sha256Hex(str: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str.toUpperCase()));
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 export const PortalAdminManager: React.FC = () => {
   const {
     projects,
     activeProject,
     clientUser,
     authLoading,
+    logoutClient,
     selectProject,
     updateMilestone,
     advanceProjectStage,
@@ -388,73 +400,85 @@ export const PortalAdminManager: React.FC = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // Supabase Configuration State
-  const initialConfig = getSupabaseConfig();
-  const [supabaseUrlInput, setSupabaseUrlInput] = useState(initialConfig.url);
-  const [supabaseKeyInput, setSupabaseKeyInput] = useState(initialConfig.anonKey);
+  // Supabase Diagnostics State (env-configured only)
   const [isTestingSupabase, setIsTestingSupabase] = useState(false);
   const [isUploadingToSupabase, setIsUploadingToSupabase] = useState(false);
   const [isSyncingSupabase, setIsSyncingSupabase] = useState(false);
   const [copiedSchema, setCopiedSchema] = useState(false);
 
-  // P0-6 Security Gate: Strictly in-memory; immune to sessionStorage tampering
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
-    return (
-      clientUser?.portalRole === "admin" ||
-      clientUser?.email === "admin@oomalabs.com" ||
-      clientUser?.email === "hello@oomalabs.com" ||
-      clientUser?.email === "oomalabs@gmail.com"
-    );
-  });
-
-  const [adminPinInput, setAdminPinInput] = useState("");
-  const [pinError, setPinError] = useState("");
-  const [isValidatingPin, setIsValidatingPin] = useState(false);
+  // Server-Verified Admin Gate: Requires active Supabase session + DB admin role
+  const [isAdminVerified, setIsAdminVerified] = useState(false);
+  const [isVerifyingAdmin, setIsVerifyingAdmin] = useState(true);
 
   useEffect(() => {
-    if (
-      clientUser?.portalRole === "admin" ||
-      clientUser?.email === "admin@oomalabs.com" ||
-      clientUser?.email === "hello@oomalabs.com" ||
-      clientUser?.email === "oomalabs@gmail.com"
-    ) {
-      setIsAdminAuthenticated(true);
-    }
-  }, [clientUser]);
+    let isMounted = true;
 
-  // Auto-sync projects and clients from Supabase database on mount
+    const verifyServerAdmin = async () => {
+      if (authLoading) return;
+
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        if (isMounted) {
+          setIsAdminVerified(false);
+          setIsVerifyingAdmin(false);
+        }
+        return;
+      }
+
+      if (isMounted) setIsVerifyingAdmin(true);
+      try {
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
+        if (sessionError || !session?.user) {
+          if (isMounted) setIsAdminVerified(false);
+          return;
+        }
+
+        const { data: rpcIsAdmin, error: rpcError } = await supabase.rpc("is_admin");
+        if (!rpcError) {
+          if (isMounted) setIsAdminVerified(Boolean(rpcIsAdmin));
+          return;
+        }
+
+        // Fallback if is_admin() RPC is not yet deployed: query profiles row scoped to auth.uid()
+        const { data: profileRow } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", session.user.id)
+          .maybeSingle();
+
+        if (isMounted) {
+          setIsAdminVerified(profileRow?.role === "admin");
+        }
+      } catch (err) {
+        console.error("[PortalAdminManager] Server admin check failed:", err);
+        if (isMounted) setIsAdminVerified(false);
+      } finally {
+        if (isMounted) setIsVerifyingAdmin(false);
+      }
+    };
+
+    verifyServerAdmin();
+    return () => {
+      isMounted = false;
+    };
+  }, [authLoading, clientUser?.id]);
+
+  // Auto-sync projects and clients only after server-verified admin session is confirmed
   useEffect(() => {
+    if (!isAdminVerified) return;
     syncSupabase().catch((e) => console.warn("[PortalAdminManager] Initial sync failed:", e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleAdminPinSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanPin = adminPinInput.trim();
-    if (!cleanPin) {
-      setPinError("Please enter the administrator passcode.");
-      return;
-    }
-    setIsValidatingPin(true);
-    try {
-      const hash = await sha256Hex(cleanPin);
-      if (ADMIN_HASHES.includes(hash)) {
-        setIsAdminAuthenticated(true);
-        setPinError("");
-        toast.success("Administrator access granted.");
-      } else {
-        setPinError("Invalid admin passcode. Access denied.");
-        toast.error("Invalid admin passcode. Access denied.");
-      }
-    } finally {
-      setIsValidatingPin(false);
-    }
-  };
+  }, [isAdminVerified]);
 
   const handleAdminLogout = () => {
-    setIsAdminAuthenticated(false);
-    toast.info("Logged out from admin console.");
-    navigate("/portal");
+    setIsAdminVerified(false);
+    logoutClient();
+    toast.info("Signed out from admin console.");
+    navigate("/portal/login?mode=signin");
   };
 
   // Create Project Modal State
@@ -973,21 +997,21 @@ export const PortalAdminManager: React.FC = () => {
 
   const spreadsheetRows = getSpreadsheetRows();
 
-  // Loading state during auth resolution
-  if (authLoading) {
+  // Loading state during auth & server-side admin resolution
+  if (authLoading || isVerifyingAdmin) {
     return (
       <div className="min-h-screen bg-[#09090b] flex flex-col items-center justify-center p-4 text-white">
         <div className="w-12 h-12 rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center font-bold text-blue-400 mb-4 animate-pulse">
           OL
         </div>
         <AppleSpinner size={22} className="mb-3" label="Verifying access" />
-        <p className="text-xs text-zinc-400 font-medium">Verifying admin credentials...</p>
+        <p className="text-xs text-zinc-400 font-medium">Verifying server administrator credentials...</p>
       </div>
     );
   }
 
-  // Strictly enforce server-verified admin role or authenticated admin session
-  if (!isAdminAuthenticated && (!clientUser || clientUser.portalRole !== "admin")) {
+  // Strictly enforce server-verified Supabase Auth admin role
+  if (!isAdminVerified) {
     return (
       <div className="min-h-screen bg-[#09090b] flex items-center justify-center p-4 text-white font-sans">
         <div className="max-w-md w-full p-8 rounded-2xl bg-[#121316] border border-[#27272a] shadow-2xl space-y-6">
@@ -995,65 +1019,36 @@ export const PortalAdminManager: React.FC = () => {
             <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-600/10 text-blue-400 flex items-center justify-center border border-blue-500/20 shadow-inner">
               <ShieldCheck className="w-7 h-7" />
             </div>
-            <h2 className="text-xl font-bold text-white tracking-tight">OOMA LABS Admin Gate</h2>
+            <h2 className="text-xl font-bold text-white tracking-tight">Administrator Access Required</h2>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Enter your Master Admin Passcode or sign in with an authorized administrator account to unlock control.
+              {clientUser?.email
+                ? `Signed in as ${clientUser.email}. Server-side verification requires an account with role = 'admin' in public.profiles.`
+                : "Sign in through Supabase Auth with an authorized administrator account to access the OOMA Labs Admin Console."}
             </p>
           </div>
 
-          <form onSubmit={handleAdminPinSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="admin-passcode-input" className="text-xs font-semibold text-zinc-300">
-                Master Admin Passcode
-              </Label>
-              <div className="relative">
-                <Input
-                  id="admin-passcode-input"
-                  name="adminPasscode"
-                  type="password"
-                  placeholder="Enter admin passcode"
-                  value={adminPinInput}
-                  onChange={(e) => {
-                    setAdminPinInput(e.target.value);
-                    if (pinError) setPinError("");
-                  }}
-                  autoFocus
-                  className="bg-[#18181b] border-[#27272a] text-white text-sm h-11 px-3 focus:border-blue-500 rounded-xl font-mono tracking-wider"
-                />
-              </div>
-              {pinError && (
-                <p className="text-xs text-rose-400 font-medium flex items-center gap-1 mt-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  {pinError}
-                </p>
-              )}
-            </div>
-
-            <Button
-              type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-11 rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
-            >
-              <span>Unlock Admin Access</span>
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </form>
-
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-[#27272a] w-full" />
-            <span className="bg-[#121316] px-3 text-[11px] text-zinc-500 font-medium uppercase tracking-wider">
-              or
-            </span>
-          </div>
-
-          <div className="space-y-2 pt-1">
+          <div className="space-y-2.5 pt-1">
             <Button
               type="button"
-              variant="outline"
-              onClick={() => navigate("/portal/login?email=admin@oomalabs.com&admin=true")}
-              className="w-full bg-[#18181b] hover:bg-[#202024] border-[#27272a] text-zinc-300 hover:text-white font-medium text-xs h-10 rounded-xl"
+              onClick={() => navigate("/portal/login?mode=signin")}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-11 rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
             >
-              Sign In with Admin Email (admin@oomalabs.com)
+              <span>Sign In with Admin Account</span>
+              <ArrowRight className="w-4 h-4" />
             </Button>
+            {clientUser && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  logoutClient();
+                  navigate("/portal/login?mode=signin");
+                }}
+                className="w-full bg-[#18181b] hover:bg-[#202024] border-[#27272a] text-zinc-300 hover:text-white font-medium text-xs h-10 rounded-xl"
+              >
+                Sign Out & Switch Account
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -2394,60 +2389,38 @@ export const PortalAdminManager: React.FC = () => {
                   <p className="text-xs text-zinc-400 mt-0.5">
                     {supabaseStatus === "connected"
                       ? "Sprints, client stages, Indian payments, and live URLs automatically replicate to your Supabase PostgreSQL cluster with live WebSockets."
-                      : "The portal is currently saving all client records in your browser's persistent storage. Enter your free Supabase credentials below to sync across all devices."}
+                      : "Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your deployment environment (.env / Vercel) to sync across all devices."}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Supabase Credentials Form */}
+            {/* Environment-Managed Supabase Diagnostics (No Browser Credentials Override) */}
             <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 sm:p-6 space-y-4">
-              <h4 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <span>Supabase API Credentials</span>
-                <span className="text-[11px] text-zinc-400 font-normal lowercase">(stored securely in your environment / browser)</span>
-              </h4>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <Label className="text-xs font-semibold text-zinc-300">
-                    Supabase Project URL (VITE_SUPABASE_URL) *
-                  </Label>
-                  <Input
-                    value={supabaseUrlInput}
-                    onChange={(e) => setSupabaseUrlInput(e.target.value)}
-                    placeholder="https://your-project-id.supabase.co"
-                    className="bg-[#121316] border-[#27272a] text-white text-xs h-10 mt-1.5 font-mono"
-                  />
-                  <span className="text-[11px] text-zinc-500 mt-1 block">
-                    Found in your Supabase Dashboard: Settings &gt; API &gt; Project URL
-                  </span>
+                  <h4 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-emerald-400" />
+                    <span>Environment-Locked Supabase Configuration</span>
+                  </h4>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Credentials are read exclusively from build/runtime environment variables (<code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>) in <code>.env</code> or Vercel Settings. Browser-side credential edits are disabled.
+                  </p>
                 </div>
-
-                <div>
-                  <Label className="text-xs font-semibold text-zinc-300">
-                    Supabase Anon Public API Key (VITE_SUPABASE_ANON_KEY) *
-                  </Label>
-                  <Input
-                    type="password"
-                    value={supabaseKeyInput}
-                    onChange={(e) => setSupabaseKeyInput(e.target.value)}
-                    placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                    className="bg-[#121316] border-[#27272a] text-white text-xs h-10 mt-1.5 font-mono"
-                  />
-                  <span className="text-[11px] text-zinc-500 mt-1 block">
-                    Found in your Supabase Dashboard: Settings &gt; API &gt; Project API Keys &gt; anon / public
-                  </span>
-                </div>
+                <span
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${
+                    isSupabaseConfigured()
+                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                      : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                  }`}
+                >
+                  {isSupabaseConfigured() ? "Env Vars Detected" : "Env Vars Missing"}
+                </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Button
                   onClick={async () => {
-                    if (!supabaseUrlInput.trim() || !supabaseKeyInput.trim()) {
-                      toast.error("Please enter both Supabase URL and Anon Key.");
-                      return;
-                    }
-                    saveSupabaseConfig(supabaseUrlInput, supabaseKeyInput);
                     setIsTestingSupabase(true);
                     const test = await testSupabaseConnection();
                     setIsTestingSupabase(false);
@@ -2459,45 +2432,12 @@ export const PortalAdminManager: React.FC = () => {
                     }
                   }}
                   disabled={isTestingSupabase}
-                  className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold h-9 px-4 gap-2"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{isTestingSupabase ? "Verifying..." : "Save & Connect Supabase"}</span>
-                </Button>
-
-                <Button
-                  onClick={async () => {
-                    saveSupabaseConfig(supabaseUrlInput, supabaseKeyInput);
-                    setIsTestingSupabase(true);
-                    const test = await testSupabaseConnection();
-                    setIsTestingSupabase(false);
-                    if (test.success) {
-                      toast.success(test.message);
-                    } else {
-                      toast.error(test.message);
-                    }
-                  }}
                   variant="outline"
                   className="bg-[#27272a] hover:bg-[#323238] border-[#3f3f46] text-white text-xs font-semibold h-9 px-4 gap-2"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isTestingSupabase ? "animate-spin" : ""}`} />
-                  <span>Test Database Reachability</span>
+                  <span>{isTestingSupabase ? "Verifying..." : "Test Database Reachability & Sync"}</span>
                 </Button>
-
-                {supabaseUrlInput && (
-                  <Button
-                    onClick={() => {
-                      saveSupabaseConfig("", "");
-                      setSupabaseUrlInput("");
-                      setSupabaseKeyInput("");
-                      toast.info("Supabase keys cleared. Reverted to Local Storage Mode.");
-                    }}
-                    variant="ghost"
-                    className="text-xs text-red-400 hover:text-red-300 hover:bg-red-950/30 h-9 px-3 ml-auto"
-                  >
-                    Disconnect & Revert to Local Storage
-                  </Button>
-                )}
               </div>
             </div>
 
@@ -2561,9 +2501,9 @@ export const PortalAdminManager: React.FC = () => {
                   <div className="w-6 h-6 rounded bg-[#2563eb] text-white flex items-center justify-center text-xs font-bold">
                     3
                   </div>
-                  <h5 className="text-xs font-bold text-white">Paste Keys & Connect</h5>
+                  <h5 className="text-xs font-bold text-white">Set Env Vars &amp; Verify</h5>
                   <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    In your Supabase Dashboard, go to <strong>Project Settings &gt; API</strong>. Copy the <strong>Project URL</strong> and <strong>anon public key</strong> into the boxes above and click <strong>Save & Connect</strong>.
+                    In your Supabase Dashboard, go to <strong>Project Settings &gt; API</strong> and configure <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in <strong>Vercel Environment Variables</strong> (or local <code>.env</code>).
                   </p>
                 </div>
               </div>

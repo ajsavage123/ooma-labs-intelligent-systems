@@ -32,6 +32,19 @@ import { OomaLogo } from "../../components/OomaLogo";
 import { useFormBotGuard } from "@/hooks/useFormBotGuard";
 import HoneypotField from "@/components/HoneypotField";
 
+const validateStrongPassword = (password: string): { valid: boolean; message?: string } => {
+  if (password.length < 12) {
+    return { valid: false, message: "Password must be at least 12 characters long." };
+  }
+  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    return {
+      valid: false,
+      message: "Password must include uppercase, lowercase, number, and special character.",
+    };
+  }
+  return { valid: true };
+};
+
 export const ClientPortalLogin: React.FC = () => {
   const {
     signInWithPassword,
@@ -235,8 +248,9 @@ export const ClientPortalLogin: React.FC = () => {
       return;
     }
 
-    if (signUpPassword.length < 6) {
-      toast.error("Password must be at least 6 characters.");
+    const passwordCheck = validateStrongPassword(signUpPassword);
+    if (!passwordCheck.valid) {
+      toast.error(passwordCheck.message || "Password does not meet security requirements.");
       return;
     }
 
@@ -772,9 +786,11 @@ export const ClientPortalLogin: React.FC = () => {
                         <Key className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#DC33CE]" />
                         <span>Password</span>
                       </div>
-                      {signUpPassword.length >= 6 && (
+                      {validateStrongPassword(signUpPassword).valid ? (
                         <span className="text-[10px] font-semibold text-emerald-400 hidden sm:inline">Strong</span>
-                      )}
+                      ) : signUpPassword.length > 0 ? (
+                        <span className="text-[10px] font-medium text-amber-300 hidden sm:inline">12+ chars, A-z, 0-9, symbol</span>
+                      ) : null}
                     </div>
                     <div className="relative">
                       <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#C4B5FD] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -784,7 +800,7 @@ export const ClientPortalLogin: React.FC = () => {
                         type={showPassword ? "text" : "password"}
                         value={signUpPassword}
                         onChange={(e) => setSignUpPassword(e.target.value)}
-                        placeholder="••••••"
+                        placeholder="Min. 12 characters"
                         autoComplete="new-password"
                         className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-9 text-xs font-medium placeholder:text-purple-300/40 tracking-widest"
                         required

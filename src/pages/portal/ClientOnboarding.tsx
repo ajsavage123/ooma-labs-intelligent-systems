@@ -25,11 +25,17 @@ import { toast } from "sonner";
 import { OomaLogo } from "../../components/OomaLogo";
 
 export const ClientOnboarding: React.FC = () => {
-  const { clientUser, activeProject, completeOnboarding } = useClientPortal();
+  const { clientUser, authLoading, activeProject, completeOnboarding } = useClientPortal();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const refParam = searchParams.get("ref") || "";
   const [referralCode, setReferralCode] = useState<string>("");
+
+  useEffect(() => {
+    if (!authLoading && !clientUser) {
+      navigate("/portal/login?mode=signin", { replace: true });
+    }
+  }, [authLoading, clientUser, navigate]);
 
   useEffect(() => {
     const saved = localStorage.getItem("ooma_pending_ref_code") || "";
@@ -153,6 +159,14 @@ export const ClientOnboarding: React.FC = () => {
       setStep(2);
     }
   };
+
+  if (authLoading || !clientUser) {
+    return (
+      <div className="min-h-screen bg-[#000000] text-white font-sans flex items-center justify-center p-4">
+        <Loader2 className="w-6 h-6 animate-spin text-[#D946EF]" />
+      </div>
+    );
+  }
 
   return (
     <div

@@ -84,7 +84,7 @@ export interface ClientUser {
   avatar?: string;
   phone?: string;
   joinedDate: string;
-  portalRole: "admin" | "client_admin" | "client_viewer";
+  portalRole: "admin" | "client" | "client_admin" | "client_viewer";
   onboarded?: boolean;
 }
 

@@ -236,8 +236,6 @@ interface ClientPortalContextType {
   activeProject: ClientProject;
   availableClients: ClientUser[];
   selectProject: (id: string) => void;
-  switchClient: (clientId: string) => void;
-  loginClient: (email: string, pass?: string) => boolean;
   logoutClient: () => void;
   addComment: (message: string, attachments?: { name: string; url: string; size: string }[]) => void;
   submitRating: (data: {
@@ -351,6 +349,17 @@ interface ClientPortalContextType {
 
 const ClientPortalContext = createContext<ClientPortalContextType | undefined>(undefined);
 
+const lastActionTimestamps = new Map<string, number>();
+const allowClientAction = (actionKey: string, cooldownMs = 3000): boolean => {
+  const now = Date.now();
+  const prev = lastActionTimestamps.get(actionKey) || 0;
+  if (now - prev < cooldownMs) {
+    return false;
+  }
+  lastActionTimestamps.set(actionKey, now);
+  return true;
+};
+
 export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured());
 
@@ -439,8 +448,22 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
     setSupabaseStatus("connecting");
     try {
-      const isAdmin = clientUser?.portalRole === "admin";
-      const targetClientId = isAdmin ? undefined : clientUser?.id;
+      const supabase = getSupabaseClient();
+      const { data: { session } } = supabase
+        ? await supabase.auth.getSession()
+        : { data: { session: null } };
+
+      if (!supabase || !session?.user) {
+        setSupabaseStatus("connected");
+        return {
+          success: false,
+          message: "No active session. Sign in to sync your client portal workspace.",
+        };
+      }
+
+      const { data: rpcIsAdmin, error: rpcError } = await supabase.rpc("is_admin");
+      const isServerAdmin = !rpcError && rpcIsAdmin === true;
+      const targetClientId = isServerAdmin ? undefined : session.user.id;
 
       const [remoteProjects, remoteClients] = await Promise.all([
         supabaseService.fetchProjects(targetClientId),
@@ -545,7 +568,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             title: profile.title || "Project Director",
             avatar: sanitizeAvatarUrl(profile.avatar_url || profile.avatar),
             joinedDate: profile.created_at ? new Date(profile.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-            portalRole: profile.role || "client_admin",
+            portalRole: profile.role || "client",
           } : {
             id: session.user.id,
             name: session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "Client",
@@ -554,7 +577,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             title: "Project Director",
             avatar: sanitizeAvatarUrl(session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture) || WHATSAPP_DEFAULT_AVATAR,
             joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-            portalRole: "client_admin",
+            portalRole: "client",
           };
 
           if (isMounted) {
@@ -605,7 +628,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               title: profile.title || "Project Director",
               avatar: sanitizeAvatarUrl(profile.avatar_url || profile.avatar),
               joinedDate: profile.created_at ? new Date(profile.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-              portalRole: profile.role || "client_admin",
+              portalRole: profile.role || "client",
               onboarded: profile.onboarded ?? false,
             } : {
               id: session.user.id,
@@ -615,7 +638,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               title: "Project Director",
               avatar: sanitizeAvatarUrl(session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture) || WHATSAPP_DEFAULT_AVATAR,
               joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-              portalRole: "client_admin",
+              portalRole: "client",
               onboarded: false,
             };
 
@@ -627,9 +650,13 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
         const handleRealtimeUpdate = async () => {
           try {
+            const { data: { session } } = await client.auth.getSession();
+            if (!session?.user) return;
+            const { data: rpcIsAdmin, error: rpcError } = await client.rpc("is_admin");
+            const targetClientId = !rpcError && rpcIsAdmin === true ? undefined : session.user.id;
             const [projs, cls] = await Promise.all([
-              supabaseService.fetchProjects(),
-              supabaseService.fetchClients(),
+              supabaseService.fetchProjects(targetClientId),
+              supabaseService.fetchClients(targetClientId),
             ]);
             if (projs.length > 0) {
               const sanitized = projs.map((p) => ({
@@ -680,31 +707,23 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } else {
       setSupabaseStatus("unconfigured");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Client-isolated projects: strictly return only the logged in client's own projects
   const userProjects = useMemo(() => {
     if (!clientUser) return [];
     if (clientUser.portalRole === "admin") return projects;
-    return projects.filter(
-      (p) =>
-        p.clientId === clientUser.id ||
-        (p.company && clientUser.company && p.company.trim().toLowerCase() === clientUser.company.trim().toLowerCase())
-    );
+    return projects.filter((p) => p.clientId === clientUser.id);
   }, [projects, clientUser]);
 
   const rawActiveProject =
     projects.find(
       (p) =>
         p.id === activeProjectId &&
-        (clientUser?.portalRole === "admin" ||
-          p.clientId === clientUser?.id ||
-          p.company?.toLowerCase() === clientUser?.company?.toLowerCase())
+        (clientUser?.portalRole === "admin" || p.clientId === clientUser?.id)
     ) ||
     userProjects[0] ||
     (clientUser?.portalRole === "admin" ? projects[0] : null) ||
-    projects[0] ||
     EMPTY_PROJECT_PLACEHOLDER;
 
   const activeProject: ClientProject = useMemo(() => {
@@ -717,52 +736,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, [rawActiveProject]);
 
-  const switchClient = (clientId: string) => {
-    const found = clients.find((c) => c.id === clientId) || MOCK_CLIENTS.find((c) => c.id === clientId);
-    if (found) {
-      setClientUser(found);
-      const firstProj = projects.find((p) => p.clientId === found.id);
-      if (firstProj) setActiveProjectId(firstProj.id);
-    }
-  };
-
-  const loginClient = (email: string) => {
-    const cleanEmail = email.trim().toLowerCase();
-    const found = clients.find((c) => c.email.toLowerCase() === cleanEmail);
-    if (found) {
-      setClientUser(found);
-      const userProj = projects.find((p) => p.clientId === found.id);
-      if (userProj) setActiveProjectId(userProj.id);
-      return true;
-    }
-
-    const companyPart = cleanEmail.split("@")[1]?.split(".")[0] || "Client";
-    const customClient: ClientUser = {
-      id: `client-custom-${Date.now()}`,
-      name: email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
-      email: cleanEmail,
-      company: `${companyPart.charAt(0).toUpperCase() + companyPart.slice(1)} India Pvt Ltd`,
-      title: "Managing Director",
-      avatar: WHATSAPP_DEFAULT_AVATAR,
-      joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-      portalRole: "client_admin",
-    };
-
-    const newProject: ClientProject = {
-      ...EMPTY_PROJECT_PLACEHOLDER,
-      id: `proj-${Date.now()}`,
-      clientId: customClient.id,
-      company: customClient.company,
-      title: `${customClient.company} - Cloud Application Platform`,
-    };
-
-    setClients((prev) => [...prev, customClient]);
-    setClientUser(customClient);
-    setProjects((prev) => [newProject, ...prev]);
-    setActiveProjectId(newProject.id);
-    return true;
-  };
-
   const logoutClient = () => {
     setClientUser(null);
     localStorage.removeItem("ooma_client_user_inr");
@@ -770,6 +743,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     localStorage.removeItem("ooma_active_project_id_inr");
     localStorage.removeItem("ooma_real_active_project_id");
     localStorage.removeItem("ooma_remembered_email");
+    localStorage.removeItem("ooma_state");
     sessionStorage.clear();
     const client = getSupabaseClient();
     if (client) {
@@ -791,12 +765,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const supabase = getSupabaseClient();
 
     if (!supabase) {
-      const found = clients.find((c) => c.email.toLowerCase() === cleanEmail);
-      if (found) {
-        setClientUser(found);
-        return { success: true };
-      }
-      return { success: false, error: "Database connection unavailable." };
+      return { success: false, error: "Authentication service unavailable. Verify Supabase environment configuration." };
     }
 
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -827,7 +796,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       title: profile.title || "Project Director",
       avatar: sanitizeAvatarUrl(profile.avatar_url || profile.avatar),
       joinedDate: profile.created_at ? new Date(profile.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-      portalRole: profile.role || "client_admin",
+      portalRole: profile.role || "client",
     } : {
       id: data.user.id,
       name: data.user.user_metadata?.full_name || cleanEmail.split("@")[0],
@@ -836,7 +805,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       title: "Project Director",
       avatar: WHATSAPP_DEFAULT_AVATAR,
       joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-      portalRole: "client_admin",
+      portalRole: "client",
     };
 
     setClientUser(client);
@@ -844,7 +813,8 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     localStorage.setItem("ooma_real_client_user", JSON.stringify(client));
 
     try {
-      const remoteProjects = await supabaseService.fetchProjects();
+      const targetFilter = client.portalRole === "admin" ? undefined : data.user.id;
+      const remoteProjects = await supabaseService.fetchProjects(targetFilter);
       if (remoteProjects.length > 0) {
         const sanitized = remoteProjects.map((p) => ({ ...p, milestones: ensure6PhaseMilestones(p) }));
         setProjects(sanitized);
@@ -912,21 +882,24 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       title: "Project Director",
       avatar: WHATSAPP_DEFAULT_AVATAR,
       joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-      portalRole: "client_admin",
+      portalRole: "client",
       onboarded: false,
     };
 
     try {
-      await supabase.from("profiles").upsert({
-        id: userId,
-        email: cleanEmail,
-        full_name: params.name,
-        company_name: params.company,
-        phone: params.phone || null,
-        role: "client_admin",
-        onboarded: false,
-        updated_at: new Date().toISOString(),
-      });
+      await supabase.from("profiles").upsert(
+        {
+          id: userId,
+          email: cleanEmail,
+          full_name: params.name,
+          company_name: params.company,
+          phone: params.phone || null,
+          role: "client",
+          onboarded: false,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id", ignoreDuplicates: true }
+      );
     } catch (err) {
       console.warn("[SignUp] Profile upsert error:", err);
     }
@@ -1017,17 +990,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     budgetRange: string;
     referralCode?: string;
   }): Promise<void> => {
-    const client = clientUser || {
-      id: `client-${Date.now()}`,
-      name: data.name,
-      email: "client@enterprise.com",
-      company: data.company,
-      title: data.title,
-      phone: data.phone,
-      avatar: WHATSAPP_DEFAULT_AVATAR,
-      joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-      portalRole: "client_admin" as const,
-    };
+    if (!clientUser?.id) {
+      throw new Error("Authenticated client session is required to complete onboarding.");
+    }
+    const client = clientUser;
 
     const newProjectId = `proj-${Date.now()}`;
     const newMilestones = ensure6PhaseMilestones({
@@ -1142,7 +1108,9 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const purgeAllDemoData = async (): Promise<{ success: boolean; count: number }> => {
-    const demoIds = ["client-bharatlogistics", "client-swasthyacare", "proj-bharatlogistics-01", "proj-swasthyacare-02"];
+    const demoProjectIds = ["proj-bharatlogistics-01", "proj-swasthyacare-01", "proj-swasthyacare-02"];
+    const demoClientIds = ["client-bharatlogistics", "client-swasthyacare"];
+    const demoIds = [...demoClientIds, ...demoProjectIds];
     let count = 0;
 
     setProjects((prev) => {
@@ -1164,12 +1132,24 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return filtered;
     });
 
+    if (isSupabaseConfigured()) {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data: rpcIsAdmin, error: rpcError } = await supabase.rpc("is_admin");
+        if (!rpcError && rpcIsAdmin === true) {
+          await supabase.from("projects").delete().in("id", demoProjectIds);
+          await supabase.from("profiles").delete().in("id", demoClientIds);
+        }
+      }
+    }
+
     return { success: true, count };
   };
 
   // P1-6: Dedicated Project Comment Thread
   const addProjectComment = (projectId: string, message: string) => {
     if (!message.trim()) return;
+    if (!allowClientAction(`comment:${projectId}`, 2000)) return;
     const newComment: ProjectComment = {
       id: `c-${Date.now()}`,
       authorName: clientUser?.name || "Client",
@@ -1301,6 +1281,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     phone?: string;
     requirementBrief?: string;
   }) => {
+    if (!allowClientAction("submitReferral", 3000)) return;
     const newLead = {
       id: `ref-${Date.now()}`,
       contactName: data.contactName,
@@ -1471,6 +1452,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     deviceInfo?: SupportTicket["deviceInfo"];
   }) => {
     if (!clientUser) return;
+    if (!allowClientAction("createSupportTicket", 3000)) return;
     const initialUpdate: SupportTicketUpdate = {
       id: `up-${Date.now()}`,
       sender: clientUser.name,
@@ -2452,8 +2434,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         activeProject,
         availableClients: clients,
         selectProject,
-        switchClient,
-        loginClient,
         logoutClient,
         addComment,
         submitRating,

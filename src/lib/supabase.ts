@@ -72,35 +72,38 @@ export const testSupabaseConnection = async (): Promise<{ success: boolean; mess
   if (!client) {
     return {
       success: false,
-      message: "Supabase URL and Anon Key are missing. Please enter them in settings or .env",
+      message: "Database client is not configured in this environment.",
     };
   }
 
   try {
-    // Attempt a light ping or select from projects/profiles table
     const { error } = await client.from("projects").select("id").limit(1);
     if (error) {
-      // If table doesn't exist yet, but credentials are valid, Supabase returns 404 or relation does not exist
+      if (import.meta.env.DEV) {
+        console.warn("[Supabase] Connectivity check returned error:", error);
+      }
       if (error.code === "42P01" || error.message?.includes("does not exist")) {
         return {
           success: true,
-          message: "Connected to Supabase! The database is reachable. (Tables need to be created using the SQL schema script).",
+          message: "Supabase endpoint reachable. Initial schema setup may still be pending.",
         };
       }
       return {
         success: false,
-        message: `Supabase returned error: ${error.message} (Code: ${error.code})`,
+        message: "Unable to verify database connectivity. Check environment credentials and access permissions.",
       };
     }
     return {
       success: true,
-      message: "Supabase connection active! PostgreSQL database and tables are verified.",
+      message: "Supabase connection active and verified.",
     };
   } catch (err: unknown) {
-    const error = err as Error;
+    if (import.meta.env.DEV) {
+      console.warn("[Supabase] Connectivity check exception:", err);
+    }
     return {
       success: false,
-      message: error.message || "Failed to reach Supabase server. Check your network and URL.",
+      message: "Failed to reach Supabase server. Check your network and URL configuration.",
     };
   }
 };

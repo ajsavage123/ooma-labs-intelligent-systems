@@ -43,17 +43,43 @@ DROP POLICY IF EXISTS "Clients insert own referrals" ON public.referrals;
 -- ==============================================================================
 -- 3. PROFILES POLICIES
 -- ==============================================================================
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = auth.uid()::text AND role = 'admin'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_my_profile_role()
+RETURNS TEXT
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT role FROM public.profiles
+  WHERE id = auth.uid()::text
+  LIMIT 1;
+$$;
+
 -- Admins have full access to manage all profiles
 CREATE POLICY "Admins full access to profiles" ON public.profiles FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
+  USING (public.is_admin());
 
 -- Authenticated users can read their own profile row
 CREATE POLICY "Users read own profile" ON public.profiles FOR SELECT 
   USING (id = auth.uid()::text);
 
--- Authenticated users can update their own profile row
+-- Authenticated users can update safe fields of their own profile row (role locked)
 CREATE POLICY "Users update own profile" ON public.profiles FOR UPDATE 
-  USING (id = auth.uid()::text);
+  USING (id = auth.uid()::text)
+  WITH CHECK (id = auth.uid()::text AND role = public.get_my_profile_role());
 
 -- ==============================================================================
 -- 4. PROJECTS POLICIES

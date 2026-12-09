@@ -35,6 +35,7 @@ function reducer(state: State, action: Action): State {
     case "LOGIN":
       return { ...state, currentUser: action.payload };
     case "LOGOUT":
+      localStorage.removeItem("ooma_state");
       return { ...state, currentUser: null };
     case "REGISTER_USER":
       return { ...state, users: [...state.users, action.payload] };
@@ -96,7 +97,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   useEffect(() => {
-    localStorage.setItem("ooma_state", JSON.stringify(state));
+    const sanitizedState: State = {
+      ...state,
+      currentUser: state.currentUser ? (({ password: _pw, ...rest }) => rest)(state.currentUser) : null,
+      users: state.users.map(({ password: _pw, ...rest }) => rest),
+    };
+    localStorage.setItem("ooma_state", JSON.stringify(sanitizedState));
   }, [state]);
 
   return (
