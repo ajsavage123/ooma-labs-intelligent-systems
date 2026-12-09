@@ -3,6 +3,14 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { getSupabaseClient } from "../lib/supabase";
 
+const sanitizeAuthLogValue = (value: string | null): string | undefined => {
+  if (!value) return undefined;
+  return value.replace(
+    /(access_token|refresh_token|provider_token|token|secret|password|apikey|api_key)=([^&\s]+)/gi,
+    "$1=[REDACTED]"
+  );
+};
+
 export const AuthRedirectHandler: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -23,7 +31,11 @@ export const AuthRedirectHandler: React.FC = () => {
 
     // 1. Handle Auth Errors (such as otp_expired, access_denied)
     if (errorCode || error) {
-      console.warn("[Supabase Auth] Redirect error received:", { errorCode, errorDesc, error });
+      console.warn("[Supabase Auth] Redirect error received:", {
+        errorCode,
+        errorDesc: sanitizeAuthLogValue(errorDesc),
+        error: sanitizeAuthLogValue(error),
+      });
 
       // Clean the hash from the browser address bar immediately
       try {
@@ -48,9 +60,11 @@ export const AuthRedirectHandler: React.FC = () => {
       return;
     }
 
-    // 2. Handle Successful Auth Redirects (token exchange)
+    // 2. Handle Successful Auth Redirects (session handshake)
     if (accessToken) {
-      console.log("[Supabase Auth] Received valid access token in redirect of type:", type);
+      if (import.meta.env.DEV) {
+        console.info("[Supabase Auth] Processed auth redirect callback for flow:", type || "oauth");
+      }
 
       const refreshToken = params.get("refresh_token") || "";
       const supabase = getSupabaseClient();

@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS public.referrals (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
-ALTER TABLE IF EXISTS public.referrals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Admins full access to referrals" ON public.referrals;
 DROP POLICY IF EXISTS "Clients read own referrals" ON public.referrals;
