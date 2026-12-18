@@ -110,31 +110,35 @@ const renderEmailShell = (opts: {
 
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /></head>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <meta name="supported-color-schemes" content="light" />
+</head>
 <body style="margin:0;padding:0;background-color:#f4f4f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#000000;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f4f0;padding:20px 10px;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f4f0;padding:8px 4px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#ffffff;border:3px solid #000000;box-shadow:6px 6px 0px #000000;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#ffffff;border:3px solid #000000;">
           <tr>
-            <td style="background-color:#000000;padding:18px 22px;border-bottom:3px solid #000000;">
+            <td style="background-color:#09090b;padding:16px 18px;border-bottom:3px solid #FFD700;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
                   <td style="vertical-align:middle;">
                     <table role="presentation" cellspacing="0" cellpadding="0">
                       <tr>
                         <td style="vertical-align:middle;padding-right:10px;">
-                          <img src="${escapeHtml(publicAssetBase)}/favicon-96x96.png" alt="OOMA Labs" width="32" height="32" style="display:block;" />
+                          <img src="${escapeHtml(publicAssetBase)}/favicon-96x96.png" alt="OOMA Labs" width="28" height="28" style="display:block;" />
                         </td>
                         <td style="vertical-align:middle;">
-                          <div style="color:#ffffff;font-size:15px;font-weight:800;letter-spacing:0.22em;text-transform:uppercase;line-height:1.15;">OOMA LABS</div>
-                          <div style="color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:9px;font-weight:700;letter-spacing:0.28em;text-transform:uppercase;margin-top:3px;">SOFTWARE &amp; AGENTIC</div>
+                          <div style="color:#ffffff;font-size:14px;font-weight:800;letter-spacing:0.2em;text-transform:uppercase;line-height:1.2;white-space:nowrap;">OOMA LABS</div>
                         </td>
                       </tr>
                     </table>
                   </td>
                   <td align="right" style="vertical-align:middle;">
-                    <span style="display:inline-block;padding:5px 10px;background-color:#FFD700;color:#000000;border:2px solid #000000;font-family:'Courier New',Courier,monospace;font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;">
+                    <span style="display:inline-block;padding:4px 9px;background-color:#18181b;color:#FFD700;border:2px solid #FFD700;font-family:'Courier New',Courier,monospace;font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;white-space:nowrap;">
                       ${escapeHtml(opts.badge)}
                     </span>
                   </td>
@@ -143,8 +147,8 @@ const renderEmailShell = (opts: {
             </td>
           </tr>
           <tr>
-            <td style="background-color:#ffffff;padding:22px;">
-              <h1 style="margin:0 0 12px;color:#000000;font-size:22px;line-height:1.2;font-weight:900;letter-spacing:-0.02em;text-transform:uppercase;">
+            <td style="background-color:#ffffff;padding:20px 18px;">
+              <h1 style="margin:0 0 12px;color:#000000;font-size:20px;line-height:1.25;font-weight:900;letter-spacing:-0.01em;text-transform:uppercase;">
                 ${escapeHtml(opts.title)}
               </h1>
               <p style="margin:0 0 18px;color:#18181b;font-size:14px;line-height:1.55;">
@@ -152,18 +156,18 @@ const renderEmailShell = (opts: {
               </p>
               ${
                 rowsHtml
-                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:2px solid #000000;border-left:2px solid #000000;border-right:2px solid #000000;border-bottom:1px solid #000000;margin:0 0 20px;">${rowsHtml}</table>`
+                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:2px solid #000000;border-left:2px solid #000000;border-right:2px solid #000000;border-bottom:1px solid #000000;margin:0 0 18px;">${rowsHtml}</table>`
                   : ""
               }
               ${
                 opts.note
-                  ? `<div style="margin:0 0 20px;padding:12px 14px;background-color:#fffbeb;border:2px solid #000000;border-left:6px solid #FFD700;color:#000000;font-size:13px;line-height:1.5;font-weight:600;">${escapeHtml(opts.note)}</div>`
+                  ? `<div style="margin:0 0 18px;padding:12px 14px;background-color:#fffbeb;border:2px solid #000000;border-left:6px solid #FFD700;color:#000000;font-size:13px;line-height:1.5;font-weight:600;">${escapeHtml(opts.note)}</div>`
                   : ""
               }
               ${
                 opts.ctaLabel
                   ? `<div style="margin-top:4px;">
-                      <a href="${escapeHtml(safeCtaUrl)}" style="display:inline-block;padding:12px 22px;background-color:#FFD700;color:#000000;text-decoration:none;border:2px solid #000000;box-shadow:4px 4px 0px #000000;font-family:'Courier New',Courier,monospace;font-size:12px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;">
+                      <a href="${escapeHtml(safeCtaUrl)}" style="display:inline-block;padding:12px 18px;background-color:#09090b;color:#FFD700;text-decoration:none;border:2px solid #FFD700;box-shadow:4px 4px 0px #FFD700;font-family:'Courier New',Courier,monospace;font-size:12px;font-weight:900;letter-spacing:0.06em;text-transform:uppercase;white-space:nowrap;">
                         ${escapeHtml(opts.ctaLabel)} &rarr;
                       </a>
                     </div>`
@@ -172,7 +176,7 @@ const renderEmailShell = (opts: {
             </td>
           </tr>
           <tr>
-            <td style="padding:14px 22px;background-color:#f4f4f0;border-top:3px solid #000000;color:#000000;font-family:'Courier New',Courier,monospace;font-size:11px;line-height:1.7;font-weight:700;">
+            <td style="padding:14px 18px;background-color:#f4f4f0;border-top:3px solid #000000;color:#000000;font-family:'Courier New',Courier,monospace;font-size:11px;line-height:1.7;font-weight:700;word-break:break-word;">
               <div>OOMA LABS // <a href="${escapeHtml(baseUrl)}" style="color:#000000;text-decoration:underline;">OOMALABS.COM</a> // <a href="mailto:${escapeHtml(contactEmail)}" style="color:#000000;text-decoration:underline;">${escapeHtml(contactEmail.toUpperCase())}</a></div>
               <div style="margin-top:4px;">WHATSAPP: <a href="https://wa.me/919492827058" style="color:#000000;text-decoration:underline;">+91 9492827058</a> // PHONE: <a href="tel:+919381167058" style="color:#000000;text-decoration:underline;">+91 9381167058</a></div>
               <div style="margin-top:4px;">LOCATION: GACHIBOWLI, HYDERABAD</div>
