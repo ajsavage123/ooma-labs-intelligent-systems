@@ -176,10 +176,35 @@ const renderEmailShell = (opts: {
             </td>
           </tr>
           <tr>
-            <td style="padding:14px 18px;background-color:#f4f4f0;border-top:3px solid #000000;color:#000000;font-family:'Courier New',Courier,monospace;font-size:11px;line-height:1.7;font-weight:700;word-break:break-word;">
-              <div>OOMA LABS // <a href="${escapeHtml(baseUrl)}" style="color:#000000;text-decoration:underline;">OOMALABS.COM</a> // <a href="mailto:${escapeHtml(contactEmail)}" style="color:#000000;text-decoration:underline;">${escapeHtml(contactEmail.toUpperCase())}</a></div>
-              <div style="margin-top:4px;">WHATSAPP: <a href="https://wa.me/919492827058" style="color:#000000;text-decoration:underline;">+91 9492827058</a> // PHONE: <a href="tel:+919381167058" style="color:#000000;text-decoration:underline;">+91 9381167058</a></div>
-              <div style="margin-top:4px;">LOCATION: GACHIBOWLI, HYDERABAD</div>
+            <td style="padding:18px;background-color:#09090b;border-top:3px solid #FFD700;color:#e4e4e7;">
+              <div style="font-size:13px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#ffffff;margin-bottom:10px;">
+                OOMA LABS
+              </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #27272a;">
+                <tr>
+                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">Website</td>
+                  <td style="padding:6px 0;font-size:12px;font-weight:600;vertical-align:top;"><a href="${escapeHtml(baseUrl)}" style="color:#FFD700;text-decoration:none;">oomalabs.com</a></td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">Email</td>
+                  <td style="padding:6px 0;font-size:12px;font-weight:600;vertical-align:top;"><a href="mailto:${escapeHtml(contactEmail)}" style="color:#FFD700;text-decoration:none;">${escapeHtml(contactEmail)}</a></td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">WhatsApp</td>
+                  <td style="padding:6px 0;font-size:12px;font-weight:600;vertical-align:top;"><a href="https://wa.me/919492827058" style="color:#ffffff;text-decoration:none;">+91 9492827058</a></td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">Phone</td>
+                  <td style="padding:6px 0;font-size:12px;font-weight:600;vertical-align:top;"><a href="tel:+919381167058" style="color:#ffffff;text-decoration:none;">+91 9381167058</a></td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">Location</td>
+                  <td style="padding:6px 0;color:#e4e4e7;font-size:12px;font-weight:600;vertical-align:top;">Gachibowli, Hyderabad</td>
+                </tr>
+              </table>
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid #27272a;color:#71717a;font-family:'Courier New',Courier,monospace;font-size:10px;letter-spacing:0.04em;">
+                &copy; 2026 OOMA Labs &bull; Software &amp; Agentic Engineering
+              </div>
             </td>
           </tr>
         </table>
