@@ -74,13 +74,14 @@ export const isValidEmail = (value: unknown): value is string => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) && trimmed.length <= 254;
 };
 
-const renderRow = (label: string, value: unknown): string => {
+const renderRow = (label: string, value: unknown, index = 0): string => {
   const text = String(value ?? "").trim();
   if (!text) return "";
+  const bg = index % 2 === 0 ? "#ffffff" : "#f4f4f0";
   return `
-    <tr>
-      <td style="padding:8px 0;color:#71717a;font-size:13px;width:150px;vertical-align:top;">${escapeHtml(label)}</td>
-      <td style="padding:8px 0;color:#18181b;font-size:13px;font-weight:600;vertical-align:top;">${escapeHtml(text)}</td>
+    <tr style="background-color:${bg};">
+      <td style="padding:10px 12px;border-bottom:1px solid #000000;border-right:2px solid #000000;color:#000000;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;width:155px;vertical-align:top;">${escapeHtml(label)}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid #000000;color:#000000;font-size:13px;font-weight:700;vertical-align:top;">${escapeHtml(text)}</td>
     </tr>
   `;
 };
@@ -93,52 +94,77 @@ const renderEmailShell = (opts: {
   note?: string;
   ctaLabel?: string;
   ctaUrl?: string;
+  siteUrl?: string;
+  adminEmail?: string;
 }): string => {
+  const baseUrl = sanitizeHttpUrl(opts.siteUrl, "https://www.oomalabs.com").replace(/\/+$/, "");
+  const isLocalHost = baseUrl.includes("localhost") || baseUrl.includes("127.0.0.1");
+  const publicAssetBase = isLocalHost ? "https://www.oomalabs.com" : baseUrl;
+  const contactEmail = isValidEmail(opts.adminEmail) ? opts.adminEmail : "hello@oomalabs.com";
   const rowsHtml = (opts.rows || [])
-    .map(([label, value]) => renderRow(label, value))
-    .filter(Boolean)
+    .filter(([, value]) => String(value ?? "").trim().length > 0)
+    .map(([label, value], idx) => renderRow(label, value, idx))
     .join("");
 
-  const safeCtaUrl = sanitizeHttpUrl(opts.ctaUrl);
+  const safeCtaUrl = sanitizeHttpUrl(opts.ctaUrl, `${baseUrl}/portal`);
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /></head>
-<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f4f5;padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:#f4f4f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#000000;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f4f0;padding:20px 10px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#ffffff;border:3px solid #000000;box-shadow:6px 6px 0px #000000;">
           <tr>
-            <td style="background-color:#09090b;padding:24px 28px;">
-              <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:#1e293b;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">
-                ${escapeHtml(opts.badge)}
-              </span>
-              <h1 style="margin:12px 0 0;color:#ffffff;font-size:20px;line-height:1.35;font-weight:700;">
-                ${escapeHtml(opts.title)}
-              </h1>
+            <td style="background-color:#000000;padding:18px 22px;border-bottom:3px solid #000000;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td style="vertical-align:middle;">
+                    <table role="presentation" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td style="vertical-align:middle;padding-right:10px;">
+                          <img src="${escapeHtml(publicAssetBase)}/favicon-96x96.png" alt="OOMA Labs" width="32" height="32" style="display:block;" />
+                        </td>
+                        <td style="vertical-align:middle;">
+                          <div style="color:#ffffff;font-size:15px;font-weight:800;letter-spacing:0.22em;text-transform:uppercase;line-height:1.15;">OOMA LABS</div>
+                          <div style="color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:9px;font-weight:700;letter-spacing:0.28em;text-transform:uppercase;margin-top:3px;">SOFTWARE &amp; AGENTIC</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" style="vertical-align:middle;">
+                    <span style="display:inline-block;padding:5px 10px;background-color:#FFD700;color:#000000;border:2px solid #000000;font-family:'Courier New',Courier,monospace;font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;">
+                      ${escapeHtml(opts.badge)}
+                    </span>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>
-            <td style="padding:28px;">
-              <p style="margin:0 0 18px;color:#3f3f46;font-size:14px;line-height:1.6;">
+            <td style="background-color:#ffffff;padding:22px;">
+              <h1 style="margin:0 0 12px;color:#000000;font-size:22px;line-height:1.2;font-weight:900;letter-spacing:-0.02em;text-transform:uppercase;">
+                ${escapeHtml(opts.title)}
+              </h1>
+              <p style="margin:0 0 18px;color:#18181b;font-size:14px;line-height:1.55;">
                 ${escapeHtml(opts.intro)}
               </p>
               ${
                 rowsHtml
-                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e4e4e7;border-bottom:1px solid #e4e4e7;margin:16px 0 20px;">${rowsHtml}</table>`
+                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:2px solid #000000;border-left:2px solid #000000;border-right:2px solid #000000;border-bottom:1px solid #000000;margin:0 0 20px;">${rowsHtml}</table>`
                   : ""
               }
               ${
                 opts.note
-                  ? `<p style="margin:0 0 20px;padding:12px 14px;background-color:#f8fafc;border-left:3px solid #2563eb;border-radius:6px;color:#334155;font-size:13px;line-height:1.55;">${escapeHtml(opts.note)}</p>`
+                  ? `<div style="margin:0 0 20px;padding:12px 14px;background-color:#fffbeb;border:2px solid #000000;border-left:6px solid #FFD700;color:#000000;font-size:13px;line-height:1.5;font-weight:600;">${escapeHtml(opts.note)}</div>`
                   : ""
               }
               ${
                 opts.ctaLabel
-                  ? `<div style="margin-top:8px;">
-                      <a href="${escapeHtml(safeCtaUrl)}" style="display:inline-block;padding:12px 22px;background-color:#2563eb;color:#ffffff;text-decoration:none;border-radius:10px;font-size:13px;font-weight:700;">
-                        ${escapeHtml(opts.ctaLabel)}
+                  ? `<div style="margin-top:4px;">
+                      <a href="${escapeHtml(safeCtaUrl)}" style="display:inline-block;padding:12px 22px;background-color:#FFD700;color:#000000;text-decoration:none;border:2px solid #000000;box-shadow:4px 4px 0px #000000;font-family:'Courier New',Courier,monospace;font-size:12px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;">
+                        ${escapeHtml(opts.ctaLabel)} &rarr;
                       </a>
                     </div>`
                   : ""
@@ -146,9 +172,10 @@ const renderEmailShell = (opts: {
             </td>
           </tr>
           <tr>
-            <td style="padding:16px 28px;background-color:#fafafa;border-top:1px solid #e4e4e7;color:#71717a;font-size:12px;line-height:1.5;">
-              OOMA Labs Intelligent Systems &bull; Software &amp; Agentic Development<br />
-              Need help? Reply to this email or reach us at <a href="mailto:hello@oomalabs.com" style="color:#2563eb;text-decoration:none;">hello@oomalabs.com</a>.
+            <td style="padding:14px 22px;background-color:#f4f4f0;border-top:3px solid #000000;color:#000000;font-family:'Courier New',Courier,monospace;font-size:11px;line-height:1.7;font-weight:700;">
+              <div>OOMA LABS // <a href="${escapeHtml(baseUrl)}" style="color:#000000;text-decoration:underline;">OOMALABS.COM</a> // <a href="mailto:${escapeHtml(contactEmail)}" style="color:#000000;text-decoration:underline;">${escapeHtml(contactEmail.toUpperCase())}</a></div>
+              <div style="margin-top:4px;">WHATSAPP: <a href="https://wa.me/919492827058" style="color:#000000;text-decoration:underline;">+91 9492827058</a> // PHONE: <a href="tel:+919381167058" style="color:#000000;text-decoration:underline;">+91 9381167058</a></div>
+              <div style="margin-top:4px;">LOCATION: GACHIBOWLI, HYDERABAD</div>
             </td>
           </tr>
         </table>
@@ -162,31 +189,50 @@ const renderEmailShell = (opts: {
 export function buildEmailsForEvent(
   event: EmailEventType,
   payload: Record<string, unknown>,
-  adminEmail: string
+  adminEmail: string,
+  siteUrl = "https://www.oomalabs.com"
 ): OutgoingEmailMessage[] {
-  const portalUrl = "https://www.oomalabs.com/portal";
+  const baseUrl = sanitizeHttpUrl(siteUrl, "https://www.oomalabs.com").replace(/\/+$/, "");
+  const portalUrl = `${baseUrl}/portal`;
+  const onboardingUrl = `${baseUrl}/portal/onboarding`;
+  const loginUrl = `${baseUrl}/portal/login`;
+  const adminUrl = `${baseUrl}/portal/admin`;
+  const shellDefaults = { siteUrl: baseUrl, adminEmail };
+
+  const formatGreeting = (rawName: unknown, prefix = "Welcome aboard"): string => {
+    const clean = String(rawName ?? "").trim();
+    return clean ? `${prefix}, ${clean}!` : `${prefix}!`;
+  };
 
   switch (event) {
     case "onboarding_welcome": {
       const to = String(payload.email || "");
       if (!isValidEmail(to)) return [];
+      const hasProject = Boolean(payload.projectTitle);
       return [
         {
           to,
-          subject: `Welcome to OOMA Labs Portal — ${String(payload.projectTitle || "Workspace Ready")}`,
+          subject: hasProject
+            ? `Welcome to OOMA Labs Portal — ${String(payload.projectTitle)}`
+            : "Welcome to OOMA Labs Client Portal",
           html: renderEmailShell({
-            badge: "Workspace Ready",
-            title: `Welcome aboard, ${String(payload.name || "Partner")}!`,
-            intro: "Your OOMA Labs Client Portal workspace has been provisioned. Track engineering sprints, live staging environments, invoices, and support tickets in one place.",
-            rows: [
-              ["Company", payload.company],
-              ["Project", payload.projectTitle],
-              ["Category", payload.projectCategory],
-              ["Target Timeline", payload.timeline],
-              ["Referral Code", payload.referralCode],
-            ],
-            ctaLabel: "Open Client Portal",
-            ctaUrl: portalUrl,
+            ...shellDefaults,
+            badge: hasProject ? "Workspace Ready" : "Welcome",
+            title: formatGreeting(payload.name),
+            intro: hasProject
+              ? "Your OOMA Labs Client Portal workspace has been provisioned. Track engineering sprints, live staging environments, invoices, and support tickets in one place."
+              : "Your OOMA Labs Client Portal account is active. Complete your quick 3-step project setup to initialize your dedicated engineering workspace.",
+            rows: hasProject
+              ? [
+                  ["Company", payload.company],
+                  ["Project", payload.projectTitle],
+                  ["Category", payload.projectCategory],
+                  ["Target Timeline", payload.timeline],
+                  ["Referral Code", payload.referralCode],
+                ]
+              : [],
+            ctaLabel: hasProject ? "Open Client Portal" : "Complete Project Setup",
+            ctaUrl: hasProject ? portalUrl : onboardingUrl,
           }),
         },
       ];
@@ -200,16 +246,17 @@ export function buildEmailsForEvent(
           to,
           subject: `Your OOMA Labs Project Workspace: ${String(payload.projectTitle || "New Project")}`,
           html: renderEmailShell({
+            ...shellDefaults,
             badge: "Project Provisioned",
             title: String(payload.projectTitle || "Your Project Workspace Is Ready"),
             intro: `Hi ${String(payload.name || "there")}, our engineering team has initialized your project workspace on the OOMA Labs Client Portal.`,
             rows: [
               ["Company", payload.company],
-              ["Lead Architect", payload.leadName || "Arjun Mehta"],
+              ["Lead Architect", payload.leadName],
               ["Target Launch", payload.targetLaunchDate],
             ],
             ctaLabel: "Sign In to Portal",
-            ctaUrl: "https://www.oomalabs.com/portal/login",
+            ctaUrl: loginUrl,
           }),
         },
       ];
@@ -301,7 +348,7 @@ export function buildEmailsForEvent(
               ["Brief", payload.requirementBrief],
             ],
             ctaLabel: "Review in Admin Console",
-            ctaUrl: "https://www.oomalabs.com/portal/admin",
+            ctaUrl: adminUrl,
           }),
         });
       }
@@ -367,7 +414,7 @@ export function buildEmailsForEvent(
             intro: "You have unlocked your ₹5,000 OOMA VIP Card credit and exclusive 20% project discount coupon.",
             rows: [
               ["VIP Credit", "INR 5,000"],
-              ["Coupon Code", payload.couponCode || "OOMA-VERIFIED-5X"],
+              ["Coupon Code", payload.couponCode],
               ["Discount", "20% Off Next Milestone / Invoice"],
             ],
             ctaLabel: "Claim VIP Benefits",
@@ -439,7 +486,7 @@ export function buildEmailsForEvent(
               ["Amount", `INR ${String(payload.amountPaid || payload.amount || "")}`],
             ],
             ctaLabel: "Open Billing Tab",
-            ctaUrl: "https://www.oomalabs.com/portal/admin",
+            ctaUrl: adminUrl,
           }),
         });
       }
@@ -484,7 +531,7 @@ export function buildEmailsForEvent(
               ["Priority", payload.priority],
             ],
             ctaLabel: "Reply in Admin Console",
-            ctaUrl: "https://www.oomalabs.com/portal/admin",
+            ctaUrl: adminUrl,
           }),
         });
       }
@@ -535,7 +582,7 @@ export function buildEmailsForEvent(
               ["Subject", payload.title],
             ],
             ctaLabel: "Reply in Admin Console",
-            ctaUrl: "https://www.oomalabs.com/portal/admin",
+            ctaUrl: adminUrl,
           }),
         },
       ];
@@ -558,7 +605,7 @@ export function buildEmailsForEvent(
               ["Would Recommend", payload.clientRecommendation ? "Yes" : "No"],
             ],
             ctaLabel: "View Reviews",
-            ctaUrl: "https://www.oomalabs.com/portal/admin",
+            ctaUrl: adminUrl,
           }),
         },
       ];
@@ -595,14 +642,14 @@ export function buildEmailsForEvent(
           subject: "We Received Your OOMA Labs Partnership Application",
           html: renderEmailShell({
             badge: "Application Received",
-            title: `Thanks for applying, ${String(payload.name || "Partner")}!`,
+            title: formatGreeting(payload.name, "Thanks for applying"),
             intro: "We received your partnership inquiry and our leadership team will review your background and get back to you shortly.",
             rows: [
               ["Collaboration Track", payload.collaborateIn],
               ["Area of Expertise", payload.areaOfExpertise],
             ],
             ctaLabel: "Explore OOMA Labs",
-            ctaUrl: "https://www.oomalabs.com",
+            ctaUrl: baseUrl,
           }),
         });
       }
@@ -648,7 +695,7 @@ export function buildEmailsForEvent(
               ["Availability", payload.availability],
             ],
             ctaLabel: "Visit OOMA Labs",
-            ctaUrl: "https://www.oomalabs.com",
+            ctaUrl: baseUrl,
           }),
         });
       }
@@ -677,7 +724,7 @@ export function buildEmailsForEvent(
               ["Timeline", payload.timeline],
             ],
             ctaLabel: "View Quotations in Admin",
-            ctaUrl: "https://www.oomalabs.com/portal/admin",
+            ctaUrl: adminUrl,
           }),
         });
       }

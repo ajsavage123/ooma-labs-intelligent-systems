@@ -158,7 +158,7 @@ const FreelancerApplication: React.FC = () => {
       <div className="flex items-center justify-center py-4 sm:py-8 px-3 sm:px-6 lg:px-8">
         <div className="w-full max-w-2xl glass-dark rounded-2xl p-4 sm:p-8 md:p-10 border border-white/10 shadow-2xl">
           <div className="mb-4 sm:mb-8">
-            <h2 className="text-xl sm:text-3xl md:text-4xl font-bold mb-1.5 sm:mb-2 text-white">Join as a Freelancer</h2>
+            <h1 className="text-xl sm:text-3xl md:text-4xl font-bold mb-1.5 sm:mb-2 text-white">Join as a Freelancer</h1>
             <p className="text-xs sm:text-base text-gray-400">Fill out the form below to collaborate with us</p>
           </div>
 

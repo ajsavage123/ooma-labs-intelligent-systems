@@ -6,6 +6,10 @@ const CookieConsent = () => {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (window.location.pathname.startsWith("/portal")) {
+      setVisible(false);
+      return;
+    }
     const consent = localStorage.getItem("ooma_cookie_consent");
     if (!consent) {
       // Show after a short delay for better UX

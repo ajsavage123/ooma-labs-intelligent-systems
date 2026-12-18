@@ -55,6 +55,7 @@ import { toast } from "sonner";
 import { ProjectLiveUrl, TicketStatus, ClientProject, TicketAttachment, ClientPayment } from "../../types";
 import { PortalImageLightbox } from "../../components/portal/PortalImageLightbox";
 import { OomaLogo } from "../../components/OomaLogo";
+import { AppleSpinner } from "../../components/AppleSpinner";
 import { getSupabaseClient, isSupabaseConfigured, testSupabaseConnection } from "../../lib/supabase";
 
 const SUPABASE_SCHEMA_SQL = `-- ==============================================================================

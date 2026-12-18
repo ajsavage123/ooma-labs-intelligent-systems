@@ -56,7 +56,11 @@ describe("Resend Email Templates & Security Guards", () => {
   });
 
   it("builds VIP unlock, invoice, and public lead templates cleanly", () => {
-    const vip = buildEmailsForEvent("vip_card_unlocked", { email: "vip@client.com" }, "hello@oomalabs.com");
+    const vip = buildEmailsForEvent(
+      "vip_card_unlocked",
+      { email: "vip@client.com", couponCode: "OOMA-VERIFIED-5X" },
+      "hello@oomalabs.com"
+    );
     expect(vip).toHaveLength(1);
     expect(vip[0].html).toContain("OOMA-VERIFIED-5X");
 

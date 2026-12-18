@@ -2,8 +2,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { Suspense, lazy } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Suspense, lazy, useEffect } from "react";
 import Index from "./pages/Index";
 
 // new workspace/auth pages
@@ -37,6 +37,28 @@ import { ClientPortalProvider } from "./context/ClientPortalContext";
 
 const queryClient = new QueryClient();
 
+const ROUTE_TITLES: Record<string, string> = {
+  "/": "Ooma Labs — Software & Agentic Development Company",
+  "/portal": "Client Portal — Ooma Labs",
+  "/portal/login": "Sign In — Ooma Labs Client Portal",
+  "/portal/onboarding": "Project Onboarding — Ooma Labs",
+  "/portal/admin": "Admin Console — Ooma Labs",
+  "/products": "Products — Ooma Labs",
+  "/freelance": "Join as a Freelancer — Ooma Labs",
+  "/about": "About — Ooma Labs",
+  "/blog": "Blog — Ooma Labs",
+  "/privacy-policy": "Privacy Policy — Ooma Labs",
+  "/terms-of-service": "Terms of Service — Ooma Labs",
+};
+
+const RouteTitleUpdater = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = ROUTE_TITLES[pathname] || "Ooma Labs — Software & Agentic Development Company";
+  }, [pathname]);
+  return null;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -45,7 +67,8 @@ const App = () => (
       {/* auth provider wraps entire app so pages can access user state */}
       <AuthProvider>
         <ClientPortalProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <BrowserRouter>
+            <RouteTitleUpdater />
             <AuthRedirectHandler />
             <ErrorBoundary>
               <Suspense fallback={<PageLoadingFallback />}>
@@ -65,6 +88,7 @@ const App = () => (
                 <Route path="/workspace-access" element={<Navigate to="/portal/login" replace />} />
                 <Route path="/products" element={<ProductsPage />} />
                 <Route path="/freelance" element={<FreelancerApplication />} />
+                <Route path="/partnership" element={<Navigate to="/" replace />} />
                 <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                 <Route path="/terms-of-service" element={<TermsOfService />} />
                 <Route path="/about" element={<About />} />

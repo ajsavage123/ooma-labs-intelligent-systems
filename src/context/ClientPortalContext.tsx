@@ -654,9 +654,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 void sendTransactionalEmail("onboarding_welcome", {
                   email: updatedUser.email,
                   name: updatedUser.name,
-                  company: updatedUser.company || "New Client",
-                  projectTitle: "OOMA Labs Client Portal",
-                  projectCategory: "Google OAuth Sign-In",
                 });
               }
             }
@@ -689,32 +686,40 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         };
 
         let isMounted = true;
-        const channel = client
-          .channel("realtime-portal-sync")
-          .on("postgres_changes", { event: "*", schema: "public", table: "milestones" }, handleRealtimeUpdate)
-          .on("postgres_changes", { event: "*", schema: "public", table: "invoices" }, handleRealtimeUpdate)
-          .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, handleRealtimeUpdate)
-          .on("postgres_changes", { event: "*", schema: "public", table: "live_urls" }, handleRealtimeUpdate)
-          .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, handleRealtimeUpdate)
-          .on("postgres_changes", { event: "*", schema: "public", table: "support_tickets" }, handleRealtimeUpdate)
-          .on("postgres_changes", { event: "*", schema: "public", table: "ratings" }, handleRealtimeUpdate)
-          .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, handleRealtimeUpdate)
-          .subscribe((status) => {
-            if (!isMounted) return;
-            if (status === "SUBSCRIBED") {
-              setSupabaseStatus("connected");
-            } else if (status === "CHANNEL_ERROR") {
-              // Graceful fallback to REST-based cloud persistence; prevents unhandled WebSocket channel error
-              setSupabaseStatus("connected");
-            }
-          });
+        let channel: ReturnType<typeof client.channel> | null = null;
+
+        const startRealtimeIfAuthenticated = async () => {
+          const { data: { session } } = await client.auth.getSession();
+          if (!isMounted || !session?.user || channel) return;
+
+          channel = client
+            .channel("realtime-portal-sync")
+            .on("postgres_changes", { event: "*", schema: "public", table: "milestones" }, handleRealtimeUpdate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "invoices" }, handleRealtimeUpdate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, handleRealtimeUpdate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "live_urls" }, handleRealtimeUpdate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, handleRealtimeUpdate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "support_tickets" }, handleRealtimeUpdate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "ratings" }, handleRealtimeUpdate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, handleRealtimeUpdate)
+            .subscribe((status) => {
+              if (!isMounted) return;
+              if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR") {
+                setSupabaseStatus("connected");
+              }
+            });
+        };
+
+        void startRealtimeIfAuthenticated();
 
         return () => {
           isMounted = false;
-          try {
-            client.removeChannel(channel);
-          } catch {
-            // ignore
+          if (channel) {
+            try {
+              client.removeChannel(channel);
+            } catch {
+              // ignore
+            }
           }
           authListener?.subscription?.unsubscribe();
         };

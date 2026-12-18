@@ -6,6 +6,7 @@ import {
   AUTH_CLIENT_EMAIL_EVENTS,
   PUBLIC_FORM_EMAIL_EVENTS,
   buildEmailsForEvent,
+  sanitizeHttpUrl,
   type EmailEventType,
 } from "./emailTemplates.js";
 
@@ -123,8 +124,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const fromAddress = (process.env.RESEND_FROM_EMAIL || "OOMA Labs <portal@oomalabs.com>").trim();
   const adminEmail = (process.env.OOMA_ADMIN_EMAIL || "hello@oomalabs.com").trim();
+  const rawOrigin = typeof req.headers.origin === "string" ? req.headers.origin : "";
+  const siteUrl = sanitizeHttpUrl(process.env.PUBLIC_SITE_URL || rawOrigin, "https://www.oomalabs.com").replace(/\/+$/, "");
 
-  const messages = buildEmailsForEvent(event, payload, adminEmail);
+  const messages = buildEmailsForEvent(event, payload, adminEmail, siteUrl);
   if (messages.length === 0) {
     return res.status(200).json({ ok: true, skipped: true, reason: "No valid recipients" });
   }
