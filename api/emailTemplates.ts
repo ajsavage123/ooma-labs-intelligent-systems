@@ -176,35 +176,20 @@ const renderEmailShell = (opts: {
             </td>
           </tr>
           <tr>
-            <td style="padding:18px;background-color:#09090b;border-top:3px solid #FFD700;color:#e4e4e7;">
-              <div style="font-size:13px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#ffffff;margin-bottom:10px;">
-                OOMA LABS
-              </div>
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #27272a;">
+            <td style="padding:12px 18px;background-color:#09090b;border-top:2px solid #27272a;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">Website</td>
-                  <td style="padding:6px 0;font-size:12px;font-weight:600;vertical-align:top;"><a href="${escapeHtml(baseUrl)}" style="color:#FFD700;text-decoration:none;">oomalabs.com</a></td>
-                </tr>
-                <tr>
-                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">Email</td>
-                  <td style="padding:6px 0;font-size:12px;font-weight:600;vertical-align:top;"><a href="mailto:${escapeHtml(contactEmail)}" style="color:#FFD700;text-decoration:none;">${escapeHtml(contactEmail)}</a></td>
-                </tr>
-                <tr>
-                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">WhatsApp</td>
-                  <td style="padding:6px 0;font-size:12px;font-weight:600;vertical-align:top;"><a href="https://wa.me/919492827058" style="color:#ffffff;text-decoration:none;">+91 9492827058</a></td>
-                </tr>
-                <tr>
-                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">Phone</td>
-                  <td style="padding:6px 0;font-size:12px;font-weight:600;vertical-align:top;"><a href="tel:+919381167058" style="color:#ffffff;text-decoration:none;">+91 9381167058</a></td>
-                </tr>
-                <tr>
-                  <td style="padding:6px 8px 6px 0;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;text-transform:uppercase;width:92px;vertical-align:top;">Location</td>
-                  <td style="padding:6px 0;color:#e4e4e7;font-size:12px;font-weight:600;vertical-align:top;">Gachibowli, Hyderabad</td>
+                  <td style="vertical-align:middle;color:#a1a1aa;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;">
+                    OOMA LABS &bull; Gachibowli, Hyderabad
+                  </td>
+                  <td align="right" style="vertical-align:middle;white-space:nowrap;">
+                    <a href="https://wa.me/919492827058" title="WhatsApp" style="display:inline-block;padding:6px;margin-left:6px;background-color:#18181b;border:1px solid #27272a;text-decoration:none;vertical-align:middle;"><img src="${escapeHtml(publicAssetBase)}/email-icons/whatsapp.png" alt="WhatsApp" width="16" height="16" style="display:block;border:0;width:16px;height:16px;" /></a>
+                    <a href="mailto:${escapeHtml(contactEmail)}" title="Email" style="display:inline-block;padding:6px;margin-left:6px;background-color:#18181b;border:1px solid #27272a;text-decoration:none;vertical-align:middle;"><img src="${escapeHtml(publicAssetBase)}/email-icons/mail.png" alt="Email" width="16" height="16" style="display:block;border:0;width:16px;height:16px;" /></a>
+                    <a href="${escapeHtml(baseUrl)}" title="Website" style="display:inline-block;padding:6px;margin-left:6px;background-color:#18181b;border:1px solid #27272a;text-decoration:none;vertical-align:middle;"><img src="${escapeHtml(publicAssetBase)}/email-icons/globe.png" alt="Website" width="16" height="16" style="display:block;border:0;width:16px;height:16px;" /></a>
+                    <a href="https://www.linkedin.com/company/oomalabs/" title="LinkedIn" style="display:inline-block;padding:6px;margin-left:6px;background-color:#18181b;border:1px solid #27272a;text-decoration:none;vertical-align:middle;"><img src="${escapeHtml(publicAssetBase)}/email-icons/linkedin.png" alt="LinkedIn" width="16" height="16" style="display:block;border:0;width:16px;height:16px;" /></a>
+                  </td>
                 </tr>
               </table>
-              <div style="margin-top:10px;padding-top:10px;border-top:1px solid #27272a;color:#71717a;font-family:'Courier New',Courier,monospace;font-size:10px;letter-spacing:0.04em;">
-                &copy; 2026 OOMA Labs &bull; Software &amp; Agentic Engineering
-              </div>
             </td>
           </tr>
         </table>
