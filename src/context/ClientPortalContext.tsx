@@ -17,6 +17,7 @@ import { isSupabaseConfigured, getSupabaseClient } from "../lib/supabase";
 import { supabaseService } from "../lib/supabaseService";
 import { computeProjectProgress } from "../lib/progressCalculator";
 import { WHATSAPP_DEFAULT_AVATAR, sanitizeAvatarUrl } from "../components/portal/WhatsAppAvatar";
+import { sendTransactionalEmail } from "../lib/emailService";
 
 // Helper for formatting Indian currency (INR / ₹)
 export const formatINR = (amount: number): string => {
@@ -736,6 +737,13 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, [rawActiveProject]);
 
+  const resolveProjectClientEmail = (projectId: string): string | undefined => {
+    const proj = projects.find((p) => p.id === projectId);
+    if (!proj) return clientUser?.email;
+    const owner = clients.find((c) => c.id === proj.clientId);
+    return owner?.email || clientUser?.email;
+  };
+
   const logoutClient = () => {
     setClientUser(null);
     localStorage.removeItem("ooma_client_user_inr");
@@ -1084,6 +1092,16 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setProjects((prev) => [newProject, ...prev]);
     setActiveProjectId(newProjectId);
 
+    void sendTransactionalEmail("onboarding_welcome", {
+      email: client.email,
+      name: data.name,
+      company: data.company,
+      projectTitle: data.projectTitle,
+      projectCategory: data.projectCategory,
+      timeline: data.timeline,
+      referralCode: newProject.referrals.referralCode,
+    });
+
     if (isSupabaseConfigured()) {
       const supabase = getSupabaseClient();
       if (supabase) {
@@ -1238,10 +1256,19 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     if (isSupabaseConfigured()) {
       supabaseService.createRating(activeProject.id, newRating).catch(console.error);
     }
+
+    void sendTransactionalEmail("rating_submitted", {
+      clientName: clientUser.name,
+      company: activeProject.company,
+      overallScore: data.overallScore,
+      feedbackText: data.feedbackText,
+      clientRecommendation: data.clientRecommendation,
+    });
   };
 
   const payInvoice = (invoiceId: string, appliedCouponCode?: string, discountAmountINR?: number) => {
     const now = new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
+    const paidInvoice = activeProject.payments.find((p) => p.id === invoiceId);
     setProjects((prev) =>
       prev.map((proj) => {
         if (proj.id === activeProject.id) {
@@ -1271,6 +1298,17 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         paidDate: now,
         paymentMethod: "Online UPI / NetBanking",
       }).catch(console.error);
+    }
+
+    if (paidInvoice && clientUser?.email) {
+      void sendTransactionalEmail("payment_receipt", {
+        email: clientUser.email,
+        company: activeProject.company,
+        invoiceNumber: paidInvoice.invoiceNumber,
+        milestoneTitle: paidInvoice.milestoneTitle,
+        amountPaid: Math.max(0, paidInvoice.amount - (discountAmountINR || 0)),
+        couponCode: appliedCouponCode || undefined,
+      });
     }
   };
 
@@ -1311,9 +1349,23 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
+
+    void sendTransactionalEmail("referral_submitted", {
+      referrerName: clientUser?.name || "Client",
+      referrerEmail: clientUser?.email || "",
+      refereeName: data.contactName,
+      refereeEmail: data.email,
+      refereeCompany: data.companyName,
+      refereePhone: data.phone || "",
+      requirementBrief: data.requirementBrief || "",
+    });
   };
 
   const verifyReferralRequirement = (projectId: string, referralId: string) => {
+    const targetProj = projects.find((p) => p.id === projectId);
+    const targetLead = targetProj?.referrals.history.find((item) => item.id === referralId);
+    const referrerEmail = resolveProjectClientEmail(projectId);
+
     setProjects((prev) =>
       prev.map((proj) => {
         if (proj.id === projectId) {
@@ -1333,9 +1385,25 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
+
+    if (referrerEmail && targetLead) {
+      void sendTransactionalEmail("referral_verified", {
+        email: referrerEmail,
+        refereeName: targetLead.contactName,
+        refereeCompany: targetLead.companyName,
+      });
+    }
   };
 
   const confirmReferralAdvancePaid = (projectId: string, referralId: string, advancePaidINR: number) => {
+    const targetProj = projects.find((p) => p.id === projectId);
+    const targetLead = targetProj?.referrals.history.find((item) => item.id === referralId);
+    const referrerEmail = resolveProjectClientEmail(projectId);
+    const prevCount = targetProj?.referrals.verifiedClientsCount || 0;
+    const alreadyVerified = targetLead?.status === "verified_client" || targetLead?.status === "advance_paid";
+    const computedVerifiedCount = alreadyVerified ? prevCount : prevCount + 1;
+    const unlockedVip = !alreadyVerified && computedVerifiedCount >= (targetProj?.referrals.requiredForUnlock || 5) && prevCount < (targetProj?.referrals.requiredForUnlock || 5);
+
     setProjects((prev) =>
       prev.map((proj) => {
         if (proj.id === projectId) {
@@ -1378,6 +1446,22 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
+
+    if (referrerEmail && targetLead) {
+      void sendTransactionalEmail("referral_advance_paid", {
+        email: referrerEmail,
+        refereeName: targetLead.contactName,
+        refereeCompany: targetLead.companyName,
+        verifiedCount: computedVerifiedCount,
+        advancePaidINR: advancePaidINR || 100000,
+      });
+      if (unlockedVip) {
+        void sendTransactionalEmail("vip_card_unlocked", {
+          email: referrerEmail,
+          couponCode: "OOMA-VERIFIED-5X",
+        });
+      }
+    }
   };
 
   const submitQuotationRequest = (data: {
@@ -1404,6 +1488,17 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       rewardAmount: 50000,
       date: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
     };
+
+    void sendTransactionalEmail("quotation_request", {
+      contactName: data.contactName,
+      companyName: data.companyName,
+      email: data.email,
+      phone: data.phone,
+      projectCategory: data.projectCategory,
+      requirementScope: data.requirementScope,
+      budgetRange: data.budgetRange,
+      timeline: data.timeline,
+    });
 
     setProjects((prev) =>
       prev.map((proj) => {
@@ -1493,6 +1588,19 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     if (isSupabaseConfigured()) {
       supabaseService.createSupportTicket(activeProject.id, newTicket).catch(console.error);
     }
+
+    if (clientUser?.email) {
+      void sendTransactionalEmail("ticket_created", {
+        email: clientUser.email,
+        clientName: clientUser.name,
+        company: activeProject.company,
+        ticketNumber: newTicket.ticketNumber,
+        title: data.title,
+        description: data.description,
+        category: data.category,
+        priority: data.priority,
+      });
+    }
   };
 
   const addTicketReply = (ticketId: string, message: string, attachments?: TicketAttachment[]) => {
@@ -1576,6 +1684,17 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         updates: targetTicket.updates,
       }).catch(console.error);
     }
+
+    const clientEmail = resolveProjectClientEmail(projectId);
+    const ticketMeta = projects.find((p) => p.id === projectId)?.supportTickets.find((t) => t.id === ticketId);
+    if (clientEmail && ticketMeta) {
+      void sendTransactionalEmail("ticket_updated", {
+        email: clientEmail,
+        ticketNumber: ticketMeta.ticketNumber,
+        title: ticketMeta.title,
+        status,
+      });
+    }
   };
 
   const adminReplyToTicket = (projectId: string, ticketId: string, message: string) => {
@@ -1612,6 +1731,18 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       supabaseService.updateSupportTicket(ticketId, {
         updates: targetTicketUpdates,
       }).catch(console.error);
+    }
+
+    const clientEmail = resolveProjectClientEmail(projectId);
+    const ticketMeta = projects.find((p) => p.id === projectId)?.supportTickets.find((t) => t.id === ticketId);
+    if (clientEmail && ticketMeta) {
+      void sendTransactionalEmail("ticket_updated", {
+        email: clientEmail,
+        ticketNumber: ticketMeta.ticketNumber,
+        title: ticketMeta.title,
+        status: ticketMeta.status,
+        replyMessage: message,
+      });
     }
   };
 
@@ -1746,6 +1877,15 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const advanceProjectStage = (projectId: string) => {
+    const targetProj = projects.find((p) => p.id === projectId);
+    const targetMilestones = targetProj?.milestones || [];
+    let activeIdx = targetMilestones.findIndex((m) => m.status === "in_progress");
+    if (activeIdx === -1) {
+      activeIdx = targetMilestones.map((m) => m.status).lastIndexOf("completed");
+    }
+    const completedStage = targetMilestones[activeIdx >= 0 ? activeIdx : 0];
+    const clientEmail = resolveProjectClientEmail(projectId);
+
     setProjects((prev) =>
       prev.map((proj) => {
         if (proj.id === projectId) {
@@ -1836,6 +1976,16 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
+
+    if (clientEmail && completedStage && targetProj) {
+      const nextProgress = Math.min(100, Math.round(((Math.max(0, activeIdx) + 1) / Math.max(1, targetMilestones.length)) * 100));
+      void sendTransactionalEmail("stage_completed", {
+        email: clientEmail,
+        projectTitle: targetProj.title,
+        stageTitle: completedStage.title,
+        overallProgress: nextProgress,
+      });
+    }
   };
 
   const setProjectStageIndex = (projectId: string, stageIndex: number) => {
@@ -1987,6 +2137,18 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     if (isSupabaseConfigured()) {
       supabaseService.createLiveUrl(projectId, fullUrl).catch(console.error);
     }
+
+    const clientEmail = resolveProjectClientEmail(projectId);
+    const projTitle = projects.find((p) => p.id === projectId)?.title || "Your Project";
+    if (clientEmail) {
+      void sendTransactionalEmail("live_url_published", {
+        email: clientEmail,
+        projectTitle: projTitle,
+        label: fullUrl.label,
+        url: fullUrl.url,
+        envType: fullUrl.type,
+      });
+    }
   };
 
   const deleteLiveUrl = (projectId: string, urlId: string) => {
@@ -2028,6 +2190,20 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     if (isSupabaseConfigured()) {
       supabaseService.createInvoice(projectId, fullInvoice).catch(console.error);
+    }
+
+    const clientEmail = resolveProjectClientEmail(projectId);
+    const projTitle = projects.find((p) => p.id === projectId)?.title || "Your Project";
+    if (clientEmail) {
+      void sendTransactionalEmail("invoice_issued", {
+        email: clientEmail,
+        projectTitle: projTitle,
+        invoiceNumber: fullInvoice.invoiceNumber,
+        milestoneTitle: fullInvoice.milestoneTitle,
+        amount: fullInvoice.amount,
+        dueDate: fullInvoice.dueDate,
+        gstSacCode: fullInvoice.gstSacCode || "SAC-998314",
+      });
     }
   };
 
@@ -2196,6 +2372,15 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     if (isSupabaseConfigured()) {
       supabaseService.createClientAndProject(newClient, newProject).catch(console.error);
     }
+
+    void sendTransactionalEmail("project_assigned", {
+      email: clientData.email,
+      name: clientData.name,
+      company: clientData.company,
+      projectTitle: projectData.title,
+      leadName: newProject.dedicatedLead.name,
+      targetLaunchDate: projectData.targetLaunchDate,
+    });
 
     return newProjectId;
   };

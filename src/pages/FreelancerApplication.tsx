@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Upload } from "lucide-react";
 import { useFormBotGuard } from "@/hooks/useFormBotGuard";
 import HoneypotField from "@/components/HoneypotField";
+import { sendTransactionalEmail } from "@/lib/emailService";
 
 const MAX_FILE_SIZE = 5000000; // 5MB
 const ACCEPTED_FILE_TYPES = [
@@ -108,6 +109,12 @@ const FreelancerApplication: React.FC = () => {
 
       const result = await response.json();
       if (result.status === "success") {
+        void sendTransactionalEmail("freelancer_application", {
+          name: values.name,
+          phone: values.contactNumber,
+          portfolio: values.linkedin,
+          bio: values.address,
+        });
         toast.success("Application submitted successfully! We will contact you soon.");
         form.reset();
         navigate("/");

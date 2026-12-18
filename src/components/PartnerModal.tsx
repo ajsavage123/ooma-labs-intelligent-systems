@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import emailjs from "@emailjs/browser";
+import { sendTransactionalEmail } from "@/lib/emailService";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -81,16 +82,13 @@ const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
     if (!canProceed) return;
 
     try {
+      const resendResult = await sendTransactionalEmail("partner_application", values as Record<string, unknown>);
+
       const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
       const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
       const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 
-      console.log("Submitting form...", { serviceId, templateId });
-
-      if (!serviceId || serviceId === "service_id_placeholder") {
-        console.warn("EmailJS configuration missing in .env");
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-      } else {
+      if (!resendResult.ok && serviceId && serviceId !== "service_id_placeholder" && publicKey) {
         emailjs.init(publicKey);
         await emailjs.send(
           serviceId,
