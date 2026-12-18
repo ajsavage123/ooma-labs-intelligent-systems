@@ -646,6 +646,20 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             setClientUser(updatedUser);
             localStorage.setItem("ooma_client_user_inr", JSON.stringify(updatedUser));
             localStorage.setItem("ooma_real_client_user", JSON.stringify(updatedUser));
+
+            if (event === "SIGNED_IN" && !profile && updatedUser.email) {
+              const welcomeKey = `ooma_welcomed_${session.user.id}`;
+              if (!localStorage.getItem(welcomeKey)) {
+                localStorage.setItem(welcomeKey, "1");
+                void sendTransactionalEmail("onboarding_welcome", {
+                  email: updatedUser.email,
+                  name: updatedUser.name,
+                  company: updatedUser.company || "New Client",
+                  projectTitle: "OOMA Labs Client Portal",
+                  projectCategory: "Google OAuth Sign-In",
+                });
+              }
+            }
           }
         });
 
@@ -1638,6 +1652,19 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
+    if (clientUser.email) {
+      const ticketMeta = activeProject.supportTickets.find((t) => t.id === ticketId);
+      if (ticketMeta) {
+        void sendTransactionalEmail("ticket_client_reply", {
+          email: clientUser.email,
+          clientName: clientUser.name,
+          company: activeProject.company,
+          ticketNumber: ticketMeta.ticketNumber,
+          title: ticketMeta.title,
+          message,
+        });
+      }
+    }
   };
 
   // ----------------------------------------------------

@@ -11,6 +11,7 @@ export type EmailEventType =
   | "payment_receipt"
   | "ticket_created"
   | "ticket_updated"
+  | "ticket_client_reply"
   | "rating_submitted"
   | "partner_application"
   | "freelancer_application"
@@ -32,6 +33,7 @@ export const AUTH_CLIENT_EMAIL_EVENTS = new Set<EmailEventType>([
   "referral_submitted",
   "payment_receipt",
   "ticket_created",
+  "ticket_client_reply",
   "rating_submitted",
 ]);
 
@@ -509,6 +511,31 @@ export function buildEmailsForEvent(
             note: payload.replyMessage ? String(payload.replyMessage) : undefined,
             ctaLabel: "View Ticket Thread",
             ctaUrl: portalUrl,
+          }),
+        },
+      ];
+    }
+
+    case "ticket_client_reply": {
+      if (!isValidEmail(adminEmail)) return [];
+      const clientEmail = String(payload.email || "");
+      return [
+        {
+          to: adminEmail,
+          replyTo: isValidEmail(clientEmail) ? clientEmail : undefined,
+          subject: `[Client Reply] ${String(payload.ticketNumber || "")}: ${String(payload.title || "")}`,
+          html: renderEmailShell({
+            badge: "Support Reply",
+            title: `New reply on Ticket ${String(payload.ticketNumber || "")}`,
+            intro: String(payload.message || "A client posted a reply on their support ticket."),
+            rows: [
+              ["Client", `${String(payload.clientName || "")} (${clientEmail})`],
+              ["Company", payload.company],
+              ["Ticket #", payload.ticketNumber],
+              ["Subject", payload.title],
+            ],
+            ctaLabel: "Reply in Admin Console",
+            ctaUrl: "https://www.oomalabs.com/portal/admin",
           }),
         },
       ];
