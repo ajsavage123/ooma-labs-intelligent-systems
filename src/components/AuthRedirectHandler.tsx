@@ -16,8 +16,24 @@ export const AuthRedirectHandler: React.FC = () => {
   const location = useLocation();
 
   useEffect(() => {
+    const supabaseClient = getSupabaseClient();
+    const { data: authSub } = supabaseClient
+      ? supabaseClient.auth.onAuthStateChange((event) => {
+          if (event === "PASSWORD_RECOVERY") {
+            toast.info("Password reset verified. Please enter your new password.", {
+              duration: 5000,
+            });
+            navigate("/portal/login?mode=recovery", { replace: true });
+          }
+        })
+      : { data: { subscription: null } };
+
     const hash = window.location.hash;
-    if (!hash || hash.length < 2) return;
+    if (!hash || hash.length < 2) {
+      return () => {
+        authSub?.subscription?.unsubscribe();
+      };
+    }
 
     // Parse hash parameters returned by Supabase Auth redirects
     const cleanHash = hash.startsWith("#") ? hash.substring(1) : hash;
@@ -102,10 +118,10 @@ export const AuthRedirectHandler: React.FC = () => {
           toast.success("Signed in successfully via email magic link!", { duration: 4000 });
           navigate("/portal");
         } else if (type === "recovery") {
-          toast.info("Password reset verified. You may now enter your new password in Settings.", {
+          toast.info("Password reset verified. Please set your new password below.", {
             duration: 5000,
           });
-          navigate("/portal");
+          navigate("/portal/login?mode=recovery", { replace: true });
         } else {
           // Generic authenticated redirect (e.g. Google OAuth)
           toast.success("Signed in successfully with Google!", { duration: 4000 });
@@ -115,6 +131,10 @@ export const AuthRedirectHandler: React.FC = () => {
 
       establishSession();
     }
+
+    return () => {
+      authSub?.subscription?.unsubscribe();
+    };
   }, [navigate, location]);
 
   return null;

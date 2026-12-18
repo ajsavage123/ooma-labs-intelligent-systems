@@ -60,8 +60,8 @@ export const ClientPortalLogin: React.FC = () => {
   const modeParam = searchParams.get("mode");
   const [pendingRefCode, setPendingRefCode] = useState<string>("");
 
-  // Mode: "signin" | "signup" | "magic"
-  const [authMode, setAuthMode] = useState<"signin" | "signup" | "magic">("signin");
+  // Mode: "signin" | "signup" | "magic" | "recovery"
+  const [authMode, setAuthMode] = useState<"signin" | "signup" | "magic" | "recovery">("signin");
   const authBotGuard = useFormBotGuard("portal_auth_email", {
     cooldownMs: 15_000,
     maxSubmissionsPerWindow: 6,
@@ -82,7 +82,9 @@ export const ClientPortalLogin: React.FC = () => {
       }
     }
 
-    if (modeParam === "signup" || refParam) {
+    if (modeParam === "recovery" || window.location.hash.includes("type=recovery")) {
+      setAuthMode("recovery");
+    } else if (modeParam === "signup" || refParam) {
       setAuthMode("signup");
     }
   }, [modeParam, refParam]);
@@ -115,6 +117,8 @@ export const ClientPortalLogin: React.FC = () => {
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [isResetting, setIsResetting] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
 
   // Notice: Do not force-redirect away from the authentication page so the user can freely view/use sign-in and sign-up
   // Instead, if already logged in, offer a quick banner to go to portal or sign out
@@ -360,7 +364,7 @@ export const ClientPortalLogin: React.FC = () => {
     setIsResetting(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
-        redirectTo: `${window.location.origin}/portal`,
+        redirectTo: `${window.location.origin}/portal/login?mode=recovery`,
       });
       if (error) {
         const msg = error.message || "Failed to send password reset link.";
@@ -386,6 +390,38 @@ export const ClientPortalLogin: React.FC = () => {
   };
 
 
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const check = validateStrongPassword(newPassword);
+    if (!check.valid) {
+      toast.error(check.message || "Password does not meet security requirements.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      toast.error("Passwords do not match. Please re-enter.");
+      return;
+    }
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      toast.error("Database connection unavailable.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        toast.error(error.message || "Reset link expired or invalid. Please request a new reset link.");
+      } else {
+        toast.success("Password updated successfully! Opening your portal...");
+        setNewPassword("");
+        setConfirmNewPassword("");
+        navigate("/portal", { replace: true });
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div
@@ -511,6 +547,19 @@ export const ClientPortalLogin: React.FC = () => {
                   </h1>
                   <p className="text-xs text-purple-200/70 mt-1 leading-snug">
                     Instant secure magic link to your work inbox
+                  </p>
+                </>
+              )}
+              {authMode === "recovery" && (
+                <>
+                  <h1 className="text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                    Set New{" "}
+                    <span className="bg-gradient-to-r from-[#AA34F8] to-[#DC33CE] bg-clip-text text-transparent">
+                      Password
+                    </span>
+                  </h1>
+                  <p className="text-xs text-purple-200/70 mt-1 leading-snug">
+                    Choose a strong 12+ character password for your portal account
                   </p>
                 </>
               )}
@@ -957,6 +1006,91 @@ export const ClientPortalLogin: React.FC = () => {
               </form>
             )}
 
+            {/* RECOVERY / SET NEW PASSWORD FORM */}
+            {authMode === "recovery" && (
+              <form onSubmit={handleUpdatePassword} className="space-y-3 sm:space-y-3.5">
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-white mb-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-[#DC33CE]" />
+                      <span>New Password</span>
+                    </div>
+                    {validateStrongPassword(newPassword).valid ? (
+                      <span className="text-[10px] font-semibold text-emerald-400">Strong</span>
+                    ) : newPassword.length > 0 ? (
+                      <span className="text-[10px] font-medium text-amber-300">12+ chars, A-z, 0-9, symbol</span>
+                    ) : null}
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#C4B5FD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      id="recovery-new-password"
+                      type={showPassword ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min. 12 characters"
+                      autoComplete="new-password"
+                      className="neon-input h-10 sm:h-11 pl-10 pr-10 text-xs font-medium placeholder:text-purple-300/40 tracking-widest"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#C4B5FD] hover:text-white cursor-pointer"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-white mb-1.5">
+                    <Lock className="w-3.5 h-3.5 text-[#DC33CE]" />
+                    <span>Confirm New Password</span>
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#C4B5FD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      id="recovery-confirm-password"
+                      type={showConfirmPassword ? "text" : "password"}
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      placeholder="Re-enter password"
+                      autoComplete="new-password"
+                      className="neon-input h-10 sm:h-11 pl-10 pr-10 text-xs font-medium placeholder:text-purple-300/40 tracking-widest"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#C4B5FD] hover:text-white cursor-pointer"
+                      aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                    >
+                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="neon-btn-pill w-full h-11 sm:h-12 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Updating Password...
+                    </span>
+                  ) : (
+                    <span>Update Password &amp; Continue →</span>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {authMode !== "recovery" && (
+              <>
             {/* Divider - compact on mobile */}
             <div className="relative my-2 sm:my-3">
               <div className="absolute inset-0 flex items-center">
@@ -1000,6 +1134,8 @@ export const ClientPortalLogin: React.FC = () => {
                 <span>{oauthLoading === "google" ? "Connecting to Google..." : "Continue with Google"}</span>
               </button>
             </div>
+              </>
+            )}
 
             {/* Magic Link Switcher for Sign In mode */}
             {authMode === "signin" && (
