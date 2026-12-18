@@ -278,9 +278,16 @@ export const ClientPortalLogin: React.FC = () => {
       });
 
       if (res.success) {
-        toast.success("Account created! Let's set up your project dashboard.");
-        const targetUrl = pendingRefCode ? `/portal/onboarding?ref=${encodeURIComponent(pendingRefCode)}` : "/portal/onboarding";
-        navigate(targetUrl);
+        if (res.needsEmailConfirmation) {
+          toast.success("Account created! Please check your email to verify your account.", {
+            duration: 7000,
+          });
+          setAuthMode("signin");
+        } else {
+          toast.success("Account created! Let's set up your project dashboard.");
+          const targetUrl = pendingRefCode ? `/portal/onboarding?ref=${encodeURIComponent(pendingRefCode)}` : "/portal/onboarding";
+          navigate(targetUrl);
+        }
       } else {
         const msg = res.error || "Failed to create account.";
         if (msg.toLowerCase().includes("rate limit") || msg.includes("429")) {
