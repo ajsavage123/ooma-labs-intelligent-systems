@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import path from "path";
 
 // https://vitejs.dev/config/
@@ -15,7 +16,14 @@ export default defineConfig(({ mode, command }) => ({
       strict: false,
     },
   },
-  plugins: [react()].filter(Boolean),
+  plugins: [
+    react(),
+    sentryVitePlugin({
+      org: "oomalabs",
+      project: "ooma-labs-web",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
