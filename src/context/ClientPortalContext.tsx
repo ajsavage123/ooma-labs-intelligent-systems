@@ -343,7 +343,7 @@ interface ClientPortalContextType {
   }) => Promise<{ success: boolean; error?: string; needsEmailConfirmation?: boolean }>;
   resendVerificationEmail: (email: string, referralCode?: string) => Promise<{ success: boolean; error?: string }>;
   signInWithOtp: (email: string) => Promise<{ success: boolean; error?: string }>;
-  signInWithOAuth: (provider: "google" | "facebook") => Promise<{ success: boolean; error?: string; isProviderDisabled?: boolean }>;
+  signInWithOAuth: (provider: "google" | "facebook", nextPath?: string) => Promise<{ success: boolean; error?: string; isProviderDisabled?: boolean }>;
   completeOnboarding: (data: {
     name: string;
     company: string;
@@ -995,14 +995,15 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   };
 
-  const signInWithOAuth = async (provider: "google" | "facebook"): Promise<{ success: boolean; error?: string; isProviderDisabled?: boolean }> => {
+  const signInWithOAuth = async (provider: "google" | "facebook", nextPath?: string): Promise<{ success: boolean; error?: string; isProviderDisabled?: boolean }> => {
     const supabase = getSupabaseClient();
     if (!supabase) return { success: false, error: "Database connection unavailable." };
+    const safeNext = nextPath && /^\/[^/]/.test(nextPath) ? nextPath : "/portal";
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${window.location.origin}/portal`,
+          redirectTo: `${window.location.origin}${safeNext}`,
         },
       });
       if (error) {

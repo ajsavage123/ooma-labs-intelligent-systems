@@ -212,7 +212,7 @@ export const PortalAdminManager: React.FC = () => {
     setIsAdminVerified(false);
     logoutClient();
     toast.info("Signed out from admin console.");
-    navigate("/portal/login?mode=signin");
+    navigate("/portal/login?mode=signin&next=/oomaadmin");
   };
 
   // Create Project Modal State
@@ -764,7 +764,7 @@ export const PortalAdminManager: React.FC = () => {
           <div className="space-y-2.5 pt-1">
             <Button
               type="button"
-              onClick={() => navigate("/portal/login?mode=signin")}
+              onClick={() => navigate("/portal/login?mode=signin&next=/oomaadmin")}
               className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-11 rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
             >
               <span>Sign In with Admin Account</span>
@@ -776,7 +776,7 @@ export const PortalAdminManager: React.FC = () => {
                 variant="outline"
                 onClick={() => {
                   logoutClient();
-                  navigate("/portal/login?mode=signin");
+                  navigate("/portal/login?mode=signin&next=/oomaadmin");
                 }}
                 className="w-full bg-[#18181b] hover:bg-[#202024] border-[#27272a] text-zinc-300 hover:text-white font-medium text-xs h-10 rounded-xl"
               >

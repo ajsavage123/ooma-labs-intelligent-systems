@@ -59,6 +59,8 @@ export const ClientPortalLogin: React.FC = () => {
   const [searchParams] = useSearchParams();
   const refParam = searchParams.get("ref") || "";
   const modeParam = searchParams.get("mode");
+  const rawNext = searchParams.get("next") || "";
+  const safeNextPath = /^\/[^/]/.test(rawNext) ? rawNext : "/portal";
   const [pendingRefCode, setPendingRefCode] = useState<string>("");
 
   // Mode: "signin" | "signup" | "magic" | "recovery"
@@ -85,6 +87,8 @@ export const ClientPortalLogin: React.FC = () => {
 
     if (modeParam === "recovery" || window.location.hash.includes("type=recovery")) {
       setAuthMode("recovery");
+    } else if (modeParam === "signin") {
+      setAuthMode("signin");
     } else if (modeParam === "signup" || refParam) {
       setAuthMode("signup");
     }
@@ -156,7 +160,7 @@ export const ClientPortalLogin: React.FC = () => {
   const handleOAuth = async (provider: "google" | "facebook") => {
     setOauthLoading(provider);
     try {
-      const res = await signInWithOAuth(provider);
+      const res = await signInWithOAuth(provider, safeNextPath);
       if (res?.isProviderDisabled || res?.error?.toLowerCase().includes("provider is not enabled")) {
         setProviderDisabledModal({
           open: true,
@@ -221,8 +225,8 @@ export const ClientPortalLogin: React.FC = () => {
         } else {
           localStorage.removeItem("ooma_remembered_email");
         }
-        toast.success("Welcome back! Redirecting to your project dashboard...");
-        navigate("/portal");
+        toast.success("Welcome back! Redirecting...");
+        navigate(safeNextPath);
       } else {
         const msg = res.error || "Authentication failed. Please verify your credentials.";
         if (msg.toLowerCase().includes("email not confirmed")) {
