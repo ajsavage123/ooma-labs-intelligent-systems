@@ -715,11 +715,14 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, handleRealtimeUpdate)
             .on("postgres_changes", { event: "*", schema: "public", table: "support_tickets" }, handleRealtimeUpdate)
             .on("postgres_changes", { event: "*", schema: "public", table: "ratings" }, handleRealtimeUpdate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "referrals" }, handleRealtimeUpdate)
             .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, handleRealtimeUpdate)
             .subscribe((status) => {
               if (!isMounted) return;
-              if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR") {
+              if (status === "SUBSCRIBED") {
                 setSupabaseStatus("connected");
+              } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                setSupabaseStatus("error");
               }
             });
         };
@@ -1363,6 +1366,17 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       })
     );
 
+    if (isSupabaseConfigured() && activeProject?.id) {
+      void supabaseService.createReferralLead(activeProject.id, {
+        referrerName: clientUser?.name || "Client",
+        referrerEmail: clientUser?.email || "",
+        refereeName: data.contactName,
+        refereeEmail: data.email,
+        refereeCompany: data.companyName,
+        refereePhone: data.phone || "",
+      }).catch(console.error);
+    }
+
     void sendTransactionalEmail("referral_submitted", {
       referrerName: clientUser?.name || "Client",
       referrerEmail: clientUser?.email || "",
@@ -1398,6 +1412,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
+
+    if (isSupabaseConfigured()) {
+      void supabaseService.updateReferralStatus(referralId, "requirement_verified").catch(console.error);
+    }
 
     if (referrerEmail && targetLead) {
       void sendTransactionalEmail("referral_verified", {
@@ -1461,6 +1479,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
+
+    if (isSupabaseConfigured()) {
+      void supabaseService.updateReferralStatus(referralId, "verified_client", advancePaidINR || 100000).catch(console.error);
+    }
 
     if (referrerEmail && targetLead) {
       void sendTransactionalEmail("referral_advance_paid", {

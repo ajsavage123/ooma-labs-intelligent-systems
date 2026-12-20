@@ -997,37 +997,37 @@ export const PortalAdminManager: React.FC = () => {
               </Select>
             </div>
 
-            {/* Navigation Groups */}
+            {/* Navigation Groups — Ordered by daily workflow */}
             {[
               {
-                group: "Delivery Pipeline",
+                group: "Project Delivery",
                 items: [
-                  { id: "stages", label: "6-Phase Stages", icon: Layers, count: currentProject ? currentProject.milestones?.length || 6 : 6 },
-                  { id: "urls", label: "Live Environments", icon: Globe, count: currentProject ? currentProject.liveUrls?.length || 0 : 0 },
+                  { id: "stages", label: "Stages & Log Notes", icon: Layers, count: currentProject ? currentProject.milestones?.length || 6 : 6 },
+                  { id: "urls", label: "Live App Links", icon: Globe, count: currentProject ? currentProject.liveUrls?.length || 0 : 0 },
                 ],
               },
               {
-                group: "Commerce & Finance",
+                group: "Money & Rewards",
                 items: [
-                  { id: "billing", label: "Invoices & Fees (INR)", icon: CreditCard, count: currentProject ? currentProject.payments?.length || 0 : 0 },
-                  { id: "referrals", label: "Referrals (5X)", icon: Gift, count: currentProject ? `${currentProject.referrals?.verifiedClientsCount || 0}/5` : "0/5" },
+                  { id: "billing", label: "Billing & Invoices", icon: CreditCard, count: currentProject ? (currentProject.payments || []).filter((p) => p.status !== "paid").length || (currentProject.payments || []).length : 0 },
+                  { id: "referrals", label: "Referrals & VIP Card", icon: Gift, count: currentProject ? `${currentProject.referrals?.verifiedClientsCount || 0}/5` : "0/5" },
                 ],
               },
               {
-                group: "CRM & Support",
+                group: "Client Updates",
                 items: [
-                  { id: "tickets", label: "Support Desk", icon: Headphones, count: currentProject ? (currentProject.supportTickets || []).filter((t) => t.status !== "resolved").length : 0 },
+                  { id: "tickets", label: "Support Tickets", icon: Headphones, count: currentProject ? (currentProject.supportTickets || []).filter((t) => t.status !== "resolved").length : 0 },
+                  { id: "messages", label: "Client Chat & Updates", icon: MessageSquare, count: currentProject ? currentProject.comments?.length || 0 : 0 },
                   { id: "quotations", label: "Quotation Leads", icon: Inbox, count: quotationLeads.length },
-                  { id: "messages", label: "Broadcast & Feed", icon: MessageSquare, count: currentProject ? currentProject.comments?.length || 0 : 0 },
-                  { id: "reviews", label: "Ratings & NPS Radar", icon: Star, count: currentProject ? currentProject.ratings?.length || 0 : 0 },
+                  { id: "reviews", label: "Client Reviews", icon: Star, count: currentProject ? currentProject.ratings?.length || 0 : 0 },
                 ],
               },
               {
-                group: "Platform & Systems",
+                group: "Admin Tools",
                 items: [
-                  { id: "spreadsheet", label: "Spreadsheet Table", icon: FileSpreadsheet, count: spreadsheetRows.length || 30 },
-                  { id: "supabase", label: "Supabase Database", icon: Database, count: supabaseStatus === "connected" ? "Live" : "Setup" },
-                  { id: "settings", label: "Lead Architect Pod", icon: Settings, count: 1 },
+                  { id: "spreadsheet", label: "Spreadsheet Export", icon: FileSpreadsheet, count: spreadsheetRows.length || 0 },
+                  { id: "settings", label: "Project Settings", icon: Settings, count: 1 },
+                  { id: "supabase", label: "Database Status", icon: Database, count: supabaseStatus === "connected" ? "Live" : "Sync" },
                 ],
               },
             ].map((section, sIdx) => (
@@ -1108,7 +1108,62 @@ export const PortalAdminManager: React.FC = () => {
         </aside>
 
         {/* ─── 2B. MAIN WORKSPACE CANVAS ─── */}
-        <main className="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6 bg-[#090a10]">
+        <main className="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 bg-[#090a10]">
+          {/* LIVE ACTION NEEDED BAR — never miss a client request */}
+          {currentProject && (() => {
+            const openTicketsCount = (currentProject.supportTickets || []).filter((t) => t.status !== "resolved").length;
+            const pendingInvoicesCount = (currentProject.payments || []).filter((p) => p.status !== "paid").length;
+            const pendingRefsCount = (currentProject.referrals?.history || []).filter((r) => r.status === "under_vetting" || r.status === "requirement_verified").length;
+            const leadsCount = quotationLeads.length;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-[#0e0f17] border border-[#1f202b]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span className={`w-1.5 h-1.5 rounded-full ${supabaseStatus === "connected" ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+                    {supabaseStatus === "connected" ? "Live Sync On" : "Syncing..."}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveAdminTab("tickets")}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${openTicketsCount > 0 ? "bg-red-500/10 text-red-300 border-red-500/30 hover:bg-red-500/20" : "bg-[#151621] text-zinc-400 border-[#232536] hover:text-white"}`}
+                  >
+                    {openTicketsCount} Open Ticket{openTicketsCount === 1 ? "" : "s"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveAdminTab("billing")}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${pendingInvoicesCount > 0 ? "bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20" : "bg-[#151621] text-zinc-400 border-[#232536] hover:text-white"}`}
+                  >
+                    {pendingInvoicesCount} Pending Invoice{pendingInvoicesCount === 1 ? "" : "s"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveAdminTab("referrals")}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${pendingRefsCount > 0 ? "bg-purple-500/10 text-purple-300 border-purple-500/30 hover:bg-purple-500/20" : "bg-[#151621] text-zinc-400 border-[#232536] hover:text-white"}`}
+                  >
+                    {pendingRefsCount} Referral{pendingRefsCount === 1 ? "" : "s"} to Review
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveAdminTab("quotations")}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${leadsCount > 0 ? "bg-blue-500/10 text-blue-300 border-blue-500/30 hover:bg-blue-500/20" : "bg-[#151621] text-zinc-400 border-[#232536] hover:text-white"}`}
+                  >
+                    {leadsCount} Quote Lead{leadsCount === 1 ? "" : "s"}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSyncSupabase}
+                  disabled={isSyncingSupabase}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#151621] hover:bg-[#1e2030] border border-[#272835] text-[11px] font-semibold text-zinc-200 transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isSyncingSupabase ? "animate-spin" : ""}`} />
+                  <span>{isSyncingSupabase ? "Syncing..." : "Refresh Now"}</span>
+                </button>
+              </div>
+            );
+          })()}
+
           {/* TOP KPI STATS SUMMARY ROW */}
           {currentProject && (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
@@ -1443,15 +1498,46 @@ export const PortalAdminManager: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Dedicated Editable Log Note Box (Fetched to Client Side) */}
-                    <div className={`p-4 bg-[#121316] border-t border-[#27272a] rounded-b-xl space-y-2 ${isUpcoming && !expandedUpcomingStages[milestone.id] ? "hidden sm:block" : "block"}`}>
+                    {/* Dedicated Editable Log Note & Progress Box (Live-Synced to Client Portal) */}
+                    <div className={`p-4 bg-[#121316] border-t border-[#27272a] rounded-b-xl space-y-3 ${isUpcoming && !expandedUpcomingStages[milestone.id] ? "hidden sm:block" : "block"}`}>
+                      {/* Quick Progress Controls */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1f202b]">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="text-zinc-400 font-medium">Progress:</span>
+                          <span className="text-white font-bold tabular-nums">{milestone.progress ?? 0}%</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {[0, 25, 50, 75, 100].map((pct) => (
+                            <button
+                              key={pct}
+                              type="button"
+                              onClick={() => {
+                                updateMilestone(currentProject.id, milestone.id, {
+                                  progress: pct,
+                                  status: pct === 100 ? "completed" : pct > 0 ? "in_progress" : "pending",
+                                  completedDate: pct === 100 ? new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : undefined,
+                                });
+                                toast.success(`${stageTitle} set to ${pct}%`);
+                              }}
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                                (milestone.progress ?? 0) === pct
+                                  ? "bg-blue-600 text-white border-blue-500"
+                                  : "bg-[#18181b] text-zinc-400 border-[#27272a] hover:text-white hover:border-zinc-500"
+                              }`}
+                            >
+                              {pct}%
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div className="flex items-center justify-between text-xs">
-                        <label className="text-zinc-300 font-semibold flex items-center gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-[#2563eb]" />
-                          <span>Notes for this stage (Fetched to Client Side):</span>
+                        <label className="text-zinc-200 font-semibold flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-blue-400" />
+                          <span>Client-Visible Log Note</span>
                         </label>
-                        <span className="text-[11px] text-zinc-500 font-mono">
-                          Auto-syncs to client portal
+                        <span className="text-[10.5px] text-emerald-400/90 font-medium">
+                          Live syncs to client
                         </span>
                       </div>
 
@@ -1460,14 +1546,14 @@ export const PortalAdminManager: React.FC = () => {
                         onChange={(e) =>
                           setStageNotes((prev) => ({ ...prev, [milestone.id]: e.target.value }))
                         }
-                        placeholder="Write notes, credentials collected, client requirements, or specs for this stage..."
+                        placeholder="Write a clear update for your client (what was finished, what's next, or anything needed from them)..."
                         rows={2}
-                        className="bg-[#18181b] border-[#27272a] text-white text-xs sm:text-sm focus:border-[#2563eb] rounded-lg resize-y placeholder:text-zinc-600"
+                        className="bg-[#18181b] border-[#27272a] text-white text-xs sm:text-sm focus:border-[#2563eb] rounded-lg resize-y placeholder:text-zinc-500"
                       />
 
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
                         <span className="text-[11px] text-zinc-500">
-                          Visible to client under their project timeline notes.
+                          Appears immediately on the client's Stages &amp; Activity Log.
                         </span>
                         <Button
                           onClick={() => handleSaveStageNote(milestone.id, stageTitle)}
@@ -1476,7 +1562,7 @@ export const PortalAdminManager: React.FC = () => {
                           {savingStageId === milestone.id ? (
                             <>
                               <Check className="w-3.5 h-3.5 text-emerald-300" />
-                              <span>Saved & Synced!</span>
+                              <span>Saved &amp; Synced!</span>
                             </>
                           ) : (
                             <>

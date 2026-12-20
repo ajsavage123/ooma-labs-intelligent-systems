@@ -146,6 +146,7 @@ export const supabaseService = {
       let commentsQuery = supabase.from("comments").select("*").order("created_at", { ascending: true });
       let ratingsQuery = supabase.from("ratings").select("*");
       let ticketsQuery = supabase.from("support_tickets").select("*").order("created_at", { ascending: false });
+      let referralsQuery = supabase.from("referrals").select("*").order("created_at", { ascending: false });
 
       if (filterClientId && targetProjectIds.length > 0) {
         milestonesQuery = milestonesQuery.in("project_id", targetProjectIds);
@@ -154,15 +155,17 @@ export const supabaseService = {
         commentsQuery = commentsQuery.in("project_id", targetProjectIds);
         ratingsQuery = ratingsQuery.in("project_id", targetProjectIds);
         ticketsQuery = ticketsQuery.in("project_id", targetProjectIds);
+        referralsQuery = referralsQuery.in("referrer_project_id", targetProjectIds);
       }
 
-      const [milestonesRes, urlsRes, invoicesRes, commentsRes, ratingsRes, ticketsRes] = await Promise.all([
+      const [milestonesRes, urlsRes, invoicesRes, commentsRes, ratingsRes, ticketsRes, referralsRes] = await Promise.all([
         milestonesQuery,
         urlsQuery,
         invoicesQuery,
         commentsQuery,
         ratingsQuery,
         ticketsQuery,
+        referralsQuery,
       ]);
 
       const allMilestones = milestonesRes.data || [];
@@ -171,6 +174,7 @@ export const supabaseService = {
       const allComments = commentsRes.data || [];
       const allRatings = ratingsRes.data || [];
       const allTickets = ticketsRes.data || [];
+      const allReferrals = referralsRes.data || [];
 
       // Retrieve cached local referrals to preserve partner rewards & unlock states
       let cachedLocalProjects: ClientProject[] = [];
@@ -294,28 +298,45 @@ export const supabaseService = {
             updates: t.updates || [],
           }));
 
-        // Preserve partner reward state from cache or real baseline
+        // Hydrate real referral leads from public.referrals (no stale local-only fallback)
         const cleanCompany = (p.company || "CLIENT").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase();
         const generatedCode = `OOMA-${cleanCompany}-${p.id.slice(-4).toUpperCase()}`;
+        const projectReferralRows = allReferrals.filter((r) => r.referrer_project_id === p.id);
+        const referralHistory = projectReferralRows.map((r) => ({
+          id: r.id,
+          contactName: r.referee_name || "Lead",
+          companyName: r.referee_company || "",
+          email: r.referee_email || "",
+          phone: r.referee_phone || "",
+          requirementBrief: r.requirement_brief || "",
+          status: (r.status || "under_vetting") as "under_vetting" | "requirement_verified" | "advance_paid" | "verified_client" | "rejected",
+          advancePaidINR: Number(r.advance_paid_inr) || 0,
+          rewardAmount: Number(r.reward_amount) || 1000,
+          date: r.created_at ? new Date(r.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : "",
+        }));
+        const verifiedCount = referralHistory.filter((l) => l.status === "verified_client" || l.status === "advance_paid").length;
+        const isUnlocked = verifiedCount >= 5;
         const cachedProj = cachedLocalProjects.find((lp) => lp.id === p.id);
-        const referrals: ClientReferralData = cachedProj?.referrals || {
-          referralCode: generatedCode,
-          shareableUrl: typeof window !== "undefined"
-            ? `${window.location.origin}/portal/login?mode=signup&ref=${generatedCode}`
-            : `https://oomalabs.com/portal/login?mode=signup&ref=${generatedCode}`,
-          totalReferrals: 0,
-          verifiedClientsCount: 0,
-          requiredForUnlock: 5,
-          isCouponUnlocked: false,
-          isCardUnlocked: false,
-          creditCardAmountINR: 5000,
-          cardholderName: p.company || "VIP Client Partner",
-          unlockedCouponCode: "",
-          discountPercentage: 20,
-          totalEarnings: 0,
-          pendingPayout: 0,
-          history: [],
-        };
+        const referrals: ClientReferralData = referralsRes.error && cachedProj?.referrals
+          ? cachedProj.referrals
+          : {
+              referralCode: generatedCode,
+              shareableUrl: typeof window !== "undefined"
+                ? `${window.location.origin}/free-quotation?ref=${generatedCode}`
+                : `https://oomalabs.com/free-quotation?ref=${generatedCode}`,
+              totalReferrals: referralHistory.length,
+              verifiedClientsCount: verifiedCount,
+              requiredForUnlock: 5,
+              isCouponUnlocked: isUnlocked,
+              isCardUnlocked: isUnlocked,
+              creditCardAmountINR: 5000,
+              cardholderName: p.company || "VIP Client Partner",
+              unlockedCouponCode: isUnlocked ? `OOMA-VIP-${p.id.slice(-6).toUpperCase()}` : "",
+              discountPercentage: 20,
+              totalEarnings: verifiedCount * 1000,
+              pendingPayout: 0,
+              history: referralHistory,
+            };
 
         return {
           id: p.id,
