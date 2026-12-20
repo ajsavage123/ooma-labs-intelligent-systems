@@ -693,7 +693,7 @@ export const PortalAdminManager: React.FC = () => {
       setLeadEmail(currentProject.dedicatedLead?.email || "");
       const rawLeadPhone = currentProject.dedicatedLead?.phone || currentProject.dedicatedLead?.status || "";
       const isActualPhone = /^[+\d\s-]+$/.test(rawLeadPhone.trim()) && rawLeadPhone.trim().length >= 7;
-      setLeadPhone(isActualPhone ? rawLeadPhone.trim() : "+91 80066 62364");
+      setLeadPhone(isActualPhone ? rawLeadPhone.trim() : "+91 94928 27058");
       setLeadAvatar(sanitizeAvatarUrl(currentProject.dedicatedLead?.avatar));
     }
   }, [currentProject]);
@@ -722,7 +722,7 @@ export const PortalAdminManager: React.FC = () => {
         avatar: sanitizeAvatarUrl(leadAvatar),
         email: leadEmail,
         status: "Available",
-        phone: leadPhone || "+91 80066 62364",
+        phone: leadPhone || "+91 94928 27058",
       },
     });
 
@@ -3413,7 +3413,7 @@ export const PortalAdminManager: React.FC = () => {
                 <Input
                   value={newClientPhone}
                   onChange={(e) => setNewClientPhone(e.target.value)}
-                  placeholder="+91 98490 00000"
+                  placeholder="+91 94928 27058"
                   className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
                 />
               </div>

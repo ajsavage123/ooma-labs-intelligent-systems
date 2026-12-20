@@ -992,7 +992,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 </a>
 
                 <a
-                  href="https://wa.me/919849021345?text=Hi%20Arjun,%20checking%20in%20on%20my%20OOMA%20LABS%20project."
+                  href="https://wa.me/919492827058?text=Hi%20OOMA%20Labs,%20checking%20in%20on%20my%20project."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bg-[#064e3b]/80 hover:bg-[#064e3b] text-emerald-300 font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all border border-emerald-700/60"
@@ -1845,7 +1845,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 </a>
 
                 <a
-                  href="https://wa.me/919849021345?text=Hi%20Arjun,%20checking%20in%20from%20OOMA%20LABS%20Hub."
+                  href="https://wa.me/919492827058?text=Hi%20OOMA%20Labs,%20checking%20in%20from%20the%20Client%20Portal."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between transition-all active:scale-[0.98]"
