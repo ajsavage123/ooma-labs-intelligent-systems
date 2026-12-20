@@ -77,8 +77,9 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
 
   const { referrals } = activeProject;
   const isReferralUnlocked =
-    referrals?.isCouponUnlocked || (referrals?.verifiedClientsCount || 0) >= (referrals?.requiredForUnlock || 5);
-  const unlockedCode = referrals?.unlockedCouponCode || "OOMA-VERIFIED-5X";
+    Boolean(referrals?.isCouponUnlocked) &&
+    (referrals?.verifiedClientsCount || 0) >= (referrals?.requiredForUnlock || 5);
+  const unlockedCode = (referrals?.unlockedCouponCode || "").trim().toUpperCase();
 
   const handleApplyCoupon = (codeToApply?: string) => {
     const code = (codeToApply || couponInput).trim().toUpperCase();
@@ -89,9 +90,9 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
       return;
     }
 
-    if (code === unlockedCode || code === "OOMA-VERIFIED-5X") {
+    if (unlockedCode && code === unlockedCode) {
       if (!isReferralUnlocked) {
-        const msg = "Coupon locked (0/5 verified clients). 5 clients must verify & deposit advance to unlock 20% discount.";
+        const msg = `Coupon locked (${referrals?.verifiedClientsCount || 0}/${referrals?.requiredForUnlock || 5} verified clients). 5 clients must verify & deposit advance to unlock 20% discount.`;
         setCouponStatusMessage({ type: "error", text: msg });
         toast.error(msg);
         return;
@@ -104,7 +105,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
       setCouponStatusMessage({ type: "success", text: msg });
       toast.success(msg);
     } else {
-      const msg = `Invalid coupon code "${code}". Only active VIP referral codes are accepted.`;
+      const msg = `Invalid coupon code "${code}". Only active Reward referral codes are accepted.`;
       setCouponStatusMessage({ type: "error", text: msg });
       toast.error(msg);
     }
@@ -243,7 +244,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
             </p>
             {appliedCoupon && (
               <p className="text-xs text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full font-bold border border-emerald-200">
-                VIP Referral Discount: -{formatINR(discountAmount)} ({appliedCoupon})
+                Reward Referral Discount: -{formatINR(discountAmount)} ({appliedCoupon})
               </p>
             )}
             <p className="text-xs text-slate-600 leading-relaxed max-w-sm pt-1">
@@ -304,12 +305,12 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
               </div>
             </div>
 
-            {/* VIP Referral Coupon Accordion */}
+            {/* Reward Referral Coupon Accordion */}
             <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
                   <Tag className="w-3.5 h-3.5 text-emerald-600" />
-                  Have a VIP Referral Coupon?
+                  Have a Reward Referral Coupon?
                 </span>
                 {isReferralUnlocked ? (
                   <span className="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
@@ -327,7 +328,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
                 <div className="p-2.5 rounded-xl bg-white border border-emerald-300 flex items-center justify-between gap-2 shadow-xs">
                   <div className="text-xs">
                     <span className="font-bold text-slate-900 block">
-                      VIP Coupon: {unlockedCode}
+                      Reward Coupon: {unlockedCode}
                     </span>
                     <span className="text-[11px] text-emerald-700 font-medium">
                       20% Instant Invoice Deduction (-{formatINR(Math.round(payment.amount * 0.2))})
@@ -354,7 +355,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
                         setCouponInput(e.target.value.toUpperCase());
                         if (couponStatusMessage) setCouponStatusMessage(null);
                       }}
-                      placeholder="Enter referral code (e.g. OOMA-VERIFIED-5X)"
+                      placeholder="Enter your Reward referral coupon code"
                       className="bg-white border-emerald-200 text-slate-900 text-base sm:text-xs h-9 sm:h-8 font-mono placeholder:font-sans uppercase"
                     />
                     <Button

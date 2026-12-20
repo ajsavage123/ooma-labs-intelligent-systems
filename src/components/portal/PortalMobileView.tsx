@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useClientPortal, formatINR, CANONICAL_6_STAGES } from "../../context/ClientPortalContext";
 import { ClientPayment, ProjectMilestone } from "../../types";
@@ -32,6 +33,10 @@ import {
   ExternalLink,
   PhoneCall,
   Star,
+  X,
+  Clock,
+  Receipt,
+  HelpCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { OomaLogo } from "../OomaLogo";
@@ -40,8 +45,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PortalVipCard } from "./PortalVipCard";
-import { AppleFitnessSharingView } from "./AppleFitnessSharingView";
-import { OomaCardShowcaseView } from "./OomaCardShowcaseView";
+import { ReferFriendsBottomSheet } from "./ReferFriendsBottomSheet";
+import { AppleFitnessFriendsAvatars } from "./AppleFitnessFriendsAvatars";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -92,15 +97,12 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   const [activeTab, setActiveTabState] = useState<MobileTabKey>(
     ["home", "stages", "billing", "rewards", "hub"].includes(tabFromQuery) ? tabFromQuery : "home"
   );
+  const [referSheetOpen, setReferSheetOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const qTab = searchParams.get("tab") as MobileTabKey;
     if (qTab && ["home", "stages", "billing", "rewards", "hub"].includes(qTab) && qTab !== activeTab) {
       setActiveTabState(qTab);
-    }
-    const qView = searchParams.get("view");
-    if (qView === "invite" || qView === "card") {
-      setRewardsSubView(qView);
     }
   }, [searchParams, activeTab]);
 
@@ -113,6 +115,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     });
   }, [setSearchParams]);
 
+  const [expandedStageId, setExpandedStageId] = useState<string | null>(null);
   const [billingSubTab, setBillingSubTab] = useState<"invoices" | "payments" | "documents">("invoices");
 
   // Interactive drawers and dialogs
@@ -128,22 +131,6 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   // Rewards Modals (H-7)
   const [isRewardsHowModalOpen, setIsRewardsHowModalOpen] = useState(false);
   const [isRewardsTermsModalOpen, setIsRewardsTermsModalOpen] = useState(false);
-
-  // Rewards Subview: "card" (Showcase 1:1 with inspiration image) or "invite" (Refer Your Friends)
-  const viewFromQuery = searchParams.get("view");
-  const [rewardsSubView, setRewardsSubView] = useState<"card" | "invite">(
-    viewFromQuery === "invite" ? "invite" : "card"
-  );
-
-  const handleSetRewardsSubView = (subView: "card" | "invite") => {
-    setRewardsSubView(subView);
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set("tab", "rewards");
-      next.set("view", subView);
-      return next;
-    });
-  };
 
   // Copy states
   const [copiedGst, setCopiedGst] = useState(false);
@@ -235,7 +222,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   const creditAmountINR = referrals?.creditCardAmountINR ?? 5000;
   const referralCode =
     referrals?.referralCode ||
-    (clientUser?.name ? `OOMA-${clientUser.name.split(" ")[0].toUpperCase()}-5X` : "OOMA-VERIFIED-5X");
+    (clientUser?.name ? `OOMA-${clientUser.name.split(" ")[0].toUpperCase()}-5X` : "UNLOCK-AT-5");
   const isCardUnlocked = referrals?.isCardUnlocked || verifiedReferrals >= requiredReferrals;
 
   // Dynamic live URLs
@@ -314,34 +301,79 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   const [chatMessages, setChatMessages] = useState<Array<{ sender: "bot" | "user"; text: string; time: string }>>([
     {
       sender: "bot",
-      text: `Namaste ${clientUser?.name?.split(" ")[0] || "there"}! I'm your OOMA LABS Project Assistant. How can I help you today with ${projectDisplayTitle}?`,
+      text: `Hi ${clientUser?.name?.split(" ")[0] || "there"}, tap a topic below or type a question about ${projectDisplayTitle}.`,
       time: "Just now",
     },
   ]);
+  const [isBotTyping, setIsBotTyping] = useState(false);
   const [chatInput, setChatInput] = useState("");
 
-  const handleSendChat = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!chatInput.trim()) return;
-    const userText = chatInput.trim();
+  const getLiveBotReply = (userText: string): string => {
+    const lower = userText.toLowerCase();
+    const paidCount = activeProject.payments.filter((p) => p.status === "paid").length;
+    const paidTotal = activeProject.payments.filter((p) => p.status === "paid").reduce((sum, p) => sum + p.amount, 0);
+    const openTickets = (activeProject.supportTickets || []).filter((t) => t.status !== "resolved");
+    const invitesLeft = Math.max(0, requiredReferrals - verifiedReferrals);
+
+    if (lower.includes("invoice") || lower.includes("pay") || lower.includes("bill") || lower.includes("due")) {
+      if (pendingPayments.length === 0) {
+        return `All caught up! You have 0 pending invoices for ${projectDisplayTitle}. Paid so far: ${paidCount} invoice(s) totaling ${formatINR(paidTotal)}.`;
+      }
+      const nextDue = pendingPayments[0];
+      return `You have ${pendingPayments.length} pending invoice(s) totaling ${formatINR(totalPending)}. Next due: ${nextDue.invoiceNumber || nextDue.milestoneTitle} (${formatINR(nextDue.amount)}). Paid so far: ${formatINR(paidTotal)}.`;
+    }
+    if (lower.includes("current stage") || lower.includes("deliverable")) {
+      const delivs = currentStage?.deliverables?.length || 0;
+      return `Stage ${currentStageIdx + 1}: ${currentStageName} is currently at ${currentStageProgress}% (${currentStage?.status === "completed" ? "Completed" : currentStage?.status === "in_progress" ? "In Progress" : "Upcoming"}). Target: ${currentStageTarget}. Deliverables tracked: ${delivs}.`;
+    }
+    if (lower.includes("stage") || lower.includes("progress") || lower.includes("timeline") || lower.includes("overall")) {
+      return `${projectDisplayTitle} is at ${overallProgress}% overall (${completedMilestones}/${totalMilestones} stages complete). Current active stage: Stage ${currentStageIdx + 1} · ${currentStageName} (${currentStageProgress}%).`;
+    }
+    if (lower.includes("launch") || lower.includes("deadline") || lower.includes("target")) {
+      const remaining = Math.max(0, totalMilestones - completedMilestones);
+      return `Target launch for ${projectDisplayTitle}: ${activeProject.targetLaunchDate || currentStageTarget}. Remaining stages: ${remaining} of ${totalMilestones}.`;
+    }
+    if (lower.includes("live") || lower.includes("url") || lower.includes("link") || lower.includes("deploy")) {
+      return primaryLiveUrl
+        ? `Your live deployment URL for ${projectDisplayTitle} is ${primaryLiveUrl}`
+        : `No live deployment URL has been published yet for ${projectDisplayTitle}. It will appear on the Home tab once deployed.`;
+    }
+    if (lower.includes("ticket") || lower.includes("support") || lower.includes("issue") || lower.includes("bug")) {
+      if (openTickets.length === 0) {
+        return `You have 0 open support tickets for ${projectDisplayTitle}. You can raise a new request anytime from the Support tab.`;
+      }
+      const latest = openTickets[0];
+      return `You have ${openTickets.length} open ticket(s). Latest: ${latest.ticketNumber} — "${latest.title}" (${latest.status}).`;
+    }
+    if (lower.includes("reward") || lower.includes("referral") || lower.includes("credit")) {
+      return isCardUnlocked
+        ? `Your ${formatINR(creditAmountINR)} Reward Card is UNLOCKED (${verifiedReferrals}/${requiredReferrals} verified clients). Use code ${referralCode} on eligible milestone invoices.`
+        : `Reward Card progress: ${verifiedReferrals}/${requiredReferrals} verified clients (${invitesLeft} invite${invitesLeft === 1 ? "" : "s"} left to unlock ${formatINR(creditAmountINR)} credit). Your invite code: ${referralCode}.`;
+    }
+    if (lower.includes("whatsapp") || lower.includes("call") || lower.includes("contact") || lower.includes("lead")) {
+      return "You can reach OOMA Labs directly on WhatsApp at +91 94928 27058 or email hello@oomalabs.com.";
+    }
+    return `Here's a live snapshot for ${projectDisplayTitle}: ${overallProgress}% complete (${completedMilestones}/${totalMilestones} stages), ${pendingPayments.length} pending invoice(s) (${formatINR(totalPending)}), and ${openTickets.length} open ticket(s). Tap any keyword below for details!`;
+  };
+
+  const sendChatText = (text: string) => {
+    const userText = text.trim();
+    if (!userText) return;
     const timeNow = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setChatMessages((prev) => [...prev, { sender: "user", text: userText, time: timeNow }]);
     setChatInput("");
-
+    setIsBotTyping(true);
     setTimeout(() => {
-      let botReply = `Our engineering team has logged your message. Lead architect Arjun Mehta will follow up on ${projectDisplayTitle}!`;
-      const lower = userText.toLowerCase();
-      if (lower.includes("invoice") || lower.includes("pay") || lower.includes("bill")) {
-        botReply = `You currently have ${pendingPayments.length} pending invoice(s) totaling ${formatINR(totalPending)}. You can settle via UPI, NetBanking, or Cards in the Billing tab.`;
-      } else if (lower.includes("stage") || lower.includes("timeline") || lower.includes("progress")) {
-        botReply = `Overall project is at ${overallProgress}%. We are in Stage ${currentStageIdx + 1}: ${currentStageName} (${currentStageProgress}%). Target completion is ${currentStageTarget}.`;
-      } else if (lower.includes("whatsapp") || lower.includes("call")) {
-        botReply = "You can connect with our lead architect directly on WhatsApp at +91 98490 21345.";
-      } else if (lower.includes("reward") || lower.includes("referral")) {
-        botReply = `Invite 5 verified clients using your code ${referralCode} to unlock your ${formatINR(creditAmountINR)} VIP Partner Credit!`;
-      }
-      setChatMessages((prev) => [...prev, { sender: "bot", text: botReply, time: "Just now" }]);
-    }, 500);
+      const botReply = getLiveBotReply(userText);
+      const replyTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      setChatMessages((prev) => [...prev, { sender: "bot", text: botReply, time: replyTime }]);
+      setIsBotTyping(false);
+    }, 1200);
+  };
+
+  const handleSendChat = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    sendChatText(chatInput);
   };
 
   const handleCopyGst = async () => {
@@ -483,14 +515,14 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       });
     }
 
-    // 5. VIP Partner Referral Reward Status
+    // 5. Reward Card Referral Status
     if (referrals) {
       list.push({
         id: `notif-reward-${activeProject.id}`,
         type: "reward",
-        title: isCardUnlocked ? "VIP Partner Card Unlocked! ✨" : "VIP Partner Program Active",
+        title: isCardUnlocked ? "Reward Card Unlocked! ✨" : "Reward Program Active",
         description: isCardUnlocked
-          ? `Congratulations! 4/4 clients verified. Your ${formatINR(creditAmountINR)} credit and 20% lifetime discount are ready to apply.`
+          ? `Congratulations! ${verifiedReferrals}/${requiredReferrals} clients verified. Your ${formatINR(creditAmountINR)} credit and 20% lifetime discount are ready to apply.`
           : `You have ${verifiedReferrals} of ${requiredReferrals} peer clients verified. Share your invite link to unlock your ${formatINR(creditAmountINR)} card!`,
         time: "Rewards Perk",
         badge: isCardUnlocked ? "Reward Unlocked" : "Partner Credit",
@@ -554,9 +586,56 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     toast.success("All notifications marked as read");
   };
 
+  const [dismissedNotificationIds, setDismissedNotificationIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(`ooma_dismissed_notifs_${activeProject.id}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [notifFilter, setNotifFilter] = useState<"all" | "unread">("all");
+
+  const visibleNotifications = useMemo(
+    () => notificationsList.filter((n) => !dismissedNotificationIds.includes(n.id)),
+    [notificationsList, dismissedNotificationIds]
+  );
+
+  const filteredNotifications = useMemo(
+    () =>
+      notifFilter === "unread"
+        ? visibleNotifications.filter((n) => !readNotificationIds.includes(n.id))
+        : visibleNotifications,
+    [visibleNotifications, readNotificationIds, notifFilter]
+  );
+
+  const dismissNotification = (id: string) => {
+    setDismissedNotificationIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const updated = [...prev, id];
+      try {
+        localStorage.setItem(`ooma_dismissed_notifs_${activeProject.id}`, JSON.stringify(updated));
+      } catch (e) {
+        console.error(e);
+      }
+      return updated;
+    });
+  };
+
+  const clearAllNotifications = () => {
+    const allIds = notificationsList.map((n) => n.id);
+    setDismissedNotificationIds(allIds);
+    try {
+      localStorage.setItem(`ooma_dismissed_notifs_${activeProject.id}`, JSON.stringify(allIds));
+    } catch (e) {
+      console.error(e);
+    }
+    toast.success("Notifications cleared");
+  };
+
   const unreadCount = useMemo(() => {
-    return notificationsList.filter((n) => !readNotificationIds.includes(n.id)).length;
-  }, [notificationsList, readNotificationIds]);
+    return visibleNotifications.filter((n) => !readNotificationIds.includes(n.id)).length;
+  }, [visibleNotifications, readNotificationIds]);
 
   return (
     <div className="w-full min-h-screen bg-[#09090b] text-white font-sans flex flex-col pb-24 select-none">
@@ -722,18 +801,16 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   <span>Chat with Team</span>
                 </DropdownMenuItem>
 
-                {primaryLiveUrl && (
-                  <DropdownMenuItem
-                    onClick={() => window.open(primaryLiveUrl, "_blank")}
-                    className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
-                  >
-                    <Globe className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Launch Live App ↗</span>
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem
+                  onClick={() => { if (primaryLiveUrl) window.open(primaryLiveUrl, "_blank"); }}
+                  className={`text-xs flex items-center gap-2 p-2 rounded-xl ${!primaryLiveUrl ? "text-zinc-500 cursor-not-allowed hover:bg-transparent" : "text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer"}`}
+                >
+                  <Globe className={`w-3.5 h-3.5 ${!primaryLiveUrl ? "text-zinc-500" : "text-emerald-400"}`} />
+                  <span>Launch Live App ↗</span>
+                </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  onClick={() => window.open("https://wa.me/919849021345?text=Hi%20Arjun,%20checking%20in%20from%20OOMA%20LABS.", "_blank")}
+                  onClick={() => window.open("https://wa.me/919492827058?text=Hi%20OOMA%20Labs,%20checking%20in%20from%20the%20Client%20Portal.", "_blank")}
                   className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                 >
                   <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />
@@ -794,7 +871,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       {/* =========================================================================
           MAIN TAB CONTENT AREA (Responsive max-w-xl on mobile, max-w-4xl on desktop)
          ========================================================================= */}
-      <main className={`flex-1 ${activeTab === "rewards" ? "p-0 max-w-xl lg:max-w-2xl mx-auto w-full flex flex-col" : "px-4 pt-4 lg:pt-6 pb-24 lg:pb-12 max-w-xl lg:max-w-4xl xl:max-w-5xl mx-auto w-full space-y-4 lg:space-y-6"}`}>
+      <main className="flex-1 px-4 pt-4 lg:pt-6 pb-24 lg:pb-12 max-w-xl lg:max-w-4xl xl:max-w-5xl mx-auto w-full space-y-4 lg:space-y-6">
         {/* =======================================================================
             TAB 1: HOME / PROJECT OVERVIEW (1:1 CLONE OF SCREENSHOT 1 & SCREENSHOT 5)
            ======================================================================= */}
@@ -903,12 +980,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               {/* Dual Action Buttons: Launch App (White CTA) & Contact Team (Emerald Accent) */}
               <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <a
-                  href={primaryLiveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-white hover:bg-zinc-200 text-black font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-md flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all"
+                  href={primaryLiveUrl || "#"}
+                  target={primaryLiveUrl ? "_blank" : undefined}
+                  rel={primaryLiveUrl ? "noopener noreferrer" : undefined}
+                  onClick={(e) => { if (!primaryLiveUrl) e.preventDefault(); }}
+                  className={`bg-white ${!primaryLiveUrl ? "opacity-50 cursor-not-allowed hover:bg-white" : "hover:bg-zinc-200"} text-black font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all ${!primaryLiveUrl ? "pointer-events-none" : "active:scale-[0.98]"}`}
                 >
-                  <Globe className="w-3.5 h-3.5" />
+                  <Globe className={`w-3.5 h-3.5 ${!primaryLiveUrl ? "opacity-50" : ""}`} />
                   <span>Launch app</span>
                   <span className="text-[11px]">↗</span>
                 </a>
@@ -951,7 +1029,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 </div>
               </div>
 
-              {/* Card 2: VIP reward */}
+              {/* Card 2: Reward */}
               <div
                 onClick={() => setActiveTab("rewards")}
                 className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
@@ -964,7 +1042,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 </div>
                 <div className="mt-2.5">
                   <span className="text-[11px] font-medium text-zinc-400 block">
-                    VIP reward
+                    Reward
                   </span>
                   <div className="text-base sm:text-lg font-black text-white tracking-tight mt-0.5">
                     {formatINR(creditAmountINR)}
@@ -1162,140 +1240,139 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               </div>
 
               <div className="flex-1 min-w-0">
-                <h3 className="text-xs font-bold text-white">
+                <h3 className="text-sm font-bold text-white">
                   Overall progress
                 </h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5 mb-2">
+                <p className="text-xs text-zinc-400 mt-0.5">
                   {completedMilestones} of {totalMilestones} stages complete
                 </p>
-                <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden border border-zinc-700/50">
-                  <div
-                    className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-700"
-                    style={{ width: `${overallProgress}%` }}
-                  />
-                </div>
+                {currentStageName && completedMilestones < totalMilestones && (
+                  <p className="text-[11px] text-emerald-400 font-medium mt-1 truncate">
+                    Current: Stage {currentStageIdx + 1} · {currentStageName}
+                  </p>
+                )}
               </div>
             </div>
 
             {/* VERTICAL TIMELINE */}
-            <div className="relative pl-7 space-y-3">
+            <div className="relative pl-8 space-y-2.5">
               {/* Vertical connector line */}
-              <div className="absolute left-3 top-5 bottom-5 w-0.5 bg-zinc-800" />
+              <div className="absolute left-[11px] top-5 bottom-5 w-0.5 bg-zinc-800" />
 
-              {milestones.map((milestone, idx) => {
+              {[...milestones]
+                .sort((a, b) => ((a as ProjectMilestone & { sortOrder?: number }).sortOrder ?? 0) - ((b as ProjectMilestone & { sortOrder?: number }).sortOrder ?? 0))
+                .map((milestone, idx) => {
                 const isCompleted = milestone.status === "completed";
                 const isInProgress = milestone.status === "in_progress";
-                const fallback = CANONICAL_6_STAGES[idx] || CANONICAL_6_STAGES[0];
-                const stageCleanTitle = milestone.title ? milestone.title.replace(/^\d+\.\s*/, "") : fallback.title.replace(/^\d+\.\s*/, "");
-                const stageNote = milestone.notes || milestone.description || fallback.defaultNotes;
+                const stageKey = milestone.id || `stage-${idx}`;
+                const isExpanded = expandedStageId === stageKey || (expandedStageId === null && isInProgress);
+                const fallback = CANONICAL_6_STAGES[idx];
+                const stageCleanTitle = milestone.title
+                  ? milestone.title.replace(/^\d+\.\s*/, "")
+                  : (fallback ? fallback.title.replace(/^\d+\.\s*/, "") : `Stage ${idx + 1}`);
+                const stageNote = milestone.notes || milestone.description || fallback?.defaultNotes || "";
                 const stageDate = isCompleted
                   ? (milestone.completedDate || "Completed")
-                  : (milestone.dueDate ? milestone.dueDate.replace(/^(Target:\s*)+/i, "") : "In Schedule");
+                  : (milestone.dueDate ? milestone.dueDate.replace(/^(Target:\s*)+/i, "") : "Scheduled");
                 const progressVal = milestone.progress ?? (isCompleted ? 100 : isInProgress ? 40 : 0);
 
                 return (
-                  <div key={milestone.id || idx} className="relative group cursor-pointer">
-                    {/* Timeline Node Circle on the stem */}
+                  <div key={stageKey} className="relative">
+                    {/* Single Timeline Node Circle with Number or Checkmark */}
                     <div
-                      className={`absolute -left-7 top-4 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[#09090b] z-10 shrink-0 ${isCompleted
+                      className={`absolute -left-8 top-3.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[#09090b] z-10 shrink-0 text-[10px] font-bold ${isCompleted
                         ? "bg-emerald-500 text-black"
                         : isInProgress
-                          ? "bg-teal-400 text-black ring-teal-950"
-                          : "bg-[#18181b] border-2 border-zinc-700 text-zinc-500"
+                          ? "bg-teal-400 text-black ring-teal-950 animate-pulse"
+                          : "bg-[#18181b] border border-zinc-700 text-zinc-400"
                         }`}
                     >
-                      {isCompleted ? (
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      ) : isInProgress ? (
-                        <div className="w-2 h-2 rounded-full bg-black animate-pulse" />
-                      ) : (
-                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
-                      )}
+                      {isCompleted ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : idx + 1}
                     </div>
 
-                    {/* Individual Dark Rounded Card */}
-                    <div className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] flex items-start gap-3 transition-all">
-                      {/* Number badge */}
-                      <div
-                        className={`w-7 h-7 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 ${isCompleted
-                          ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/50"
-                          : isInProgress
-                            ? "bg-teal-950/60 text-teal-300 border border-teal-800/50"
-                            : "bg-zinc-800 text-zinc-400 border border-zinc-700/50"
-                          }`}
-                      >
-                        {idx + 1}
-                      </div>
+                    {/* Expandable Stage Card */}
+                    <button
+                      type="button"
+                      onClick={() => setExpandedStageId(isExpanded ? "__none__" : stageKey)}
+                      className={`w-full text-left bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border transition-colors touch-manipulation ${
+                        isExpanded ? "border-zinc-600/80" : "border-[#27272a] hover:border-[#3f3f46]"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-[13px] font-bold text-white truncate">
+                              {stageCleanTitle}
+                            </h4>
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${isCompleted
+                                ? "text-emerald-400 bg-emerald-950/60"
+                                : isInProgress
+                                  ? "text-teal-300 bg-teal-950/60"
+                                  : "text-zinc-400 bg-zinc-800"
+                                }`}
+                            >
+                              {isCompleted ? "Done" : isInProgress ? `${progressVal}%` : "Upcoming"}
+                            </span>
+                          </div>
 
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <h4 className="text-xs font-bold text-white truncate">
-                            {stageCleanTitle}
-                          </h4>
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${isCompleted
-                              ? "text-emerald-400 bg-emerald-950/60"
-                              : isInProgress
-                                ? "text-teal-300 bg-teal-950/60"
-                                : "text-zinc-400 bg-zinc-800"
-                              }`}
-                          >
-                            {isCompleted ? "Completed" : isInProgress ? "In Progress" : "Upcoming"}
-                          </span>
-                        </div>
+                          <div className="flex items-center gap-2 text-[10.5px] text-zinc-500 mt-1 font-medium">
+                            <span>{stageDate}</span>
+                            {isInProgress && (
+                              <>
+                                <span>·</span>
+                                <span className="text-teal-300">Active</span>
+                              </>
+                            )}
+                          </div>
 
-                        {/* Date shown right under title/badge */}
-                        <div className="text-[10px] text-zinc-500 mt-0.5 font-medium">
-                          {stageDate}
-                        </div>
-
-                        {/* In-progress progress bar */}
-                        {isInProgress && (
-                          <div className="flex items-center gap-2 mt-2 mb-1">
-                            <div className="flex-1 bg-zinc-800 h-2 rounded-full overflow-hidden border border-zinc-700/50">
+                          {isInProgress && (
+                            <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden mt-2">
                               <div
                                 className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500"
                                 style={{ width: `${progressVal}%` }}
                               />
                             </div>
-                            <span className="text-[11px] font-bold text-white">
-                              {progressVal}%
-                            </span>
-                          </div>
-                        )}
+                          )}
 
-                        <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
-                          {stageNote}
-                        </p>
+                          {stageNote && (
+                            <p className={`text-[11.5px] text-zinc-400 mt-1.5 leading-relaxed ${isExpanded ? "" : "line-clamp-1"}`}>
+                              {stageNote}
+                            </p>
+                          )}
 
-                        {/* Deliverables Checklist */}
-                        {milestone.deliverables && milestone.deliverables.length > 0 && (
-                          <div className="mt-2.5 pt-2 border-t border-[#27272a] space-y-1.5">
-                            <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">
-                              Deliverables Checklist:
-                            </span>
-                            <div className="space-y-1">
-                              {milestone.deliverables.map((deliv, dIdx) => (
-                                <div key={dIdx} className="flex items-start gap-1.5 text-[11px] text-zinc-300 leading-tight">
-                                  {isCompleted ? (
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                                  ) : isInProgress ? (
-                                    <div className="w-3.5 h-3.5 rounded-full border border-teal-400 flex items-center justify-center shrink-0 mt-0.5 text-[8px] text-teal-300 font-bold">
-                                      {dIdx + 1}
-                                    </div>
-                                  ) : (
-                                    <div className="w-3.5 h-3.5 rounded-full border border-zinc-700 shrink-0 mt-0.5" />
-                                  )}
-                                  <span className={isCompleted ? "line-through text-zinc-500" : ""}>{deliv}</span>
-                                </div>
-                              ))}
+                          {isExpanded && milestone.deliverables && milestone.deliverables.length > 0 && (
+                            <div className="mt-3 pt-2.5 border-t border-white/[0.06] space-y-1.5">
+                              <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">
+                                Deliverables
+                              </span>
+                              <div className="space-y-1.5">
+                                {milestone.deliverables.map((deliv, dIdx) => (
+                                  <div key={dIdx} className="flex items-start gap-2 text-[11.5px] text-zinc-300 leading-snug">
+                                    {isCompleted ? (
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                                    ) : isInProgress ? (
+                                      <div className="w-3.5 h-3.5 rounded-full border border-teal-400 flex items-center justify-center shrink-0 mt-0.5 text-[8px] text-teal-300 font-bold">
+                                        {dIdx + 1}
+                                      </div>
+                                    ) : (
+                                      <div className="w-3.5 h-3.5 rounded-full border border-zinc-700 shrink-0 mt-0.5" />
+                                    )}
+                                    <span className={isCompleted ? "line-through text-zinc-500" : ""}>{deliv}</span>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
-                          </div>
-                        )}
-                      </div>
+                          )}
+                        </div>
 
-                      <ChevronRight className="w-4 h-4 text-zinc-500 self-center shrink-0 ml-1" />
-                    </div>
+                        <ChevronDown
+                          className={`w-4 h-4 text-zinc-500 shrink-0 mt-0.5 transition-transform duration-200 ${
+                            isExpanded ? "rotate-180 text-zinc-300" : ""
+                          }`}
+                        />
+                      </div>
+                    </button>
                   </div>
                 );
               })}
@@ -1626,41 +1703,48 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
         )}
 
         {/* =======================================================================
-            TAB 4: REWARDS / OOMA VIP CARD SHOWCASE & APPLE FITNESS REFERRALS
+            TAB 4: REWARDS — NEW REWARD CARD FIRST -> GET STARTED OPENS POPUP
            ======================================================================= */}
         {activeTab === "rewards" && (
-          rewardsSubView === "card" ? (
-            <OomaCardShowcaseView
-              verifiedReferrals={verifiedReferrals}
-              requiredReferrals={requiredReferrals}
-              creditAmountINR={creditAmountINR}
-              clientName={clientUser?.name || "Client"}
-              companyName={clientUser?.company || activeProject.company}
-              referralCode={referralCode}
-              isCardUnlocked={isCardUnlocked}
-              onGetStarted={() => handleSetRewardsSubView("invite")}
-              onSkip={() => setActiveTab("home")}
-              onOpenDetailsModal={() => setIsRewardsHowModalOpen(true)}
-            />
-          ) : (
-            <AppleFitnessSharingView
-              verifiedReferrals={verifiedReferrals}
-              requiredReferrals={requiredReferrals}
-              creditAmountINR={creditAmountINR}
-              referralCode={referralCode}
-              referralPercent={referralPercent}
-              isCardUnlocked={isCardUnlocked}
-              clientName={clientUser?.name || "Client"}
-              companyName={clientUser?.company || activeProject.company}
-              onOpenInviteModal={() => setInviteModalOpen(true)}
-              onOpenHowModal={() => setIsRewardsHowModalOpen(true)}
-              onOpenTermsModal={() => setIsRewardsTermsModalOpen(true)}
-              onApplyCredit={() => setActiveTab("billing")}
-              handleCopyReferral={handleCopyReferral}
-              copiedLink={copiedLink}
-              onBackToCard={() => handleSetRewardsSubView("card")}
-            />
-          )
+          <div className="flex flex-col items-center justify-center min-h-[calc(100dvh-12rem)] py-3 sm:py-6 px-1 sm:px-2 text-center animate-in fade-in duration-200">
+            <AppleFitnessFriendsAvatars className="mb-3 sm:mb-5 scale-90 sm:scale-100" />
+
+            <div className="space-y-1 sm:space-y-1.5 mb-4 sm:mb-6 max-w-[290px] sm:max-w-xs">
+              <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
+                Oomalabs Reward Card
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-400 leading-snug sm:leading-relaxed">
+                Refer {requiredReferrals} verified clients to unlock {formatINR(creditAmountINR)} in milestone credits.
+              </p>
+            </div>
+
+            <div className="w-full max-w-[300px] sm:max-w-[380px] aspect-[1000/629] rounded-2xl overflow-hidden shadow-[0_20px_50px_-15px_rgba(124,58,237,0.55)] border border-white/10 mb-4 sm:mb-6 transition-transform duration-300 hover:scale-[1.02]">
+              <img
+                src="/ooma-vip-card.png"
+                alt="Oomalabs ₹5,000 Reward Card"
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <div className="w-full max-w-[300px] sm:max-w-[360px] space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.07]">
+                <span className="text-xs text-zinc-400 font-medium">
+                  {isCardUnlocked ? "Card status" : "Verified progress"}
+                </span>
+                <span className={`text-xs font-semibold tabular-nums ${isCardUnlocked ? "text-emerald-400" : "text-white"}`}>
+                  {isCardUnlocked ? "Unlocked ✓" : `${verifiedReferrals} / ${requiredReferrals} Verified`}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setReferSheetOpen(true)}
+                className="w-full min-h-[48px] h-12 rounded-full bg-[#D8D8DC] hover:bg-white active:scale-[0.98] text-[#0A0A0C] text-[14px] font-semibold transition-all shadow-lg touch-manipulation"
+              >
+                Get Started
+              </button>
+            </div>
+          </div>
         )}
 
         {/* =======================================================================
@@ -1742,19 +1826,19 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                       toast.info("Live deployment environment is being provisioned by our DevOps team.");
                     }
                   }}
-                  className="bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between transition-all active:scale-[0.98]"
+                  className={`bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm ${!primaryLiveUrl ? "opacity-50 border-zinc-800/40 cursor-not-allowed pointer-events-none hover:bg-[#18181b]" : "hover:border-[#3f3f46] active:scale-[0.98]"} flex flex-col justify-between transition-all`}
                 >
                   <div className="flex items-start justify-between">
                     <div className="w-8 h-8 rounded-xl bg-sky-950/60 text-sky-400 border border-sky-800/50 flex items-center justify-center shadow-sm">
-                      <Globe className="w-4 h-4" />
+                      <Globe className={`w-4 h-4 ${!primaryLiveUrl ? "opacity-50" : ""}`} />
                     </div>
-                    <ChevronRight className="w-4 h-4 text-zinc-500" />
+                    <ChevronRight className={`w-4 h-4 ${!primaryLiveUrl ? "opacity-50" : "text-zinc-500"}`} />
                   </div>
                   <div className="mt-3">
-                    <span className="text-xs font-bold text-white block">
+                    <span className={`text-xs font-bold ${!primaryLiveUrl ? "text-zinc-500" : "text-white"} block`}>
                       Launch App
                     </span>
-                    <span className="text-[10px] text-zinc-400 block mt-0.5">
+                    <span className={`text-[10px] ${!primaryLiveUrl ? "text-zinc-500" : "text-zinc-400"} block mt-0.5`}>
                       {primaryLiveUrl ? "Open live application" : "Deployment in progress"}
                     </span>
                   </div>
@@ -1885,7 +1969,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   if (onOpenTicketModal) {
                     onOpenTicketModal();
                   } else {
-                    window.open("https://wa.me/919849021345?text=Hi%20OOMA%20LABS%20Support,%20I%20need%20assistance%20with%20my%20project.", "_blank");
+                    window.open("https://wa.me/919492827058?text=Hi%20OOMA%20LABS%20Support,%20I%20need%20assistance%20with%20my%20project.", "_blank");
                   }
                 }}
                 className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
@@ -2022,7 +2106,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           {activeTab === "billing" && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-0.5" />}
         </button>
 
-        {/* Tab 4: Sharing / Rewards (Apple Fitness 1:1) */}
+        {/* Tab 4: Sharing / Rewards (Reward Card -> Get Started Popup) */}
         <button
           onClick={() => setActiveTab("rewards")}
           className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 ${activeTab === "rewards"
@@ -2051,384 +2135,534 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       </nav>
 
       {/* =========================================================================
-          HAMBURGER / CLIENT DRAWER MODAL
+          HAMBURGER / CLIENT DRAWER — NATIVE BOTTOM SHEET ON MOBILE
          ========================================================================= */}
-      <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-        <DialogContent className="max-w-xs sm:max-w-sm rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl max-h-[92vh] flex flex-col">
-          {/* Header */}
-          <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a] shrink-0">
-            <div className="flex items-center justify-between">
-              <OomaLogo variant="dark" size="sm" subtitle="CLIENT WORKSPACE" />
-            </div>
-            <DialogTitle className="text-base font-black text-white">
-              Workspace & Navigation
-            </DialogTitle>
-            <DialogDescription className="text-xs text-zinc-400">
-              {clientUser?.name} · {clientUser?.company || activeProject.company}
-            </DialogDescription>
-          </DialogHeader>
+      <AnimatePresence>
+        {menuOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Workspace menu"
+          >
+            {/* Dimmed backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setMenuOpen(false)}
+              className="absolute inset-0 bg-black/65 backdrop-blur-[2px]"
+            />
 
-          <div className="flex-1 overflow-y-auto space-y-4 pt-2 pr-1">
-            {/* 1. Client Identity Card */}
-            <div className="bg-[#121316] p-3 rounded-2xl flex items-center gap-3 border border-[#27272a] shadow-sm">
-              <WhatsAppAvatar
-                src={clientUser?.avatar}
-                alt="Client"
-                sizeClassName="w-10 h-10"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-white truncate">{clientUser?.name}</div>
-                <div className="text-[11px] text-zinc-400 truncate">{clientUser?.email}</div>
-                <div className="text-[10px] text-emerald-400 font-semibold truncate">{clientUser?.company || activeProject.company}</div>
-              </div>
-            </div>
-
-            {/* 2. Active Project Status & Switcher */}
-            <div className="space-y-1.5">
-              <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
-                {clientRelatedProjects.length > 1 ? "Your Projects" : "Current Project"}
-              </div>
-
-              {clientRelatedProjects.length > 1 ? (
-                <div className="space-y-1">
-                  {clientRelatedProjects.map((proj) => {
-                    const isSelected = proj.id === activeProject.id;
-                    return (
-                      <button
-                        key={proj.id}
-                        onClick={() => {
-                          selectProject(proj.id);
-                          setMenuOpen(false);
-                          toast.success(`Switched to ${proj.title}`);
-                        }}
-                        className={`w-full p-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-colors ${isSelected
-                          ? "bg-[#27272a] text-emerald-400 font-bold border border-emerald-500/40 shadow-xs"
-                          : "bg-[#121316] text-zinc-300 hover:bg-[#27272a] border border-[#27272a]"
-                          }`}
-                      >
-                        <span className="truncate">{proj.title}</span>
-                        <span className="text-[10px] opacity-80 font-mono">{proj.overallProgress}%</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="p-3 rounded-2xl bg-[#121316] border border-[#27272a] text-left space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white truncate max-w-[180px]">{activeProject.title}</span>
-                    <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/80 px-1.5 py-0.2 rounded-full border border-emerald-800/50">{activeProject.overallProgress}%</span>
-                  </div>
-                  <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500" style={{ width: `${overallProgress}%` }} />
-                  </div>
-                  <span className="text-[10px] text-zinc-400 font-medium block">
-                    Stage {currentStageIdx + 1}: {currentStageName}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* 3. Main Portal Navigation Jump Links */}
-            <div className="space-y-1">
-              <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
-                Portal Sections
-              </div>
-              {[
-                { key: "home" as MobileTabKey, label: "Overview & Metrics", icon: Home },
-                { key: "stages" as MobileTabKey, label: "Sprint Stages", icon: Layers, badge: `${completedMilestones}/${totalMilestones}` },
-                { key: "billing" as MobileTabKey, label: "Billing & Invoices", icon: CreditCard, badge: pendingPayments.length > 0 ? "Due" : undefined },
-                { key: "rewards" as MobileTabKey, label: "VIP Partner Rewards", icon: Gift, badge: "₹5,000" },
-                { key: "hub" as MobileTabKey, label: "Team & Support", icon: Headphones },
-              ].map(({ key, label, icon: ItemIcon, badge }) => {
-                const isActive = activeTab === key;
-                return (
-                  <button
-                    key={key}
-                    onClick={() => {
-                      setActiveTab(key);
-                      setMenuOpen(false);
-                    }}
-                    className={`w-full p-2 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-colors ${isActive
-                      ? "bg-[#27272a] text-white font-bold border border-[#3f3f46]"
-                      : "text-zinc-400 hover:text-white hover:bg-zinc-800/50"
-                      }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <ItemIcon className={`w-4 h-4 ${isActive ? "text-emerald-400" : "text-zinc-500"}`} />
-                      <span>{label}</span>
-                    </div>
-                    {badge && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-300">
-                        {badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* 4. Quick Actions */}
-            <div className="space-y-1 pt-1 border-t border-[#27272a]">
-              <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
-                Quick Actions
-              </div>
-
-              {primaryLiveUrl && (
-                <button
-                  onClick={() => {
-                    window.open(primaryLiveUrl, "_blank");
-                    setMenuOpen(false);
-                  }}
-                  className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Globe className="w-4 h-4 text-emerald-400" />
-                    <span>Launch Live App</span>
-                  </div>
-                  <ExternalLink className="w-3.5 h-3.5 text-zinc-500" />
-                </button>
-              )}
-
-              <button
-                onClick={() => {
+            {/* Sheet container */}
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 32, stiffness: 340 }}
+              drag="y"
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.4 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 100 || info.velocity.y > 500) {
                   setMenuOpen(false);
-                  if (onOpenTicketModal) onOpenTicketModal();
-                }}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Headphones className="w-4 h-4 text-emerald-400" />
-                  <span>Support Desk & Tickets</span>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
-              </button>
-
-              <button
-                onClick={() => {
-                  setMenuOpen(false);
-                  setTeamDiscussionOpen(true);
-                }}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <MessageSquare className="w-4 h-4 text-purple-400" />
-                  <span>Chat with Engineering</span>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
-              </button>
-
-              <a
-                href="https://wa.me/919849021345?text=Hi%20Arjun,%20checking%20in%20from%20OOMA%20LABS."
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setMenuOpen(false)}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <PhoneCall className="w-4 h-4 text-emerald-400" />
-                  <span>WhatsApp Lead Architect</span>
-                </div>
-                <ExternalLink className="w-3.5 h-3.5 text-zinc-500" />
-              </a>
-
-              <button
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (onOpenRatingModal) onOpenRatingModal();
-                }}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Star className="w-4 h-4 text-amber-400" />
-                  <span>Rate Team & Quality</span>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
-              </button>
-            </div>
-
-            {/* 5. Agency Scope & Admin */}
-            <div className="space-y-1 pt-1 border-t border-[#27272a]">
-              <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
-                Workspace & Scope
-              </div>
-
-              <Link
-                to="/free-quotation"
-                onClick={() => setMenuOpen(false)}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Sparkles className="w-4 h-4 text-emerald-400" />
-                  <span>Request New Scope / AI SOW</span>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
-              </Link>
-
-              {clientUser?.portalRole === "admin" && (
-                <Link
-                  to="/portal/admin"
-                  onClick={() => setMenuOpen(false)}
-                  className="w-full p-2 rounded-xl text-left text-xs font-semibold text-purple-400 hover:text-purple-300 hover:bg-[#27272a] flex items-center justify-between transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Building className="w-4 h-4 text-purple-400" />
-                    <span>Admin Manager & Live Sync</span>
-                  </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-purple-400" />
-                </Link>
-              )}
-
-              <Link
-                to="/"
-                onClick={() => setMenuOpen(false)}
-                className="w-full p-2 rounded-xl text-left text-xs font-semibold text-zinc-400 hover:text-white hover:bg-[#27272a] flex items-center justify-between transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Globe className="w-4 h-4 text-zinc-500" />
-                  <span>Visit OOMA LABS Site</span>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
-              </Link>
-            </div>
-
-            {/* 6. Sign Out Button */}
-            <button
-              onClick={() => {
-                logoutClient();
-                setMenuOpen(false);
-                toast.info("Signed out of client workspace");
-                navigate("/portal/login");
+                }
               }}
-              className="w-full py-2.5 px-3 rounded-xl bg-red-950/40 text-red-400 hover:bg-red-900/50 hover:text-red-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors border border-red-800/50 mt-2 shrink-0 cursor-pointer"
+              className="relative z-10 w-full max-w-[440px] max-h-[84dvh] rounded-t-[28px] sm:rounded-[28px] bg-[#141416] border-t border-x sm:border border-white/[0.08] shadow-[0_-20px_60px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden"
             >
-              <LogOut className="w-4 h-4" />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* =========================================================================
-          NATIVE ACTIONABLE NOTIFICATIONS MODAL (HYPERLINK NAVIGATION)
-         ========================================================================= */}
-      <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
-        <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl max-h-[85vh] flex flex-col">
-          <DialogHeader className="text-left space-y-1 pb-3 border-b border-[#27272a] shrink-0">
-            <div className="flex items-center justify-between">
-              <DialogTitle className="text-base font-black text-white flex items-center gap-2">
-                <Bell className="w-4 h-4 text-emerald-400" />
-                <span>Notifications</span>
-                {unreadCount > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-950/80 text-red-400 border border-red-800/60">
-                    {unreadCount} new
-                  </span>
-                )}
-              </DialogTitle>
-              {unreadCount > 0 && (
-                <button
-                  onClick={markAllNotificationsAsRead}
-                  className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 hover:underline transition-colors cursor-pointer"
-                >
-                  <CheckCheck className="w-3.5 h-3.5" />
-                  <span>Mark all read</span>
-                </button>
-              )}
-            </div>
-            <DialogDescription className="text-xs text-zinc-400">
-              Click any notification to navigate directly to that section.
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Actionable Notification Feed */}
-          <div className="space-y-2 pt-2 flex-1 overflow-y-auto pr-1">
-            {notificationsList.length === 0 ? (
-              <div className="py-12 flex flex-col items-center justify-center text-center space-y-2 text-zinc-500">
-                <div className="w-12 h-12 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400">
-                  <Check className="w-6 h-6 stroke-[2.5]" />
-                </div>
-                <p className="text-xs font-semibold text-zinc-300">All caught up!</p>
-                <p className="text-[11px] text-zinc-500">You don't have any pending alerts right now.</p>
+              {/* Drag handle (mobile) */}
+              <div className="flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none">
+                <div className="w-10 h-1 rounded-full bg-white/20" />
               </div>
-            ) : (
-              notificationsList.map((notif) => {
-                const isRead = readNotificationIds.includes(notif.id);
-                const IconComponent = notif.icon;
-                return (
-                  <div
-                    key={notif.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      markNotificationAsRead(notif.id);
-                      setNotificationsOpen(false);
-                      notif.onNavigate();
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        markNotificationAsRead(notif.id);
-                        setNotificationsOpen(false);
-                        notif.onNavigate();
-                      }
-                    }}
-                    className={`group w-full p-3 sm:p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 relative select-none ${isRead
-                      ? "bg-[#121316] hover:bg-[#27272a] border-[#27272a] text-zinc-300 opacity-90"
-                      : "bg-[#18181b] hover:bg-[#27272a] border-emerald-500/40 text-white shadow-sm"
-                      }`}
-                  >
-                    {/* Unread emerald dot */}
-                    {!isRead && (
-                      <span
-                        className="absolute top-3 right-3 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#18181b]"
-                        title="Unread"
-                      />
-                    )}
 
-                    {/* Icon container */}
-                    <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border mt-0.5 ${notif.type === "billing"
-                        ? "bg-amber-950/60 text-amber-400 border-amber-800/50"
-                        : notif.type === "stage"
-                          ? "bg-teal-950/60 text-teal-300 border-teal-800/50"
-                          : notif.type === "message"
-                            ? "bg-purple-950/60 text-purple-400 border-purple-800/50"
-                            : notif.type === "reward"
-                              ? "bg-emerald-950/60 text-emerald-400 border-emerald-800/50"
-                              : "bg-sky-950/60 text-sky-400 border-sky-800/50"
+              {/* Compact single-row header with client identity + close button */}
+              <div className="flex items-center gap-3 px-4 sm:px-5 pt-2 pb-3.5 border-b border-white/[0.06] shrink-0">
+                <WhatsAppAvatar
+                  src={clientUser?.avatar}
+                  alt="Client"
+                  sizeClassName="w-10 h-10"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold text-white truncate leading-tight">
+                    {clientUser?.name || "Client"}
+                  </div>
+                  <div className="text-[11px] text-zinc-400 truncate leading-tight mt-0.5">
+                    {clientUser?.company || activeProject.company}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="Close menu"
+                  className="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/[0.12] flex items-center justify-center text-zinc-300 transition-colors shrink-0 touch-manipulation"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable grouped body */}
+              <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4">
+                {/* 1. Active Project Status / Switcher */}
+                {clientRelatedProjects.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <div className="px-1 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+                      Your Projects
+                    </div>
+                    <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.06] overflow-hidden">
+                      {clientRelatedProjects.map((proj) => {
+                        const isSelected = proj.id === activeProject.id;
+                        return (
+                          <button
+                            key={proj.id}
+                            type="button"
+                            onClick={() => {
+                              selectProject(proj.id);
+                              setMenuOpen(false);
+                              toast.success(`Switched to ${proj.title}`);
+                            }}
+                            className={`w-full min-h-[46px] px-3.5 py-2.5 text-left text-[13px] font-semibold flex items-center justify-between transition-colors touch-manipulation ${isSelected
+                              ? "bg-emerald-500/10 text-emerald-300"
+                              : "text-zinc-200 hover:bg-white/[0.04]"
+                              }`}
+                          >
+                            <span className="truncate pr-2">{proj.title}</span>
+                            <span className="text-[11px] font-mono opacity-80 shrink-0">{proj.overallProgress}%</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="px-3.5 py-3 rounded-2xl bg-white/[0.04] border border-white/[0.06] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-white truncate">{activeProject.title}</span>
+                      <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full shrink-0">
+                        {activeProject.overallProgress}%
+                      </span>
+                    </div>
+                    <div className="w-full bg-white/[0.08] h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500"
+                        style={{ width: `${overallProgress}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] text-zinc-400 block">
+                      Stage {currentStageIdx + 1}: {currentStageName}
+                    </span>
+                  </div>
+                )}
+
+                {/* 2. Portal Sections (grouped iOS-style list) */}
+                <div className="space-y-1.5">
+                  <div className="px-1 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+                    Navigation
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.06] overflow-hidden">
+                    {[
+                      { key: "home" as MobileTabKey, label: "Overview & Metrics", icon: Home },
+                      { key: "stages" as MobileTabKey, label: "Sprint Stages", icon: Layers, badge: `${completedMilestones}/${totalMilestones}` },
+                      { key: "billing" as MobileTabKey, label: "Billing & Invoices", icon: CreditCard, badge: pendingPayments.length > 0 ? "Due" : undefined },
+                      { key: "rewards" as MobileTabKey, label: "Reward Program", icon: Gift, badge: "₹5,000" },
+                      { key: "hub" as MobileTabKey, label: "Team & Support", icon: Headphones },
+                    ].map(({ key, label, icon: ItemIcon, badge }) => {
+                      const isActive = activeTab === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(key);
+                            setMenuOpen(false);
+                          }}
+                          className={`w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium flex items-center justify-between transition-colors touch-manipulation active:bg-white/[0.08] ${isActive ? "bg-white/[0.06] text-white font-semibold" : "text-zinc-200 hover:bg-white/[0.04]"
+                            }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <ItemIcon className={`w-[18px] h-[18px] shrink-0 ${isActive ? "text-emerald-400" : "text-zinc-400"}`} />
+                            <span className="truncate">{label}</span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {badge && (
+                              <span
+                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${badge === "Due"
+                                  ? "bg-amber-500/15 text-amber-300"
+                                  : "bg-white/[0.08] text-zinc-300"
+                                  }`}
+                              >
+                                {badge}
+                              </span>
+                            )}
+                            <ChevronRight className="w-4 h-4 text-zinc-600" />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Quick Actions (grouped list) */}
+                <div className="space-y-1.5">
+                  <div className="px-1 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+                    Quick Actions
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.06] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => { if (primaryLiveUrl) { window.open(primaryLiveUrl, "_blank"); setMenuOpen(false); } }}
+                      disabled={!primaryLiveUrl}
+                      className={`w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium flex items-center justify-between transition-colors touch-manipulation ${!primaryLiveUrl ? "text-zinc-500 opacity-60 cursor-not-allowed" : "text-zinc-200 hover:bg-white/[0.04] active:bg-white/[0.08]"
                         }`}
                     >
-                      <IconComponent className="w-4 h-4" />
-                    </div>
-
-                    {/* Notification content */}
-                    <div className="flex-1 min-w-0 pr-4">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <span
-                          className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${notif.badgeColor}`}
-                        >
-                          {notif.badge}
-                        </span>
-                        <span className="text-[10px] text-zinc-500 font-medium">
-                          {notif.time}
-                        </span>
+                      <div className="flex items-center gap-3">
+                        <Globe className={`w-[18px] h-[18px] ${!primaryLiveUrl ? "text-zinc-500" : "text-emerald-400"}`} />
+                        <span>Launch Live App</span>
                       </div>
-                      <h4
-                        className={`text-xs font-bold truncate group-hover:text-emerald-400 transition-colors flex items-center gap-1 ${isRead ? "text-zinc-300" : "text-white font-black"
-                          }`}
-                      >
-                        <span>{notif.title}</span>
-                        <ChevronRight className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all text-emerald-400 inline" />
-                      </h4>
-                      <p className="text-[11px] text-zinc-400 leading-snug mt-0.5 line-clamp-2">
-                        {notif.description}
-                      </p>
-                    </div>
+                      <ExternalLink className="w-4 h-4 text-zinc-600" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        if (onOpenTicketModal) onOpenTicketModal();
+                      }}
+                      className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium text-zinc-200 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Headphones className="w-[18px] h-[18px] text-emerald-400" />
+                        <span>Support Desk & Tickets</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-zinc-600" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setTeamDiscussionOpen(true);
+                      }}
+                      className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium text-zinc-200 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
+                    >
+                      <div className="flex items-center gap-3">
+                        <MessageSquare className="w-[18px] h-[18px] text-purple-400" />
+                        <span>Chat with Engineering</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-zinc-600" />
+                    </button>
+
+                    <a
+                      href="https://wa.me/919492827058?text=Hi%20OOMA%20Labs,%20checking%20in%20from%20the%20Client%20Portal."
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setMenuOpen(false)}
+                      className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium text-zinc-200 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
+                    >
+                      <div className="flex items-center gap-3">
+                        <PhoneCall className="w-[18px] h-[18px] text-emerald-400" />
+                        <span>WhatsApp Support</span>
+                      </div>
+                      <ExternalLink className="w-4 h-4 text-zinc-600" />
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        if (onOpenRatingModal) onOpenRatingModal();
+                      }}
+                      className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium text-zinc-200 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Star className="w-[18px] h-[18px] text-amber-400" />
+                        <span>Rate Team & Quality</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-zinc-600" />
+                    </button>
                   </div>
-                );
-              })
-            )}
+                </div>
+
+                {/* 4. Workspace & Links */}
+                <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.06] overflow-hidden">
+                  <Link
+                    to="/free-quotation"
+                    onClick={() => setMenuOpen(false)}
+                    className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium text-zinc-200 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Sparkles className="w-[18px] h-[18px] text-emerald-400" />
+                      <span>Request New Scope / AI SOW</span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-zinc-600" />
+                  </Link>
+
+                  {clientUser?.portalRole === "admin" && (
+                    <Link
+                      to="/portal/admin"
+                      onClick={() => setMenuOpen(false)}
+                      className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-semibold text-purple-300 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Building className="w-[18px] h-[18px] text-purple-400" />
+                        <span>Admin Manager & Live Sync</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-purple-400" />
+                    </Link>
+                  )}
+
+                  <Link
+                    to="/"
+                    onClick={() => setMenuOpen(false)}
+                    className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium text-zinc-300 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Globe className="w-[18px] h-[18px] text-zinc-400" />
+                      <span>Visit OOMA LABS Site</span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-zinc-600" />
+                  </Link>
+                </div>
+
+                {/* 5. Sign Out */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    logoutClient();
+                    setMenuOpen(false);
+                    toast.info("Signed out of client workspace");
+                    navigate("/portal/login");
+                  }}
+                  className="w-full min-h-[48px] rounded-2xl bg-red-500/10 hover:bg-red-500/20 active:scale-[0.99] text-red-400 font-semibold text-[14px] flex items-center justify-center gap-2 transition-all border border-red-500/25 touch-manipulation"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </motion.div>
           </div>
-        </DialogContent>
-      </Dialog>
+        )}
+      </AnimatePresence>
+
+      {/* =========================================================================
+          NATIVE NOTIFICATION CENTER — BOTTOM SHEET ON MOBILE
+         ========================================================================= */}
+      <AnimatePresence>
+        {notificationsOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Notifications"
+          >
+            {/* Dimmed backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setNotificationsOpen(false)}
+              className="absolute inset-0 bg-black/65 backdrop-blur-[2px]"
+            />
+
+            {/* Bottom Sheet Container */}
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 32, stiffness: 340 }}
+              drag="y"
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.4 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 100 || info.velocity.y > 500) {
+                  setNotificationsOpen(false);
+                }
+              }}
+              className="relative z-10 w-full max-w-[460px] max-h-[82dvh] rounded-t-[28px] sm:rounded-[28px] bg-[#141416] border-t border-x sm:border border-white/[0.08] shadow-[0_-20px_60px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden"
+            >
+              {/* Mobile drag handle */}
+              <div className="flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none">
+                <div className="w-10 h-1 rounded-full bg-white/20" />
+              </div>
+
+              {/* Header */}
+              <div className="px-4 sm:px-5 pt-2 pb-3 border-b border-white/[0.06] shrink-0 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="text-[16px] font-bold text-white tracking-tight">
+                      Notifications
+                    </h2>
+                    {unreadCount > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 tabular-nums">
+                        {unreadCount} new
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotificationsOpen(false)}
+                    aria-label="Close notifications"
+                    className="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/[0.12] flex items-center justify-center text-zinc-300 transition-colors shrink-0 touch-manipulation"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Segmented Filter + Bulk Actions */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center p-0.5 rounded-full bg-white/[0.05] border border-white/[0.06]">
+                    <button
+                      type="button"
+                      onClick={() => setNotifFilter("all")}
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors touch-manipulation ${notifFilter === "all" ? "bg-white text-[#09090b]" : "text-zinc-400 hover:text-white"
+                        }`}
+                    >
+                      All ({visibleNotifications.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNotifFilter("unread")}
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors touch-manipulation ${notifFilter === "unread" ? "bg-white text-[#09090b]" : "text-zinc-400 hover:text-white"
+                        }`}
+                    >
+                      Unread ({unreadCount})
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllNotificationsAsRead}
+                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition-colors touch-manipulation"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        <span>Mark read</span>
+                      </button>
+                    )}
+                    {visibleNotifications.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearAllNotifications}
+                        className="text-[11px] font-semibold text-zinc-400 hover:text-red-400 transition-colors touch-manipulation"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Actionable Feed (Tap to read & jump, swipe left or tap × to dismiss) */}
+              <div className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-4 py-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-2">
+                {filteredNotifications.length === 0 ? (
+                  <div className="py-12 flex flex-col items-center justify-center text-center space-y-2 text-zinc-500">
+                    <div className="w-12 h-12 rounded-full bg-white/[0.06] flex items-center justify-center text-emerald-400">
+                      <Check className="w-5 h-5 stroke-[2.5]" />
+                    </div>
+                    <p className="text-sm font-semibold text-zinc-200">
+                      {notifFilter === "unread" ? "No unread alerts" : "All caught up"}
+                    </p>
+                    <p className="text-xs text-zinc-500 max-w-[240px]">
+                      {notifFilter === "unread"
+                        ? "You have read every notification for this project."
+                        : "New billing, stage, and support updates will appear here."}
+                    </p>
+                  </div>
+                ) : (
+                  <AnimatePresence initial={false}>
+                    {filteredNotifications.map((notif) => {
+                      const isRead = readNotificationIds.includes(notif.id);
+                      const IconComponent = notif.icon;
+                      return (
+                        <motion.div
+                          key={notif.id}
+                          layout
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, x: -240, transition: { duration: 0.2 } }}
+                          drag="x"
+                          dragConstraints={{ left: 0, right: 0 }}
+                          dragElastic={{ left: 0.5, right: 0.05 }}
+                          onDragEnd={(_, info) => {
+                            if (info.offset.x < -85 || info.velocity.x < -450) {
+                              dismissNotification(notif.id);
+                            }
+                          }}
+                          className={`group relative w-full rounded-2xl border p-3.5 text-left transition-colors flex items-start gap-3 cursor-pointer select-none touch-pan-y ${isRead
+                            ? "bg-white/[0.025] border-white/[0.05] text-zinc-300"
+                            : "bg-white/[0.06] border-emerald-500/35 text-white"
+                            }`}
+                          onClick={() => {
+                            markNotificationAsRead(notif.id);
+                            setNotificationsOpen(false);
+                            notif.onNavigate();
+                          }}
+                        >
+                          {/* Icon tile */}
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${notif.type === "billing"
+                              ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                              : notif.type === "stage"
+                                ? "bg-teal-500/15 text-teal-300 border-teal-500/30"
+                                : notif.type === "message"
+                                  ? "bg-purple-500/15 text-purple-300 border-purple-500/30"
+                                  : notif.type === "reward"
+                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                    : "bg-sky-500/15 text-sky-300 border-sky-500/30"
+                              }`}
+                          >
+                            <IconComponent className="w-[18px] h-[18px]" />
+                          </div>
+
+                          {/* Content */}
+                          <div className="flex-1 min-w-0 pr-5">
+                            <div className="flex items-center gap-2 mb-0.5">
+                              {!isRead && (
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" aria-label="Unread" />
+                              )}
+                              <h4 className={`text-[13px] leading-tight truncate ${isRead ? "font-semibold text-zinc-300" : "font-bold text-white"}`}>
+                                {notif.title}
+                              </h4>
+                            </div>
+                            <p className="text-[12px] text-zinc-400 leading-snug line-clamp-2 mt-0.5">
+                              {notif.description}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1.5 text-[10.5px] text-zinc-500">
+                              <span className="font-semibold text-zinc-400">{notif.badge}</span>
+                              <span>·</span>
+                              <span>{notif.time}</span>
+                            </div>
+                          </div>
+
+                          {/* Dismiss button */}
+                          <button
+                            type="button"
+                            aria-label="Dismiss notification"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              dismissNotification(notif.id);
+                            }}
+                            className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full hover:bg-white/[0.1] flex items-center justify-center text-zinc-500 hover:text-white transition-colors touch-manipulation"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                )}
+
+                {visibleNotifications.length > 0 && (
+                  <p className="text-[10.5px] text-zinc-600 text-center pt-1 pb-1 sm:hidden">
+                    Swipe left on an alert to dismiss
+                  </p>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* =========================================================================
           ENGINEERING LOG MODAL (From Stages Screen)
@@ -2465,7 +2699,22 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       </Dialog>
 
       {/* =========================================================================
-          INVITE PARTNERS REFERRAL MODAL (From Rewards Screen)
+          INVITE TO OOMALABS — HALF-SCREEN BOTTOM SHEET POPUP
+         ========================================================================= */}
+      <ReferFriendsBottomSheet
+        open={referSheetOpen}
+        onClose={() => setReferSheetOpen(false)}
+        verifiedReferrals={verifiedReferrals}
+        requiredReferrals={requiredReferrals}
+        referralUrl={`https://oomalabs.com/free-quotation?ref=${referralCode}`}
+        referralCode={referralCode}
+        copiedLink={copiedLink}
+        onCopyInvite={() => handleCopyReferral()}
+        onFallbackShare={() => setInviteModalOpen(true)}
+      />
+
+      {/* =========================================================================
+          INVITE PARTNERS REFERRAL MODAL (From Share Fallback)
          ========================================================================= */}
       <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
         <DialogContent className="max-w-xs sm:max-w-sm rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl">
@@ -2475,7 +2724,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               Invite Business Partners
             </DialogTitle>
             <DialogDescription className="text-xs text-zinc-400">
-              Share your VIP referral link to unlock your {formatINR(creditAmountINR)} credit card!
+                Share your Reward referral link to unlock your {formatINR(creditAmountINR)} reward card!
             </DialogDescription>
           </DialogHeader>
 
@@ -2609,15 +2858,15 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
          ========================================================================= */}
       <Dialog open={aiChatOpen} onOpenChange={setAiChatOpen}>
         <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl flex flex-col h-[75vh]">
-          <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a]">
-            <DialogTitle className="text-base font-black text-white flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full bg-gradient-to-r from-[#AA34F8] to-[#DC33CE] text-white flex items-center justify-center shadow-sm">
+          <DialogHeader className="text-left space-y-0.5 pb-3 border-b border-white/[0.07]">
+            <DialogTitle className="text-[15px] font-bold text-white flex items-center gap-2">
+              <div className="w-7 h-7 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
                 <Bot className="w-4 h-4" />
               </div>
-              OOMA LABS AI Assistant
+              Project Help
             </DialogTitle>
-            <DialogDescription className="text-xs text-zinc-400">
-              Live SOW, Milestones, and Engineering Support
+            <DialogDescription className="text-[11px] text-zinc-400">
+              Live status for {projectDisplayTitle}
             </DialogDescription>
           </DialogHeader>
 
@@ -2628,38 +2877,58 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl p-3 leading-relaxed ${msg.sender === "user"
-                    ? "bg-gradient-to-r from-[#AA34F8] to-[#DC33CE] text-white font-medium rounded-tr-sm"
-                    : "bg-[#121316] text-zinc-200 rounded-tl-sm border border-[#27272a]"
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${msg.sender === "user"
+                    ? "bg-emerald-500/20 text-emerald-50 border border-emerald-500/30 font-medium rounded-tr-sm"
+                    : "bg-white/[0.04] text-zinc-200 rounded-tl-sm border border-white/[0.08]"
                     }`}
                 >
                   {msg.text}
                 </div>
-                <span className="text-[9px] text-zinc-500 mt-1 px-1">{msg.time}</span>
+                <span className="text-[9.5px] text-zinc-500 mt-1 px-1">{msg.time}</span>
               </div>
             ))}
+            {isBotTyping && (
+              <div className="flex items-start">
+                <div className="bg-white/[0.04] text-zinc-200 rounded-2xl rounded-tl-sm border border-white/[0.08] px-3.5 py-2.5">
+                  <div className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce" style={{ animationDelay: "0ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce" style={{ animationDelay: "150ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce" style={{ animationDelay: "300ms" }} />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 no-scrollbar">
-            <button
-              onClick={() => setChatInput(`What is the status of Stage ${currentStageIdx + 1}?`)}
-              className="px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
-            >
-              Stage Status?
-            </button>
-            <button
-              onClick={() => setChatInput("How can I pay my pending invoices?")}
-              className="px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
-            >
-              Pay Invoices?
-            </button>
-            <button
-              onClick={() => setChatInput("Can I talk with lead engineer on WhatsApp?")}
-              className="px-2.5 py-1 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 text-[10px] font-semibold whitespace-nowrap transition-colors shrink-0"
-            >
-              WhatsApp Lead?
-            </button>
-          </div>
+          {/* Quick Topics */}
+          {chatMessages[chatMessages.length - 1]?.sender === "bot" && (
+            <div className="pb-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar scrollbar-hide">
+                {[
+                  { label: "Progress", prompt: "What is my overall project progress?", icon: Layers },
+                  { label: "Stage", prompt: "What is the status of my current stage?", icon: ChevronRight },
+                  { label: "Invoices", prompt: "Show my pending and paid invoices", icon: Receipt },
+                  { label: "Live URL", prompt: "What is my live deployment URL?", icon: Globe },
+                  { label: "Tickets", prompt: "Do I have any open support tickets?", icon: HelpCircle },
+                  { label: "Rewards", prompt: "Check my VIP referral progress", icon: Gift },
+                  { label: "Launch", prompt: "What is my target launch date?", icon: Clock },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => sendChatText(item.prompt)}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.05] border border-white/[0.08] hover:border-emerald-500/40 hover:bg-white/[0.09] text-zinc-200 text-[11px] font-medium whitespace-nowrap transition-all active:scale-95 shrink-0 touch-manipulation"
+                    >
+                      <Icon className="w-3 h-3 text-emerald-400 shrink-0" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSendChat} className="flex items-center gap-2 pt-2 border-t border-[#27272a]">
             <input
@@ -2689,7 +2958,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <div className="w-8 h-8 rounded-xl bg-amber-950/60 text-amber-400 border border-amber-800/50 flex items-center justify-center">
                 <Gift className="w-4 h-4" />
               </div>
-              <span>How VIP Partner Rewards Work</span>
+              <span>How Reward Program Works</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-zinc-400">
               5-Tier Verification • ₹5,000 Milestone Credit Program
@@ -2728,7 +2997,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <div>
                 <h4 className="font-bold text-white">₹1,000 Credit per Verified User</h4>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Each verified peer unlocks ₹1,000 credit (20% progress toward your VIP Card reveal).
+                  Each verified peer unlocks ₹1,000 credit (20% progress toward your Reward Card reveal).
                 </p>
               </div>
             </div>
@@ -2738,9 +3007,9 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 4
               </div>
               <div>
-                <h4 className="font-bold text-amber-300">₹5,000 VIP Card Unlock</h4>
+                <h4 className="font-bold text-amber-300">₹5,000 Reward Card Unlock</h4>
                 <p className="text-[11px] text-amber-200/90 mt-0.5">
-                  After 5 verified clients, your physical-grade ₹5,000 VIP Credit Card unlocks with coupon code <code className="font-mono font-bold text-amber-300">OOMA-VERIFIED-5X</code>, valid for 20% instant deduction on your invoices.
+                  After 5 verified clients, your physical-grade ₹5,000 Reward Card unlocks with your unique server-verified Reward coupon code, valid for 20% instant deduction on your invoices.
                 </p>
               </div>
             </div>
@@ -2768,7 +3037,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <div className="w-8 h-8 rounded-xl bg-zinc-800 text-zinc-300 border border-zinc-700 flex items-center justify-center">
                 <FileText className="w-4 h-4 text-emerald-400" />
               </div>
-              <span>VIP Referral Terms & Conditions</span>
+              <span>Reward Referral Terms & Conditions</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-zinc-400">
               OOMA LABS Intelligent Systems • Partner Governance Policy
@@ -2779,7 +3048,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             <div>
               <h4 className="font-bold text-white text-xs mb-1">1. Eligibility</h4>
               <p>
-                The VIP Partner Rewards Program is open to all active enterprise clients of OOMA LABS with at least one active or completed Scope of Work (SOW).
+                The Reward Card Program is open to all active enterprise clients of OOMA LABS with at least one active or completed Scope of Work (SOW).
               </p>
             </div>
 
@@ -2793,7 +3062,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             <div>
               <h4 className="font-bold text-white text-xs mb-1">3. Credit Redemption & Valuation</h4>
               <p>
-                Each verified client grants ₹1,000 in credit. Upon reaching 5 verified clients (totaling ₹5,000), the VIP Card coupon code <code className="font-mono font-bold text-emerald-400">OOMA-VERIFIED-5X</code> activates. Credits may be applied toward any milestone payment or future engineering sprint.
+                Each verified client grants ₹1,000 in credit. Upon reaching 5 verified clients (totaling ₹5,000), your unique server-verified Reward Card coupon activates. Credits may be applied toward any milestone payment or future engineering sprint.
               </p>
             </div>
 

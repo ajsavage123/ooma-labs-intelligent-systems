@@ -25,24 +25,24 @@ describe("Client Portal QA Audit Remediations", () => {
     });
   });
 
-  it("P1-4: verifies stage 1, 3, 4, 6 deliverables match enterprise engineering specifications", () => {
-    // Stage 1 (Client Discovery)
+  it("P1-4: verifies stage 1, 3, 4, 6 deliverables match plain-English client milestones", () => {
+    // Stage 1 (Getting Started)
     const stage1 = CANONICAL_6_STAGES[0];
-    expect(stage1.deliverables).toContain("Brand identity & design tokens intake");
-    expect(stage1.deliverables).toContain("Cloud architecture & access credentials handover");
+    expect(stage1.deliverables).toContain("Share logos, colors, and content");
+    expect(stage1.deliverables).toContain("Connect domain and required accounts");
 
-    // Stage 3 (UI/UX Development)
+    // Stage 3 (Design (UI/UX))
     const stage3 = CANONICAL_6_STAGES[2];
-    expect(stage3.deliverables).toContain("Interactive Figma desktop & mobile wireframes");
-    expect(stage3.deliverables).toContain("Design tokens & responsive UI component library");
+    expect(stage3.deliverables).toContain("Mobile and desktop screen designs");
+    expect(stage3.deliverables).toContain("Clickable preview to test the flow");
 
-    // Stage 4 (Development)
+    // Stage 4 (Building Your App)
     const stage4 = CANONICAL_6_STAGES[3];
-    expect(stage4.deliverables).toContain("PostgreSQL database migrations & RLS policies");
+    expect(stage4.deliverables).toContain("Set up backend, database, and logins");
 
-    // Stage 6 (Hosting)
+    // Stage 6 (Launch & Support)
     const stage6 = CANONICAL_6_STAGES[5];
-    expect(stage6.deliverables).toContain("Production cloud infrastructure provisioning (AWS/GCP)");
+    expect(stage6.deliverables).toContain("Publish live on your custom domain");
   });
 
   it("P1-4: computes dynamic progress accurately from milestone average", () => {

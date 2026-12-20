@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "sonner";
+import { authError } from "@/lib/auth-toast";
 import { getSupabaseClient } from "../lib/supabase";
 
 const sanitizeAuthLogValue = (value: string | null): string | undefined => {
@@ -61,7 +62,7 @@ export const AuthRedirectHandler: React.FC = () => {
       }
 
       if (errorCode === "otp_expired" || errorDesc?.toLowerCase().includes("expired")) {
-        toast.error("Email verification link expired or already used.", {
+        authError("Email verification link expired or already used.", {
           description: "Verification links expire for security. Please sign in or resend a new confirmation link.",
           duration: 8000,
         });
@@ -70,7 +71,7 @@ export const AuthRedirectHandler: React.FC = () => {
         const friendlyMessage = errorDesc
           ? decodeURIComponent(errorDesc.replace(/\+/g, " "))
           : "Authentication error from email link.";
-        toast.error(friendlyMessage, { duration: 6000 });
+        authError(friendlyMessage, { duration: 6000 });
         navigate("/portal/login?mode=signin");
       }
       return;

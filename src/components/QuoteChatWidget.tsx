@@ -282,12 +282,17 @@ const ChatMessages = React.memo(() => (
         <div
           className="rounded-2xl rounded-bl-sm px-4 py-3 max-w-[85%] bg-white/5 border border-white/10"
         >
-          <p
-            className="text-xs sm:text-sm text-white/90 leading-relaxed font-body"
-            dangerouslySetInnerHTML={{
-              __html: msg.replace(/\*\*(.*?)\*\*/g, "<strong class='text-white font-bold'>$1</strong>"),
-            }}
-          />
+          <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-body">
+            {msg.split(/(\*\*.*?\*\*)/g).map((part, idx) =>
+              part.startsWith("**") && part.endsWith("**") ? (
+                <strong key={idx} className="text-white font-bold">
+                  {part.slice(2, -2)}
+                </strong>
+              ) : (
+                <React.Fragment key={idx}>{part}</React.Fragment>
+              )
+            )}
+          </p>
         </div>
       </motion.div>
     ))}

@@ -234,7 +234,7 @@ export interface ClientReferralData {
   isCardUnlocked?: boolean;     // Unlocks VIP Partner credit card when verifiedClientsCount >= 5
   creditCardAmountINR?: number; // e.g. 5000
   cardholderName?: string;
-  unlockedCouponCode?: string;  // e.g. "OOMA-VERIFIED-5X"
+  unlockedCouponCode?: string;  // unique server-issued VIP code once 5/5 verified
   discountPercentage: number;   // e.g. 20%
   totalEarnings: number;
   pendingPayout: number;

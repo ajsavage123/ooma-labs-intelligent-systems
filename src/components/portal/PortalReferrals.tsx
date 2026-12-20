@@ -64,7 +64,7 @@ export const PortalReferrals: React.FC = () => {
   };
 
   const whatsappShareText = encodeURIComponent(
-    `Namaste! If you're building software, intelligent systems, or AI agents, check out OOMA LABS. Create your account and onboard your project using my VIP partner link to claim a ₹50,000 architecture discovery audit fee waiver:\n${shareableQuotationUrl}`
+    `Namaste! If you're building software, intelligent systems, or AI agents, check out OOMA LABS. Create your account and onboard your project using my Reward partner link to claim a ₹50,000 architecture discovery audit fee waiver:\n${shareableQuotationUrl}`
   );
 
   return (
@@ -100,10 +100,10 @@ export const PortalReferrals: React.FC = () => {
         <div className="max-w-2xl">
           <h2 className="text-2xl font-bold text-white flex items-center gap-2">
             <Gift className="w-5 h-5 text-amber-400" />
-            Client Referral Program & ₹4,000 VIP Card
+            Client Referral Program & ₹4,000 Reward Card
           </h2>
           <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
-            Share your partner link with peer businesses. When they create an account, onboard their project requirements, and pay their advance deposit, you unlock your ₹4,000 VIP Credit Card and 20% discount!
+            Share your partner link with peer businesses. When they create an account, onboard their project requirements, and pay their advance deposit, you unlock your ₹4,000 Reward Card and 20% discount!
           </p>
         </div>
 
@@ -128,11 +128,11 @@ export const PortalReferrals: React.FC = () => {
         </div>
       </div>
 
-      {/* OOMA LABS VIP Partner Credit Card (Progressive Unlock) */}
+      {/* OOMA LABS Reward Card (Progressive Unlock) */}
       <PortalVipCard
         verifiedCount={verifiedCount}
         requiredCount={requiredCount}
-        cardholderName={referrals.cardholderName || clientUser?.name || "VIP Partner"}
+        cardholderName={referrals.cardholderName || clientUser?.name || "Reward Partner"}
         isUnlocked={isUnlocked}
         creditAmountINR={referrals.creditCardAmountINR || 4000}
         onApplyCredit={handleCopyCoupon}
@@ -272,7 +272,7 @@ export const PortalReferrals: React.FC = () => {
               href={`mailto:?subject=${encodeURIComponent(
                 "Exclusive Invitation: Free Enterprise Architecture SOW with OOMA LABS"
               )}&body=${encodeURIComponent(
-                `Hi,\n\nI recommend working with OOMA LABS for building your intelligent systems and fullstack applications. Use my VIP partner link to request a free quotation and claim a ₹50,000 architecture audit waiver:\n\n${shareableQuotationUrl}\n\nBest regards,\n${clientUser?.name || "VIP Partner"}`
+                `Hi,\n\nI recommend working with OOMA LABS for building your intelligent systems and fullstack applications. Use my Reward partner link to request a free quotation and claim a ₹50,000 architecture audit waiver:\n\n${shareableQuotationUrl}\n\nBest regards,\n${clientUser?.name || "Reward Partner"}`
               )}`}
               className="px-2.5 py-1 rounded bg-[#27272a] hover:bg-[#3f3f46] text-zinc-200 text-[11px] font-semibold transition-colors"
             >
@@ -287,7 +287,7 @@ export const PortalReferrals: React.FC = () => {
         <div className="flex items-center justify-between">
           <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1 sm:gap-1.5">
             <ShieldCheck className="w-3 h-3 sm:w-4 sm:h-4 text-amber-400" />
-            <span>How Referrals Unlock Your VIP Card</span>
+            <span>How Referrals Unlock Your Reward Card</span>
           </span>
           <span className="text-[9px] sm:text-xs font-semibold text-amber-400">
             <span className="sm:hidden">Swipe →</span>
@@ -483,7 +483,7 @@ export const PortalReferrals: React.FC = () => {
             Direct Account Signup & Project Onboarding for Referred Peers
           </span>
           <p className="text-[10px] sm:text-xs text-zinc-400 max-w-2xl leading-relaxed">
-            When peers click your link, they register their company and specify their technical requirements directly in onboarding. Once their project advance is received, your ₹4,000 VIP card and 20% discount coupon unlock!
+            When peers click your link, they register their company and specify their technical requirements directly in onboarding. Once their project advance is received, your ₹4,000 Reward card and 20% discount coupon unlock!
           </p>
         </div>
 

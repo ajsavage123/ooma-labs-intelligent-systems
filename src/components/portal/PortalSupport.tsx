@@ -48,7 +48,7 @@ export const PortalSupport: React.FC = () => {
     }
   };
 
-  const whatsappPrefilledUrl = `https://wa.me/918006662364?text=${encodeURIComponent(
+  const whatsappPrefilledUrl = `https://wa.me/919492827058?text=${encodeURIComponent(
     `Namaste OOMA LABS Support! Project: ${activeProject.id} (${activeProject.company}) - `
   )}`;
 
@@ -94,7 +94,7 @@ export const PortalSupport: React.FC = () => {
             <PhoneCall className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div>
-            <h4 className="text-xs sm:text-sm font-bold text-white">Direct WhatsApp Hotline (+91 8006662364)</h4>
+            <h4 className="text-xs sm:text-sm font-bold text-white">Direct WhatsApp Hotline (+91 9492827058)</h4>
             <span className="text-[11px] sm:text-xs text-zinc-400">
               Direct connection to Lead Architect Arjun Mehta. Prefilled with Project ID <strong>{activeProject.id}</strong>.
             </span>

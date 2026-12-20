@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 
 interface FAQItem {
   id: string;
-  category: "lifecycle" | "vip_card" | "billing" | "support" | "hosting";
+  category: "lifecycle" | "reward_card" | "billing" | "support" | "hosting";
   question: string;
   answer: string;
   highlights?: string[];
@@ -31,8 +31,8 @@ const FAQ_DATA: FAQItem[] = [
   },
   {
     id: "faq-2",
-    category: "vip_card",
-    question: "How do I unlock the OOMA LABS VIP Partner Credit Card (₹4,000)?",
+    category: "reward_card",
+    question: "How do I unlock the OOMA LABS Reward Card (₹4,000)?",
     answer:
       "Share your unique partner invite link with fellow enterprise founders. Each referred peer who creates an account, completes project onboarding, and deposits their project advance counts as 1 verified client. The card uncovers progressively by 25% with each verified peer (1/4, 2/4, 3/4). When you reach 4 verified clients, the card unlocks completely with ₹4,000 credit redeemable on milestone invoices and an exclusive 20% discount code.",
     highlights: ["Progressive 25% Reveal", "4 Verified Advance Payments", "₹4,000 Credit Limit", "20% Discount Code"],
@@ -50,7 +50,7 @@ const FAQ_DATA: FAQItem[] = [
     category: "support",
     question: "How fast does OOMA LABS respond to WhatsApp support requests?",
     answer:
-      "Enterprise clients have direct access to Lead Systems Architect Arjun Mehta via WhatsApp (+91 8006662364). For priority production issues or urgent deployment queries, our standard response time is under 15 minutes during operating hours (09:00 - 20:00 IST) and under 1 hour 24/7 for critical uptime alerts.",
+      "Enterprise clients have direct access to Lead Systems Architect Arjun Mehta via WhatsApp (+91 9492827058). For priority production issues or urgent deployment queries, our standard response time is under 15 minutes during operating hours (09:00 - 20:00 IST) and under 1 hour 24/7 for critical uptime alerts.",
     highlights: ["Under 15 Mins Response", "Direct WhatsApp Line", "Lead Architect Escalation", "24/7 Uptime Alerts"],
   },
   {
@@ -98,7 +98,7 @@ export const PortalFAQ: React.FC = () => {
             Frequently Asked Questions & Client Guide
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Everything you need to know about the 6-phase lifecycle, VIP card rewards, billing, and WhatsApp support.
+            Everything you need to know about the 6-phase lifecycle, Reward Card program, billing, and WhatsApp support.
           </p>
         </div>
 
@@ -119,7 +119,7 @@ export const PortalFAQ: React.FC = () => {
         {[
           { key: "all", label: "All Questions" },
           { key: "lifecycle", label: "6-Phase Lifecycle", icon: Layers },
-          { key: "vip_card", label: "VIP Credit Card (₹4,000)", icon: CreditCard },
+          { key: "reward_card", label: "Reward Card (₹4,000)", icon: CreditCard },
           { key: "billing", label: "Billing & GST", icon: Receipt },
           { key: "support", label: "WhatsApp Support", icon: MessageSquare },
           { key: "hosting", label: "Hosting & Handover", icon: Server },

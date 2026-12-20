@@ -180,7 +180,7 @@ export const ClientPortal: React.FC = () => {
               </Link>
 
               <a
-                href="https://wa.me/918006662364?text=Namaste%20OOMA%20LABS%20Lead%20Architect%2C%20I%20have%20registered%20my%20client%20account."
+                href="https://wa.me/919492827058?text=Namaste%20OOMA%20LABS%20Lead%20Architect%2C%20I%20have%20registered%20my%20client%20account."
                 target="_blank"
                 rel="noreferrer"
                 className="p-4 rounded-xl bg-[#121316] hover:bg-[#202024] border border-[#27272a] transition-colors flex items-center justify-between group"

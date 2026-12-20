@@ -43,62 +43,62 @@ export const formatPortalDate = (dateStr?: string): string => {
 export const CANONICAL_6_STAGES: { stage: number; title: string; defaultNotes: string; deliverables: string[] }[] = [
   {
     stage: 1,
-    title: "1. Client Discovery",
-    defaultNotes: "Intake of all client assets, credentials, brand guidelines, and infrastructure access.",
+    title: "1. Getting Started",
+    defaultNotes: "We collect your brand assets, logos, logins, and goals so we can kick off smoothly.",
     deliverables: [
-      "Brand identity & design tokens intake",
-      "Cloud architecture & access credentials handover",
-      "Executive stakeholder roadmap alignment",
+      "Share logos, colors, and content",
+      "Connect domain and required accounts",
+      "Agree on project goals and timeline",
     ],
   },
   {
     stage: 2,
-    title: "2. Objective Requirements Gathering",
-    defaultNotes: "Formal Scope of Work (SOW), functional specifications, user story journeys, and database models.",
+    title: "2. Planning & Features",
+    defaultNotes: "We list every page and feature we are building so everything is clear before design starts.",
     deliverables: [
-      "Scope of Work (SOW) signed & baseline locked",
-      "Database entity-relationship (ER) schemas",
-      "API contract & technical journey mapping",
+      "Finalize feature list and project plan",
+      "Map out how users move through the app",
+      "Sign off on scope and milestones",
     ],
   },
   {
     stage: 3,
-    title: "3. UI/UX Development",
-    defaultNotes: "Figma wireframes, design tokens, responsive prototype testing, and design sign-off.",
+    title: "3. Design (UI/UX)",
+    defaultNotes: "We design the look and feel of your website or app for both mobile and desktop.",
     deliverables: [
-      "Interactive Figma desktop & mobile wireframes",
-      "Design tokens & responsive UI component library",
-      "Client executive prototype sign-off",
+      "Mobile and desktop screen designs",
+      "Clickable preview to test the flow",
+      "Your feedback and design approval",
     ],
   },
   {
     stage: 4,
-    title: "4. Development",
-    defaultNotes: "Fullstack engineering implementation, backend APIs, database migrations, and frontend state architecture.",
+    title: "4. Building Your App",
+    defaultNotes: "Our team builds your screens, backend features, database, and third-party integrations.",
     deliverables: [
-      "PostgreSQL database migrations & RLS policies",
-      "Core business logic backend APIs & microservices",
-      "Frontend application state & real-time UI integration",
+      "Build screens and user interactions",
+      "Set up backend, database, and logins",
+      "Connect payments, emails, or APIs",
     ],
   },
   {
     stage: 5,
-    title: "5. Testing",
-    defaultNotes: "End-to-end QA, cross-device testing, security penetration audits, and client User Acceptance Testing (UAT).",
+    title: "5. Testing & Review",
+    defaultNotes: "We test everything across phones and browsers and fix any issues before launch.",
     deliverables: [
-      "Cross-browser & mobile viewport verification",
-      "Automated integration & security vulnerability audit",
-      "Client User Acceptance Testing (UAT) clearance",
+      "Check on mobile, tablet, and desktop",
+      "Test security, speed, and key flows",
+      "Your final review and approval",
     ],
   },
   {
     stage: 6,
-    title: "6. Hosting",
-    defaultNotes: "Production cloud launch (AWS/GCP), custom domain DNS and SSL certificate binding, and 24/7 monitoring handover.",
+    title: "6. Launch & Support",
+    defaultNotes: "We publish your project live on your domain and keep monitoring it for smooth performance.",
     deliverables: [
-      "Production cloud infrastructure provisioning (AWS/GCP)",
-      "Custom domain DNS configuration & SSL TLS 1.3 certs",
-      "24/7 uptime monitoring & operational maintenance handover",
+      "Publish live on your custom domain",
+      "Set up HTTPS security and backups",
+      "Handover and ongoing support",
     ],
   },
 ];
@@ -198,8 +198,8 @@ export const EMPTY_PROJECT_PLACEHOLDER: ClientProject = {
   comments: [],
   payments: [],
   supportTickets: [],
-  referrals: {
-    referralCode: "OOMA-VERIFIED-5X",
+    referrals: {
+    referralCode: "",
     shareableUrl: "https://oomalabs.com/referrals",
     totalReferrals: 0,
     verifiedClientsCount: 0,
@@ -392,6 +392,8 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
           return {
             ...parsed,
             avatar: sanitizeAvatarUrl(parsed.avatar),
+            // Never trust cached portalRole from localStorage before Supabase session/profile verification
+            portalRole: "client",
             onboarded: parsed.onboarded !== undefined ? parsed.onboarded : true,
           };
         }
@@ -765,12 +767,9 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const logoutClient = () => {
     setClientUser(null);
-    localStorage.removeItem("ooma_client_user_inr");
-    localStorage.removeItem("ooma_real_client_user");
-    localStorage.removeItem("ooma_active_project_id_inr");
-    localStorage.removeItem("ooma_real_active_project_id");
-    localStorage.removeItem("ooma_remembered_email");
-    localStorage.removeItem("ooma_state");
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith("ooma_"))
+      .forEach((key) => localStorage.removeItem(key));
     sessionStorage.clear();
     const client = getSupabaseClient();
     if (client) {
@@ -1078,8 +1077,8 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       ratings: [],
       supportTickets: [],
       referrals: {
-        referralCode: `OOMA-${data.company.replace(/[^a-zA-Z]/g, "").slice(0, 4).toUpperCase() || "VIP"}-${Math.floor(1000 + Math.random() * 9000)}`,
-        shareableUrl: "https://oomalabs.com/portal/login?mode=signup&ref=OOMA-VIP",
+        referralCode: `OOMA-${data.company.replace(/[^a-zA-Z]/g, "").slice(0, 4).toUpperCase() || "REWARD"}-${Math.floor(1000 + Math.random() * 9000)}`,
+        shareableUrl: "https://oomalabs.com/portal/login?mode=signup&ref=OOMA-REWARD",
         totalReferrals: 0,
         totalEarnings: 0,
         pendingPayout: 0,
@@ -1089,7 +1088,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         isCardUnlocked: false,
         creditCardAmountINR: 5000,
         cardholderName: data.name,
-        unlockedCouponCode: "OOMA-VERIFIED-5X",
+        unlockedCouponCode: "",
         discountPercentage: 20,
         history: [],
       },
@@ -1286,8 +1285,9 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const payInvoice = (invoiceId: string, appliedCouponCode?: string, discountAmountINR?: number) => {
+    // UI-only simulation: clients must never mutate public.invoices or trigger payment receipts directly.
+    // Verified settlement happens exclusively via server-side payment webhook (service_role) or admin console.
     const now = new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
-    const paidInvoice = activeProject.payments.find((p) => p.id === invoiceId);
     setProjects((prev) =>
       prev.map((proj) => {
         if (proj.id === activeProject.id) {
@@ -1310,25 +1310,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
-
-    if (isSupabaseConfigured()) {
-      supabaseService.updateInvoice(invoiceId, {
-        status: "paid",
-        paidDate: now,
-        paymentMethod: "Online UPI / NetBanking",
-      }).catch(console.error);
-    }
-
-    if (paidInvoice && clientUser?.email) {
-      void sendTransactionalEmail("payment_receipt", {
-        email: clientUser.email,
-        company: activeProject.company,
-        invoiceNumber: paidInvoice.invoiceNumber,
-        milestoneTitle: paidInvoice.milestoneTitle,
-        amountPaid: Math.max(0, paidInvoice.amount - (discountAmountINR || 0)),
-        couponCode: appliedCouponCode || undefined,
-      });
-    }
   };
 
   const submitReferral = (data: {
@@ -1455,8 +1436,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               isCouponUnlocked: isNowUnlocked,
               isCardUnlocked: isNowUnlocked,
               creditCardAmountINR: currentRef.creditCardAmountINR || 5000,
-              cardholderName: currentRef.cardholderName || clientUser?.name || "VIP Partner",
-              unlockedCouponCode: "OOMA-VERIFIED-5X",
+              cardholderName: currentRef.cardholderName || clientUser?.name || "Reward Partner",
+              unlockedCouponCode: isNowUnlocked
+                ? (currentRef.unlockedCouponCode || `OOMA-REWARD-${proj.id.slice(-6).toUpperCase()}`)
+                : "",
               totalEarnings: (currentRef.totalEarnings || 0) + 50000,
               history: updatedHistory,
             },
@@ -1477,7 +1460,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (unlockedVip) {
         void sendTransactionalEmail("vip_card_unlocked", {
           email: referrerEmail,
-          couponCode: "OOMA-VERIFIED-5X",
+          couponCode: `OOMA-REWARD-${activeProject.id.slice(-6).toUpperCase()}`,
         });
       }
     }
@@ -2387,7 +2370,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         isCardUnlocked: false,
         creditCardAmountINR: 5000,
         cardholderName: clientData.company,
-        unlockedCouponCode: "OOMA-VERIFIED-5X",
+        unlockedCouponCode: "",
         discountPercentage: 20,
         totalEarnings: 0,
         pendingPayout: 0,
@@ -2531,6 +2514,12 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     );
   };
 
+  const sanitizeCsvCell = (value: string | number): string => {
+    const str = String(value ?? "");
+    const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  };
+
   const exportToSpreadsheetCSV = () => {
     const rows = getSpreadsheetRows();
     const headers = [
@@ -2554,17 +2543,17 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     rows.forEach((r) => {
       const line = [
-        `"${r.projectId}"`,
-        `"${r.projectTitle.replace(/"/g, '""')}"`,
-        `"${r.company.replace(/"/g, '""')}"`,
-        `"${r.clientName.replace(/"/g, '""')}"`,
-        `"${r.clientEmail}"`,
-        `"${r.stageName.replace(/"/g, '""')}"`,
-        `"${r.stageStatus}"`,
+        sanitizeCsvCell(r.projectId),
+        sanitizeCsvCell(r.projectTitle),
+        sanitizeCsvCell(r.company),
+        sanitizeCsvCell(r.clientName),
+        sanitizeCsvCell(r.clientEmail),
+        sanitizeCsvCell(r.stageName),
+        sanitizeCsvCell(r.stageStatus),
         r.stageProgress,
-        `"${r.stageDueDate}"`,
+        sanitizeCsvCell(r.stageDueDate),
         r.overallProgress,
-        `"${r.primaryUrl}"`,
+        sanitizeCsvCell(r.primaryUrl),
         r.totalBudgetINR,
         r.paidINR,
         r.pendingINR,

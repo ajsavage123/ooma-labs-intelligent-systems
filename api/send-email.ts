@@ -20,7 +20,40 @@ type VercelResponse = ServerResponse & {
 };
 
 const PUBLIC_IP_COOLDOWN_MS = 15_000;
+const MAX_RATE_LIMIT_ENTRIES = 5_000;
 const recentPublicRequests = new Map<string, number>();
+
+const pruneRateLimitMap = (now: number) => {
+  if (recentPublicRequests.size < MAX_RATE_LIMIT_ENTRIES) return;
+  for (const [key, ts] of recentPublicRequests.entries()) {
+    if (now - ts >= PUBLIC_IP_COOLDOWN_MS) {
+      recentPublicRequests.delete(key);
+    }
+  }
+};
+
+const verifyTurnstileToken = async (token: string | undefined, remoteIp: string): Promise<boolean> => {
+  const secret = (process.env.TURNSTILE_SECRET_KEY || "").trim();
+  if (!secret) return true; // Enforced automatically once TURNSTILE_SECRET_KEY is configured in Vercel
+  if (!token || token.trim().length === 0) return false;
+  try {
+    const form = new URLSearchParams({
+      secret,
+      response: token.trim(),
+      remoteip: remoteIp,
+    });
+    const resp = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    });
+    if (!resp.ok) return false;
+    const data = (await resp.json()) as { success?: boolean };
+    return Boolean(data.success);
+  } catch {
+    return false;
+  }
+};
 
 const getClientIp = (req: VercelRequest): string => {
   const fwd = req.headers["x-forwarded-for"];
@@ -55,6 +88,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     event?: EmailEventType;
     payload?: Record<string, unknown>;
     honeypot?: string;
+    turnstileToken?: string;
   };
 
   const event = body.event;
@@ -76,11 +110,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (body.honeypot && String(body.honeypot).trim().length > 0) {
       return res.status(200).json({ ok: true, skipped: true });
     }
-    const ipKey = `${event}:${getClientIp(req)}`;
+    const clientIp = getClientIp(req);
+    const ipKey = `${event}:${clientIp}`;
     const now = Date.now();
+    pruneRateLimitMap(now);
     const prev = recentPublicRequests.get(ipKey) || 0;
     if (now - prev < PUBLIC_IP_COOLDOWN_MS) {
       return res.status(429).json({ ok: false, error: "Too many requests. Please wait a moment." });
+    }
+    const turnstileOk = await verifyTurnstileToken(body.turnstileToken, clientIp);
+    if (!turnstileOk) {
+      return res.status(403).json({ ok: false, error: "Bot verification failed. Please retry." });
     }
     recentPublicRequests.set(ipKey, now);
   }

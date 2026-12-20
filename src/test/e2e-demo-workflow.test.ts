@@ -161,7 +161,7 @@ describe("E2E Demo Workflow: Complete Account Creation, Project Ingestion & Admi
       expect(savedProject.id).toBe(newProjectId);
       expect(savedProject.clientId).toBe(newClientId);
       expect(savedProject.milestones).toHaveLength(6);
-      expect(savedProject.milestones[0].title).toBe("1. Client Discovery");
+      expect(savedProject.milestones[0].title).toBe("1. Getting Started");
       expect(savedProject.milestones[0].deliverables?.length).toBeGreaterThanOrEqual(3);
       expect(savedProject.payments[0].gstSacCode).toBe("SAC-998314");
       expect(savedProject.payments[0].currency).toBe("INR");

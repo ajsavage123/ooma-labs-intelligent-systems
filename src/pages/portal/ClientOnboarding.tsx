@@ -22,6 +22,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
+import { authError } from "@/lib/auth-toast";
 import { OomaLogo } from "../../components/OomaLogo";
 
 export const ClientOnboarding: React.FC = () => {
@@ -82,15 +83,15 @@ export const ClientOnboarding: React.FC = () => {
   const handleNextToStep2 = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      toast.error("Please enter your name.");
+      authError("Please enter your name.");
       return;
     }
     if (!company.trim()) {
-      toast.error("Please enter your company or business name.");
+      authError("Please enter your company or business name.");
       return;
     }
     if (!phone.trim()) {
-      toast.error("Please enter your phone or WhatsApp number.");
+      authError("Please enter your phone or WhatsApp number.");
       return;
     }
     setStep(2);
@@ -99,7 +100,7 @@ export const ClientOnboarding: React.FC = () => {
   const handleStartProvisioning = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectTitle.trim()) {
-      toast.error("Please provide a name or title for your project.");
+      authError("Please provide a name or title for your project.");
       return;
     }
 
@@ -155,7 +156,7 @@ export const ClientOnboarding: React.FC = () => {
       clearTimeout(t2);
       clearTimeout(t3);
       const errorMessage = err instanceof Error ? err.message : "Failed to create project workspace. Please try again.";
-      toast.error(errorMessage);
+      authError(errorMessage);
       setStep(2);
     }
   };

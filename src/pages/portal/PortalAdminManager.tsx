@@ -58,272 +58,6 @@ import { OomaLogo } from "../../components/OomaLogo";
 import { AppleSpinner } from "../../components/AppleSpinner";
 import { getSupabaseClient, isSupabaseConfigured, testSupabaseConnection } from "../../lib/supabase";
 
-const SUPABASE_SCHEMA_SQL = `-- ==============================================================================
--- OOMA LABS INTELLIGENT SYSTEMS - CLIENT PORTAL DATABASE SCHEMA
--- Target Engine: PostgreSQL / Supabase
--- Currency: Indian Rupee (INR / ₹)
--- ==============================================================================
-
--- 1. Profiles Table (Admins & Clients)
-CREATE TABLE IF NOT EXISTS public.profiles (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  email TEXT UNIQUE NOT NULL,
-  company TEXT NOT NULL,
-  title TEXT,
-  phone TEXT,
-  avatar_url TEXT,
-  role TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('admin', 'client', 'engineer')),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
--- 2. Projects Table
-CREATE TABLE IF NOT EXISTS public.projects (
-  id TEXT PRIMARY KEY,
-  client_id TEXT NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  title TEXT NOT NULL,
-  company TEXT NOT NULL,
-  summary TEXT,
-  tier TEXT NOT NULL DEFAULT 'Strategic Engineering',
-  overall_progress INTEGER NOT NULL DEFAULT 0 CHECK (overall_progress >= 0 AND overall_progress <= 100),
-  status TEXT NOT NULL DEFAULT 'in_development',
-  start_date TEXT NOT NULL,
-  target_launch_date TEXT NOT NULL,
-  tech_stack TEXT[] DEFAULT '{}',
-  lead_name TEXT DEFAULT 'Arjun Mehta',
-  lead_role TEXT DEFAULT 'Lead Systems Architect (OOMA Labs Hyderabad)',
-  lead_email TEXT DEFAULT 'arjun@oomalabs.com',
-  lead_avatar TEXT DEFAULT '',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
--- 3. Milestones / Sprint Stages Table
-CREATE TABLE IF NOT EXISTS public.milestones (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-  title TEXT NOT NULL,
-  description TEXT,
-  status TEXT NOT NULL DEFAULT 'pending',
-  progress INTEGER NOT NULL DEFAULT 0,
-  due_date TEXT NOT NULL,
-  completed_date TEXT,
-  deliverables TEXT[] DEFAULT '{}',
-  sort_order INTEGER NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
--- 4. Live Deployment URLs Table
-CREATE TABLE IF NOT EXISTS public.live_urls (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-  label TEXT NOT NULL,
-  url TEXT NOT NULL,
-  type TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'live',
-  uptime TEXT DEFAULT '99.9%',
-  last_deployed TEXT DEFAULT 'Recently',
-  notes TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
--- 5. Invoices & Indian Payments Table
-CREATE TABLE IF NOT EXISTS public.invoices (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-  invoice_number TEXT NOT NULL UNIQUE,
-  milestone_title TEXT NOT NULL,
-  amount NUMERIC(12, 2) NOT NULL,
-  currency TEXT NOT NULL DEFAULT 'INR',
-  gst_sac TEXT DEFAULT '998314',
-  issue_date TEXT NOT NULL,
-  due_date TEXT NOT NULL,
-  paid_date TEXT,
-  status TEXT NOT NULL DEFAULT 'pending',
-  payment_method TEXT,
-  razorpay_payment_id TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
--- 6. Comments Table
-CREATE TABLE IF NOT EXISTS public.comments (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-  author_name TEXT NOT NULL,
-  author_role TEXT NOT NULL DEFAULT 'client',
-  author_avatar TEXT,
-  message TEXT NOT NULL,
-  is_pinned BOOLEAN DEFAULT FALSE,
-  attachments JSONB DEFAULT '[]'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
--- 7. Ratings Table
-CREATE TABLE IF NOT EXISTS public.ratings (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-  overall_score INTEGER NOT NULL CHECK (overall_score >= 1 AND overall_score <= 5),
-  engineering_quality INTEGER NOT NULL,
-  communication INTEGER NOT NULL,
-  velocity INTEGER NOT NULL,
-  ui_ux_design INTEGER NOT NULL,
-  feedback_text TEXT NOT NULL,
-  author_name TEXT NOT NULL,
-  client_recommendation BOOLEAN DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
--- 8. Support Tickets Table
-CREATE TABLE IF NOT EXISTS public.support_tickets (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-  ticket_number TEXT NOT NULL UNIQUE,
-  title TEXT NOT NULL,
-  description TEXT NOT NULL,
-  category TEXT NOT NULL,
-  priority TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'open',
-  assigned_engineer TEXT DEFAULT 'Arjun Mehta (Lead Systems Architect)',
-  updates JSONB DEFAULT '[]'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
--- Row Level Security (RLS) & Server-Side Role-Based Access Control (RBAC)
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.milestones ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.live_urls ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.comments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.ratings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Admins full access to profiles" ON public.profiles;
-DROP POLICY IF EXISTS "Users read own profile" ON public.profiles;
-DROP POLICY IF EXISTS "Users update own profile" ON public.profiles;
-DROP POLICY IF EXISTS "Admins full access to projects" ON public.projects;
-DROP POLICY IF EXISTS "Clients read own projects" ON public.projects;
-DROP POLICY IF EXISTS "Clients update own projects" ON public.projects;
-DROP POLICY IF EXISTS "Admins full access to milestones" ON public.milestones;
-DROP POLICY IF EXISTS "Clients read own project milestones" ON public.milestones;
-DROP POLICY IF EXISTS "Admins full access to live_urls" ON public.live_urls;
-DROP POLICY IF EXISTS "Clients read own project live_urls" ON public.live_urls;
-DROP POLICY IF EXISTS "Admins full access to invoices" ON public.invoices;
-DROP POLICY IF EXISTS "Clients read own project invoices" ON public.invoices;
-DROP POLICY IF EXISTS "Clients update own project invoices (simulation pay)" ON public.invoices;
-DROP POLICY IF EXISTS "Admins full access to support_tickets" ON public.support_tickets;
-DROP POLICY IF EXISTS "Clients access own project tickets" ON public.support_tickets;
-DROP POLICY IF EXISTS "Admins full access to comments" ON public.comments;
-DROP POLICY IF EXISTS "Project members access comments" ON public.comments;
-DROP POLICY IF EXISTS "Admins full access to ratings" ON public.ratings;
-DROP POLICY IF EXISTS "Clients submit project ratings" ON public.ratings;
-DROP POLICY IF EXISTS "Admins full access to referrals" ON public.referrals;
-DROP POLICY IF EXISTS "Clients read own referrals" ON public.referrals;
-DROP POLICY IF EXISTS "Clients insert own referrals" ON public.referrals;
-
--- Helper functions for server-side admin verification and role-lock enforcement
-CREATE OR REPLACE FUNCTION public.is_admin()
-RETURNS BOOLEAN
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = public
-STABLE
-AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE id = auth.uid()::text AND role = 'admin'
-  );
-$$;
-
-CREATE OR REPLACE FUNCTION public.get_my_profile_role()
-RETURNS TEXT
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = public
-STABLE
-AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid()::text LIMIT 1;
-$$;
-
--- 1. Profiles: Admins manage all; Users can read & update safe fields of their own profile
-CREATE POLICY "Admins full access to profiles" ON public.profiles FOR ALL 
-  USING (public.is_admin());
-CREATE POLICY "Users read own profile" ON public.profiles FOR SELECT 
-  USING (id = auth.uid()::text);
-CREATE POLICY "Users update own profile" ON public.profiles FOR UPDATE 
-  USING (id = auth.uid()::text)
-  WITH CHECK (id = auth.uid()::text AND role = public.get_my_profile_role());
-
--- 2. Projects: Admins manage all; Clients can only read their assigned project
-CREATE POLICY "Admins full access to projects" ON public.projects FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
-CREATE POLICY "Clients read own projects" ON public.projects FOR SELECT 
-  USING (client_id = auth.uid()::text);
-
--- 3. Milestones & Live URLs: Tenant isolated by project_id
-CREATE POLICY "Admins full access to milestones" ON public.milestones FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
-CREATE POLICY "Clients read own project milestones" ON public.milestones FOR SELECT 
-  USING (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = milestones.project_id AND projects.client_id = auth.uid()::text));
-
-CREATE POLICY "Admins full access to live_urls" ON public.live_urls FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
-CREATE POLICY "Clients read own project live_urls" ON public.live_urls FOR SELECT 
-  USING (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = live_urls.project_id AND projects.client_id = auth.uid()::text));
-
--- 4. Invoices & Billing: Admins manage; Clients read own
-CREATE POLICY "Admins full access to invoices" ON public.invoices FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
-CREATE POLICY "Clients read own project invoices" ON public.invoices FOR SELECT 
-  USING (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = invoices.project_id AND projects.client_id = auth.uid()::text));
-
--- 5. Support Tickets & Discussion
-CREATE POLICY "Admins full access to support_tickets" ON public.support_tickets FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
-CREATE POLICY "Clients access own project tickets" ON public.support_tickets FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = support_tickets.project_id AND projects.client_id = auth.uid()::text));
-
-CREATE POLICY "Admins full access to comments" ON public.comments FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
-CREATE POLICY "Project members access comments" ON public.comments FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = comments.project_id AND projects.client_id = auth.uid()::text));
-
--- 6. Referrals Table & 5-Client VIP Rewards
-CREATE TABLE IF NOT EXISTS public.referrals (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  referrer_project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-  referrer_name TEXT NOT NULL,
-  referrer_email TEXT NOT NULL,
-  referee_name TEXT NOT NULL,
-  referee_email TEXT NOT NULL,
-  referee_company TEXT DEFAULT '',
-  referee_phone TEXT DEFAULT '',
-  requirement_brief TEXT DEFAULT '',
-  status TEXT NOT NULL DEFAULT 'under_vetting' CHECK (status IN ('under_vetting', 'requirement_verified', 'advance_paid', 'verified_client', 'rejected')),
-  advance_paid_inr NUMERIC DEFAULT 0,
-  reward_amount NUMERIC DEFAULT 1000,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
-ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Admins full access to referrals" ON public.referrals FOR ALL 
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid()::text AND role = 'admin'));
-CREATE POLICY "Clients read own referrals" ON public.referrals FOR SELECT 
-  USING (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = referrals.referrer_project_id AND projects.client_id = auth.uid()::text));
-CREATE POLICY "Clients insert own referrals" ON public.referrals FOR INSERT 
-  WITH CHECK (EXISTS (SELECT 1 FROM public.projects WHERE projects.id = referrals.referrer_project_id AND projects.client_id = auth.uid()::text));
-
--- Enable Realtime
-ALTER PUBLICATION supabase_realtime ADD TABLE public.projects;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.milestones;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.invoices;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.live_urls;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.referrals;
-`;
-
-
 const getDefaultFutureDate = (days: number): string => {
   const d = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   return d.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
@@ -405,7 +139,6 @@ export const PortalAdminManager: React.FC = () => {
   const [isTestingSupabase, setIsTestingSupabase] = useState(false);
   const [isUploadingToSupabase, setIsUploadingToSupabase] = useState(false);
   const [isSyncingSupabase, setIsSyncingSupabase] = useState(false);
-  const [copiedSchema, setCopiedSchema] = useState(false);
 
   // Server-Verified Admin Gate: Requires active Supabase session + DB admin role
   const [isAdminVerified, setIsAdminVerified] = useState(false);
@@ -957,7 +690,7 @@ export const PortalAdminManager: React.FC = () => {
       setSettingsTechStack((currentProject.techStack || []).join(", "));
       setLeadName(currentProject.dedicatedLead?.name || "Arjun Mehta");
       setLeadRole(currentProject.dedicatedLead?.role || "Lead Systems Architect (OOMA Labs Hyderabad)");
-      setLeadEmail(currentProject.dedicatedLead?.email || "arjun@oomalabs.com");
+      setLeadEmail(currentProject.dedicatedLead?.email || "");
       const rawLeadPhone = currentProject.dedicatedLead?.phone || currentProject.dedicatedLead?.status || "";
       const isActualPhone = /^[+\d\s-]+$/.test(rawLeadPhone.trim()) && rawLeadPhone.trim().length >= 7;
       setLeadPhone(isActualPhone ? rawLeadPhone.trim() : "+91 80066 62364");
@@ -1361,7 +1094,7 @@ export const PortalAdminManager: React.FC = () => {
                     {clientUser?.name || "Lead Architect Admin"}
                   </div>
                   <div className="text-[10px] text-zinc-400 truncate leading-tight mt-0.5">
-                    {clientUser?.email || "admin@oomalabs.com"}
+                    {clientUser?.email || ""}
                   </div>
                   <div className="mt-1">
                     <span className="px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[9px] font-bold font-mono">
@@ -1885,7 +1618,7 @@ export const PortalAdminManager: React.FC = () => {
                   Referral Vetting & 5-Client Milestone Control
                 </h3>
                 <p className="text-xs text-zinc-400 mt-1">
-                  Manage incoming client introductions for <strong className="text-white">{currentProject.company}</strong>. Once 5 referred clients have their requirements vetted and pay their project advance, the 20% discount coupon (<code className="text-amber-400">{currentProject.referrals?.unlockedCouponCode || "OOMA-VERIFIED-5X"}</code>) unlocks automatically for them.
+                  Manage incoming client introductions for <strong className="text-white">{currentProject.company}</strong>. Once 5 referred clients have their requirements vetted and pay their project advance, the 20% discount coupon (<code className="text-amber-400">{currentProject.referrals?.unlockedCouponCode || "Locked until 5/5"}</code>) unlocks automatically for them.
                 </p>
               </div>
 
@@ -1931,7 +1664,7 @@ export const PortalAdminManager: React.FC = () => {
                   VIP Coupon Code
                 </span>
                 <div className="text-base font-mono font-bold text-amber-400 mt-1">
-                  {currentProject.referrals?.unlockedCouponCode || "OOMA-VERIFIED-5X"}
+                  {currentProject.referrals?.unlockedCouponCode || "LOCKED (0/5)"}
                 </div>
                 <span className="text-[11px] text-zinc-500 mt-1 block">20% Milestone Invoice Waiver</span>
               </div>
@@ -2454,18 +2187,9 @@ export const PortalAdminManager: React.FC = () => {
                   </p>
                 </div>
 
-                <Button
-                  onClick={() => {
-                    navigator.clipboard.writeText(SUPABASE_SCHEMA_SQL);
-                    setCopiedSchema(true);
-                    toast.success("Complete SQL schema copied to clipboard! Paste it into Supabase SQL Editor.");
-                    setTimeout(() => setCopiedSchema(false), 2500);
-                  }}
-                  className="bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold h-9 px-4 gap-2"
-                >
-                  {copiedSchema ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  <span>{copiedSchema ? "SQL Copied!" : "Copy SQL Schema Script"}</span>
-                </Button>
+                <div className="px-3 py-1.5 rounded-lg bg-[#121316] border border-[#27272a] text-[11px] font-mono text-zinc-300">
+                  Source: supabase/schema.sql
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
@@ -2520,9 +2244,9 @@ export const PortalAdminManager: React.FC = () => {
                   Tables: profiles, projects, milestones, live_urls, invoices, comments, ratings, support_tickets
                 </span>
               </div>
-              <pre className="p-4 rounded-lg bg-[#0d0e11] border border-[#27272a] text-zinc-300 text-[11px] font-mono overflow-x-auto max-h-60 overflow-y-auto leading-relaxed">
-                {SUPABASE_SCHEMA_SQL}
-              </pre>
+              <div className="p-4 rounded-lg bg-[#0d0e11] border border-[#27272a] text-zinc-400 text-xs leading-relaxed">
+                For security hardening, the raw SQL schema and RLS policies are no longer bundled in client-side JavaScript. Apply migrations directly from <code className="text-zinc-200">supabase/schema.sql</code> and <code className="text-zinc-200">supabase/migrations/</code> inside the Supabase SQL Editor or CLI.
+              </div>
             </div>
           </div>
         )}
@@ -3575,7 +3299,7 @@ export const PortalAdminManager: React.FC = () => {
                     <Input
                       value={leadEmail}
                       onChange={(e) => setLeadEmail(e.target.value)}
-                      placeholder="arjun@oomalabs.com"
+                      placeholder="lead@company.com"
                       className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
                     />
                   </div>
@@ -3585,7 +3309,7 @@ export const PortalAdminManager: React.FC = () => {
                     <Input
                       value={leadPhone}
                       onChange={(e) => setLeadPhone(e.target.value)}
-                      placeholder="+91 8006662364"
+                      placeholder="+91 9492827058"
                       className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
                     />
                   </div>

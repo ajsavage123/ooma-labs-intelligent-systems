@@ -115,29 +115,20 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
 
         {/* Action Buttons */}
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 pt-1">
-          {primaryLiveUrl ? (
-            <a
-              href={primaryLiveUrl.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold transition-transform active:scale-[0.98] shadow-md shadow-blue-900/30 text-center"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Launch App</span>
-              <ArrowUpRight className="w-3 h-3" />
-            </a>
-          ) : (
-            <button
-              onClick={() => onNavigateTab("milestones")}
-              className="flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold transition-transform active:scale-[0.98] text-center"
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>View Stages</span>
-            </button>
-          )}
+          <a
+            href={primaryLiveUrl?.url || "#"}
+            target={primaryLiveUrl ? "_blank" : undefined}
+            rel={primaryLiveUrl ? "noopener noreferrer" : undefined}
+            onClick={(e) => { if (!primaryLiveUrl) e.preventDefault(); }}
+            className={`flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-white text-xs font-bold transition-all ${!primaryLiveUrl ? "bg-zinc-800 opacity-50 cursor-not-allowed pointer-events-none hover:bg-zinc-800" : "bg-[#2563eb] hover:bg-[#1d4ed8] shadow-md shadow-blue-900/30 active:scale-[0.98]"}`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Launch App</span>
+            <ArrowUpRight className="w-3 h-3" />
+          </a>
 
           <a
-            href="https://wa.me/919849021345?text=Hi%20Arjun,%20checking%20in%20on%20my%20OOMA%20LABS%20project."
+            href="https://wa.me/919492827058?text=Hi%20Arjun,%20checking%20in%20on%20my%20OOMA%20LABS%20project."
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#064e3b] hover:bg-[#047857] text-emerald-200 text-xs font-bold border border-emerald-800 transition-transform active:scale-[0.98] text-center"
@@ -188,13 +179,13 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
           </div>
         </button>
 
-        {/* Rewards / VIP Card Tile */}
+        {/* Rewards / Reward Card Tile */}
         <button
           onClick={() => onNavigateTab("referrals")}
           className="bg-[#18181b] hover:bg-[#202024] border border-[#27272a] hover:border-[#3f3f46] p-3.5 rounded-2xl text-left transition-all active:scale-[0.98] space-y-1.5 group"
         >
           <div className="flex items-center justify-between text-zinc-400">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">VIP Credit Card</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Reward Card</span>
             <Gift className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-xl sm:text-2xl font-bold text-white">
@@ -264,27 +255,27 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
         </div>
       </div>
 
-      {/* 4. OOMA VIP CREDIT CARD COMPACT TEASER */}
+      {/* 4. OOMA REWARD CARD COMPACT TEASER */}
       <div
         onClick={() => onNavigateTab("referrals")}
         className="bg-gradient-to-r from-zinc-950 via-zinc-900 to-black border border-amber-900/40 rounded-2xl p-4 cursor-pointer hover:border-amber-600/60 transition-all active:scale-[0.98] shadow-lg shadow-black/40"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="relative w-16 h-10 sm:w-20 sm:h-12 rounded-lg overflow-hidden border border-amber-500/40 shadow-md shrink-0">
+            <div className="relative w-16 h-10 sm:w-20 sm:h-12 rounded-lg overflow-hidden border border-purple-500/40 shadow-md shrink-0">
               <img
-                src={isCardUnlocked ? "/ooma-vip-card-unlocked.png" : "/ooma-vip-card-ribbon.png"}
-                alt="OOMA LABS VIP Card"
+                src="/ooma-vip-card.png"
+                alt="OOMA LABS Reward Card"
                 className="w-full h-full object-cover"
               />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-amber-200">OOMA LABS Credit Card</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 font-mono font-semibold">VIP</span>
+                <span className="text-xs font-bold text-amber-200">OOMA LABS Reward Card</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 font-mono font-semibold">Reward</span>
               </div>
               <p className="text-[11px] text-zinc-400 mt-0.5">
-                {isCardUnlocked ? "Card Active: ₹5,000 credit applied to next sprint" : "Refer 5 verified clients to unlock your ₹5,000 credit card"}
+                {isCardUnlocked ? "Card Active: ₹5,000 credit applied to next sprint" : "Refer 5 verified clients to unlock your ₹5,000 reward card"}
               </p>
             </div>
           </div>
@@ -312,7 +303,7 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
         </div>
 
         <a
-          href="https://wa.me/919849021345?text=Namaste%20Arjun,%20checking%20in%20on%20my%20project%20deliverables."
+          href="https://wa.me/919492827058?text=Namaste%20Arjun,%20checking%20in%20on%20my%20project%20deliverables."
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#064e3b] hover:bg-[#047857] text-emerald-200 text-xs font-bold border border-emerald-800 transition-transform active:scale-95 shrink-0"
