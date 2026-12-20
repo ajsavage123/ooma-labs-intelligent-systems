@@ -128,14 +128,26 @@ export function ensure6PhaseMilestones(project: {
         !m.description?.toLowerCase().includes("initial database schemas, authentication")
     );
 
+  const isLegacyJargon = (text?: string) => {
+    if (!text) return true;
+    return /intake of all client assets|formal scope of work \(sow\)|figma wireframes, design tokens|fullstack engineering implementation|security penetration audits|production cloud launch \(aws\/gcp\)|brand identity & design tokens|entity-relationship \(er\) schemas|ssl tls 1\.3/i.test(text);
+  };
+
   if (isStrictlyCompliant) {
-    return current.map((m, idx) => ({
-      ...m,
-      title: CANONICAL_6_STAGES[idx]?.title || m.title,
-      notes: m.notes || m.description || CANONICAL_6_STAGES[idx]?.defaultNotes || "",
-      description: m.notes || m.description || CANONICAL_6_STAGES[idx]?.defaultNotes || "",
-      deliverables: m.deliverables && m.deliverables.length > 0 ? m.deliverables : (CANONICAL_6_STAGES[idx]?.deliverables || []),
-    }));
+    return current.map((m, idx) => {
+      const stage = CANONICAL_6_STAGES[idx];
+      const cleanNote = isLegacyJargon(m.notes || m.description) ? (stage?.defaultNotes || "") : (m.notes || m.description || "");
+      const hasLegacyDeliverable = (m.deliverables || []).some((d) => isLegacyJargon(d));
+      return {
+        ...m,
+        title: stage?.title || m.title,
+        notes: cleanNote,
+        description: cleanNote,
+        deliverables: m.deliverables && m.deliverables.length > 0 && !hasLegacyDeliverable
+          ? m.deliverables
+          : (stage?.deliverables || []),
+      };
+    });
   }
 
   // Generate standard 6 stages, preserving progress and custom notes
@@ -2223,6 +2235,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const updateInvoice = (projectId: string, invoiceId: string, updates: Partial<ClientPayment>) => {
+    const targetProject = projects.find((p) => p.id === projectId);
+    const targetInvoice = targetProject?.payments.find((p) => p.id === invoiceId);
+    const wasAlreadyPaid = targetInvoice?.status === "paid";
+
     setProjects((prev) =>
       prev.map((proj) => {
         if (proj.id === projectId) {
@@ -2237,6 +2253,21 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     if (isSupabaseConfigured()) {
       supabaseService.updateInvoice(invoiceId, updates).catch(console.error);
+    }
+
+    // Verified billing loop: send receipt email ONLY when admin transitions an invoice to paid
+    if (!wasAlreadyPaid && updates.status === "paid" && targetProject && targetInvoice) {
+      const clientEmail = clients.find((c) => c.id === targetProject.clientId)?.email;
+      if (clientEmail) {
+        void sendTransactionalEmail("payment_receipt", {
+          email: clientEmail,
+          company: targetProject.company,
+          invoiceNumber: targetInvoice.invoiceNumber,
+          milestoneTitle: targetInvoice.milestoneTitle,
+          amountPaid: updates.netPayableINR ?? targetInvoice.netPayableINR ?? targetInvoice.amount,
+          couponCode: updates.appliedCouponCode || targetInvoice.appliedCouponCode || undefined,
+        });
+      }
     }
   };
 

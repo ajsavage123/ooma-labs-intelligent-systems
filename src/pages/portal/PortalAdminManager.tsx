@@ -370,33 +370,33 @@ export const PortalAdminManager: React.FC = () => {
         techStack: newTechStack.split(",").map((s) => s.trim()),
         milestones: [
           {
-            title: "Phase 1: Client Discovery",
-            description: "Intake and audit of client assets, design tokens, external API credentials, and cloud infrastructure.",
+            title: "1. Getting Started",
+            description: "We collect your brand assets, logos, logins, and goals so we can kick off smoothly.",
             dueDate: "Within 2 Weeks",
           },
           {
-            title: "Phase 2: Objective Requirements Gathering",
-            description: "Formal Scope of Work (SOW), functional specifications, user story journeys, and database ER schema sign-off.",
+            title: "2. Planning & Features",
+            description: "We list every page and feature we are building so everything is clear before design starts.",
             dueDate: "Within 4 Weeks",
           },
           {
-            title: "Phase 3: UI/UX Development",
-            description: "Interactive Figma wireframes, component design system, and client design review sign-off.",
+            title: "3. Design (UI/UX)",
+            description: "We design the look and feel of your website or app for both mobile and desktop.",
             dueDate: "Within 6 Weeks",
           },
           {
-            title: "Phase 4: Development",
-            description: "Fullstack engineering implementation, backend APIs, database migrations, and frontend state architecture.",
+            title: "4. Building Your App",
+            description: "Our team builds your screens, backend features, database, and third-party integrations.",
             dueDate: "Within 10 Weeks",
           },
           {
-            title: "Phase 5: Testing",
-            description: "Rigorous quality assurance, cross-device testing, security penetration audits, and client UAT sign-off.",
+            title: "5. Testing & Review",
+            description: "We test everything across phones and browsers and fix any issues before launch.",
             dueDate: "Within 12 Weeks",
           },
           {
-            title: "Phase 6: Hosting",
-            description: "Production cloud launch (AWS/GCP), custom domain DNS and SSL certificate binding, 24/7 monitoring handover.",
+            title: "6. Launch & Support",
+            description: "We publish your project live on your domain and keep monitoring it for smooth performance.",
             dueDate: newLaunchDate,
           },
         ],
@@ -486,7 +486,7 @@ export const PortalAdminManager: React.FC = () => {
       razorpayPaymentId: paymentRefInput.trim(),
     });
 
-    toast.success(`Invoice #${selectedInvoiceForPayment.invoiceNumber} marked as PAID (Ref: ${paymentRefInput.trim()})`);
+    toast.success(`Invoice #${selectedInvoiceForPayment.invoiceNumber} marked as PAID & receipt queued (Ref: ${paymentRefInput.trim()})`);
     setSelectedInvoiceForPayment(null);
     setPaymentRefInput("");
   };
@@ -1248,7 +1248,7 @@ export const PortalAdminManager: React.FC = () => {
                     />
                   </div>
                   <div className="text-[10px] text-zinc-500 mt-1.5 flex items-center justify-between">
-                    <span>Referrals: {currentProject.referrals?.verifiedClientsCount || 0}/4</span>
+                    <span>Referrals: {currentProject.referrals?.verifiedClientsCount || 0}/5</span>
                     <span>Direct WhatsApp: Live</span>
                   </div>
                 </div>
