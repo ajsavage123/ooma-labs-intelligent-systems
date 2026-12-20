@@ -208,6 +208,22 @@ export const PortalAdminManager: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdminVerified]);
 
+  const handleSyncSupabase = async () => {
+    setIsSyncingSupabase(true);
+    try {
+      const res = await syncSupabase();
+      if (res?.success) {
+        toast.success("Synced latest data from Supabase");
+      } else {
+        toast.error(res?.message || "Sync failed. Please retry.");
+      }
+    } catch {
+      toast.error("Sync failed. Please retry.");
+    } finally {
+      setIsSyncingSupabase(false);
+    }
+  };
+
   const handleAdminLogout = () => {
     setIsAdminVerified(false);
     logoutClient();
