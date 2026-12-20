@@ -959,7 +959,7 @@ export const PortalAdminManager: React.FC = () => {
         >
           {/* Mobile Drawer Header with Close Button */}
           <div className="lg:hidden flex items-center justify-between p-3.5 border-b border-[#1f202b] bg-[#090a10] shrink-0">
-            <OomaLogo linkTo="/portal/admin" variant="dark" size="sm" subtitle="ADMIN CONSOLE" />
+            <OomaLogo linkTo="/oomaadmin" variant="dark" size="sm" subtitle="ADMIN CONSOLE" />
             <button
               type="button"
               onClick={() => setIsMobileSidebarOpen(false)}

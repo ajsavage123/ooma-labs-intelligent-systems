@@ -42,7 +42,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/portal": "Client Portal — Ooma Labs",
   "/portal/login": "Sign In — Ooma Labs Client Portal",
   "/portal/onboarding": "Project Onboarding — Ooma Labs",
-  "/portal/admin": "Admin Console — Ooma Labs",
+  "/oomaadmin": "Admin Console — Ooma Labs",
   "/products": "Products — Ooma Labs",
   "/freelance": "Join as a Freelancer — Ooma Labs",
   "/about": "About — Ooma Labs",
@@ -78,8 +78,7 @@ const App = () => (
                 <Route path="/portal" element={<ClientPortal />} />
                 <Route path="/portal/login" element={<ClientPortalLogin />} />
                 <Route path="/portal/onboarding" element={<ClientOnboarding />} />
-                <Route path="/portal/admin" element={<PortalAdminManager />} />
-                <Route path="/admin" element={<Navigate to="/portal/admin" replace />} />
+                <Route path="/oomaadmin" element={<PortalAdminManager />} />
                 <Route path="/free-quotation" element={<FreeQuotationPage />} />
                 <Route path="/quotation" element={<Navigate to="/free-quotation" replace />} />
                 <Route path="/client-portal" element={<Navigate to="/portal" replace />} />

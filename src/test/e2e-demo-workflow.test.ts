@@ -187,7 +187,7 @@ describe("E2E Demo Workflow: Complete Account Creation, Project Ingestion & Admi
       );
     };
 
-    it("strictly blocks unauthenticated or client-role accounts from /portal/admin", () => {
+    it("strictly blocks unauthenticated or client-role accounts from /oomaadmin", () => {
       expect(isAuthorizedServerAdmin(null, false)).toBe(false);
       expect(isAuthorizedServerAdmin("client", false)).toBe(false);
       expect(isAuthorizedServerAdmin("client_admin", false)).toBe(false);

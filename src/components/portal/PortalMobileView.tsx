@@ -731,7 +731,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             {/* Admin Manager visible strictly to users with portalRole === 'admin' */}
             {clientUser?.portalRole === "admin" && (
               <Link
-                to="/portal/admin"
+                to="/oomaadmin"
                 className="hidden lg:flex items-center gap-1 text-xs font-semibold text-zinc-300 hover:text-white px-3 py-1.5 rounded-xl bg-[#18181b] hover:bg-[#27272a] border border-[#27272a] transition-colors"
               >
                 <span>Admin Manager</span>
@@ -832,7 +832,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 {clientUser?.portalRole === "admin" && (
                   <DropdownMenuItem asChild>
                     <Link
-                      to="/portal/admin"
+                      to="/oomaadmin"
                       className="text-xs text-purple-400 hover:text-purple-300 hover:bg-[#27272a] font-semibold cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                     >
                       <Building className="w-3.5 h-3.5 text-purple-400" />
@@ -2398,7 +2398,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
 
                   {clientUser?.portalRole === "admin" && (
                     <Link
-                      to="/portal/admin"
+                      to="/oomaadmin"
                       onClick={() => setMenuOpen(false)}
                       className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-semibold text-purple-300 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
                     >

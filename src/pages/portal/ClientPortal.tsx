@@ -199,7 +199,7 @@ export const ClientPortal: React.FC = () => {
                 <span className="text-xs text-zinc-400">Admin Privileges Active:</span>
                 <Button
                   size="sm"
-                  onClick={() => navigate("/portal/admin")}
+                  onClick={() => navigate("/oomaadmin")}
                   className="bg-purple-600 hover:bg-purple-700 text-white text-xs rounded-lg h-8 flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -229,7 +229,7 @@ export const ClientPortal: React.FC = () => {
             <Eye className="w-4 h-4 text-emerald-400" />
             <span>Viewing in <strong>Admin Client Preview Mode</strong> — {activeProject.title} ({activeProject.company})</span>
           </div>
-          <Link to="/portal/admin" className="bg-[#27272a] hover:bg-[#3f3f46] text-white font-bold px-3 py-1 rounded-md text-[11px] flex items-center gap-1 border border-[#3f3f46] transition-colors">
+          <Link to="/oomaadmin" className="bg-[#27272a] hover:bg-[#3f3f46] text-white font-bold px-3 py-1 rounded-md text-[11px] flex items-center gap-1 border border-[#3f3f46] transition-colors">
             <span>Exit Preview</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
