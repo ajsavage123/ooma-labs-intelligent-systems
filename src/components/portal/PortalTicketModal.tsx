@@ -12,7 +12,7 @@ import {
   Image as ImageIcon,
   AlertTriangle,
   Bug,
-  Sparkles,
+  PlusCircle,
   GitPullRequest,
   CreditCard,
   ShieldAlert,
@@ -45,7 +45,7 @@ const CATEGORIES: {
 }[] = [
   { key: "bug", label: "Bug / Defect", icon: Bug, description: "System error, broken flow, or visual defect" },
   { key: "change_request", label: "Change Request", icon: GitPullRequest, description: "Modification to agreed SOW or workflow" },
-  { key: "feature", label: "New Feature", icon: Sparkles, description: "New functionality or capability request" },
+  { key: "feature", label: "New Feature", icon: PlusCircle, description: "New functionality or capability request" },
   { key: "billing", label: "Billing & Invoicing", icon: CreditCard, description: "Milestone payment, invoice, or tax question" },
   { key: "security", label: "Security & Access", icon: ShieldAlert, description: "Credentials, permissions, or security inquiry" },
   { key: "general_inquiry", label: "General Inquiry", icon: HelpCircle, description: "Technical questions or architecture guidance" },

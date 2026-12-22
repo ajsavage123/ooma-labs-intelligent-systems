@@ -59,6 +59,11 @@ const RouteTitleUpdater = () => {
   return null;
 };
 
+const AdminChatSuppression = () => {
+  const { pathname } = useLocation();
+  return pathname === "/oomaadmin" ? null : <QuoteChatWidget />;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -98,7 +103,7 @@ const App = () => (
             </Suspense>
           </ErrorBoundary>
           <CookieConsent />
-          <QuoteChatWidget />
+          <AdminChatSuppression />
         </BrowserRouter>
         </ClientPortalProvider>
       </AuthProvider>

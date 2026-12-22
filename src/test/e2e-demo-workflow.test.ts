@@ -165,7 +165,7 @@ describe("E2E Demo Workflow: Complete Account Creation, Project Ingestion & Admi
       expect(savedProject.milestones[0].deliverables?.length).toBeGreaterThanOrEqual(3);
       expect(savedProject.payments[0].gstSacCode).toBe("SAC-998314");
       expect(savedProject.payments[0].currency).toBe("INR");
-      expect(savedProject.dedicatedLead.name).toBe("Arjun Mehta");
+      expect(savedProject.dedicatedLead.name).toBe("OOMA Labs Team");
     });
   });
 

@@ -23,6 +23,7 @@ import {
   ExternalLink,
   RefreshCw,
   Database,
+  Edit,
   Check,
   Copy,
   ShieldCheck,
@@ -254,6 +255,13 @@ export const PortalAdminManager: React.FC = () => {
   const [newInvAmount, setNewInvAmount] = useState<number | string>("");
   const [newInvDueDate, setNewInvDueDate] = useState(() => new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0]);
 
+  // Edit Invoice Modal State
+  const [editingInvoice, setEditingInvoice] = useState<ClientPayment | null>(null);
+  const [editInvTitle, setEditInvTitle] = useState("");
+  const [editInvAmount, setEditInvAmount] = useState<string>("");
+  const [editInvDueDate, setEditInvDueDate] = useState("");
+  const [editInvGstSac, setEditInvGstSac] = useState("998314");
+
   // Mark as Paid Dialog State (H-3)
   const [selectedInvoiceForPayment, setSelectedInvoiceForPayment] = useState<ClientPayment | null>(null);
   const [paymentRefInput, setPaymentRefInput] = useState("");
@@ -312,7 +320,11 @@ export const PortalAdminManager: React.FC = () => {
   // Dedicated log notes state per milestone
   const [stageNotes, setStageNotes] = useState<Record<string, string>>({});
   const [savingStageId, setSavingStageId] = useState<string | null>(null);
-  const [expandedUpcomingStages, setExpandedUpcomingStages] = useState<Record<string, boolean>>({});
+  const [isEditingMilestone, setIsEditingMilestone] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
+  const [selectedStageIdx, setSelectedStageIdx] = useState<number | null>(null);
 
   // Synchronize stage notes with currentProject milestones
   useEffect(() => {
@@ -486,6 +498,38 @@ export const PortalAdminManager: React.FC = () => {
     setIsAddInvoiceOpen(false);
   };
 
+  const handleOpenEditInvoice = (invoice: ClientPayment) => {
+    setEditingInvoice(invoice);
+    setEditInvTitle(invoice.milestoneTitle || "");
+    setEditInvAmount(String(invoice.amount ?? ""));
+    setEditInvDueDate(invoice.dueDate || "");
+    setEditInvGstSac(invoice.gstSacCode || "998314");
+  };
+
+  const handleEditInvoiceSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentProject || !editingInvoice) return;
+    const parsedAmount = Number(editInvAmount);
+    if (!editInvTitle.trim()) {
+      toast.error("Please enter a milestone title");
+      return;
+    }
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      toast.error("Please enter a valid positive amount (INR)");
+      return;
+    }
+
+    updateInvoice(currentProject.id, editingInvoice.id, {
+      milestoneTitle: editInvTitle.trim(),
+      amount: parsedAmount,
+      dueDate: editInvDueDate.trim(),
+      gstSacCode: editInvGstSac.trim() || "998314",
+    });
+
+    toast.success(`Invoice #${editingInvoice.invoiceNumber} updated!`);
+    setEditingInvoice(null);
+  };
+
   // Handle confirming mark as paid with reference (H-3)
   const handleConfirmMarkAsPaid = (e: React.FormEvent) => {
     e.preventDefault();
@@ -576,7 +620,7 @@ export const PortalAdminManager: React.FC = () => {
 
   const handleUpdateTicketStatus = (ticketId: string, status: TicketStatus, engineerName?: string) => {
     if (!currentProject) return;
-    const finalEngineer = engineerName || ticketAssignee[ticketId] || currentProject.dedicatedLead?.name || "Arjun Mehta (Lead Systems Architect)";
+    const finalEngineer = engineerName || ticketAssignee[ticketId] || currentProject.dedicatedLead?.name || "OOMA Labs Team (Lead Systems Architect)";
     updateTicketStatus(currentProject.id, ticketId, status, finalEngineer);
     toast.success(`Ticket status updated to "${status.toUpperCase().replace(/_/g, " ")}"`);
   };
@@ -639,6 +683,53 @@ export const PortalAdminManager: React.FC = () => {
     }
     return [];
   });
+  const [messageFilter, setMessageFilter] = useState<"all" | "pinned" | "client">("all");
+
+  // Hydrate & live-sync quotation leads from Supabase public.quotations (falls back gracefully to localStorage)
+  useEffect(() => {
+    if (!isAdminVerified) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    let isMounted = true;
+
+    const loadQuotations = async () => {
+      const { data, error } = await supabase
+        .from("quotations")
+        .select("*")
+        .order("submitted_at", { ascending: false });
+      if (error || !data || !isMounted) return;
+      const mapped: QuotationLead[] = data.map((row) => ({
+        id: row.id,
+        contactName: row.contact_name || "",
+        companyName: row.company_name || "",
+        email: row.email || "",
+        phone: row.phone || "",
+        projectCategory: row.project_category || "",
+        requirementScope: row.requirement_scope || "",
+        budgetRange: row.budget_range || "",
+        timeline: row.timeline || "",
+        submittedAt: row.submitted_at || new Date().toISOString(),
+        status: row.status || "pending_review",
+      }));
+      setQuotationLeads(mapped);
+    };
+
+    void loadQuotations();
+    const channel = supabase
+      .channel("admin-quotations-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "quotations" }, (payload) => {
+        if (payload.eventType === "INSERT") {
+          toast.info("New quotation lead received!");
+        }
+        void loadQuotations();
+      })
+      .subscribe();
+
+    return () => {
+      isMounted = false;
+      supabase.removeChannel(channel).catch(() => undefined);
+    };
+  }, [isAdminVerified]);
 
   const handleConvertQuotation = (lead: QuotationLead) => {
     setNewClientName(lead.contactName || "");
@@ -661,6 +752,10 @@ export const PortalAdminManager: React.FC = () => {
       }
       return updated;
     });
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      void supabase.from("quotations").delete().eq("id", leadId);
+    }
     toast.success("Quotation lead removed.");
   };
 
@@ -674,6 +769,10 @@ export const PortalAdminManager: React.FC = () => {
       }
       return updated;
     });
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      void supabase.from("quotations").update({ status, updated_at: new Date().toISOString() }).eq("id", leadId);
+    }
     toast.success(`Quotation lead marked as ${status.replace(/_/g, " ")}`);
   };
 
@@ -704,7 +803,7 @@ export const PortalAdminManager: React.FC = () => {
       setSettingsStartDate(currentProject.startDate || "");
       setSettingsTargetDate(currentProject.targetLaunchDate || "");
       setSettingsTechStack((currentProject.techStack || []).join(", "));
-      setLeadName(currentProject.dedicatedLead?.name || "Arjun Mehta");
+      setLeadName(currentProject.dedicatedLead?.name || "OOMA Labs Team");
       setLeadRole(currentProject.dedicatedLead?.role || "Lead Systems Architect (OOMA Labs Hyderabad)");
       setLeadEmail(currentProject.dedicatedLead?.email || "");
       const rawLeadPhone = currentProject.dedicatedLead?.phone || currentProject.dedicatedLead?.status || "";
@@ -876,14 +975,26 @@ export const PortalAdminManager: React.FC = () => {
               </div>
             </SelectTrigger>
             <SelectContent className="bg-[#12131b] border-[#222432] text-white">
-              {projects.map((proj) => (
-                <SelectItem key={proj.id} value={proj.id} className="text-xs">
-                  <div className="flex items-center justify-between gap-4 w-full">
-                    <span className="font-semibold">{proj.company}</span>
-                    <span className="text-zinc-500 font-mono text-[10px]">({proj.title})</span>
-                  </div>
-                </SelectItem>
-              ))}
+              {projects.map((proj) => {
+                const openT = (proj.supportTickets || []).filter((t) => t.status !== "resolved").length;
+                const unpaidI = (proj.payments || []).filter((p) => p.status !== "paid").length;
+                const alerts = openT + unpaidI;
+                return (
+                  <SelectItem key={proj.id} value={proj.id} className="text-xs">
+                    <div className="flex items-center justify-between gap-3 w-full">
+                      <span className="font-semibold">{proj.company}</span>
+                      <span className="flex items-center gap-1.5">
+                        {alerts > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold">
+                            {alerts}
+                          </span>
+                        )}
+                        <span className="text-zinc-500 font-mono text-[10px]">({proj.title})</span>
+                      </span>
+                    </div>
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         </div>
@@ -917,18 +1028,6 @@ export const PortalAdminManager: React.FC = () => {
             <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">New Project</span>
             <span className="sm:hidden">+ Proj</span>
-          </Button>
-
-          {/* Export CSV */}
-          <Button
-            onClick={() => exportToSpreadsheetCSV()}
-            size="sm"
-            variant="outline"
-            className="border-[#272835] bg-[#12131b] hover:bg-[#1c1d28] text-zinc-300 hover:text-white text-xs h-9 min-h-[36px] px-3 gap-1.5"
-            title="Export CSV"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">CSV</span>
           </Button>
 
           {/* Return to Client View */}
@@ -1125,40 +1224,28 @@ export const PortalAdminManager: React.FC = () => {
 
         {/* ─── 2B. MAIN WORKSPACE CANVAS ─── */}
         <main className="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 bg-[#090a10]">
-          {/* LIVE ACTION NEEDED BAR — never miss a client request */}
-          {currentProject && (() => {
-            const openTicketsCount = (currentProject.supportTickets || []).filter((t) => t.status !== "resolved").length;
-            const pendingInvoicesCount = (currentProject.payments || []).filter((p) => p.status !== "paid").length;
-            const pendingRefsCount = (currentProject.referrals?.history || []).filter((r) => r.status === "under_vetting" || r.status === "requirement_verified").length;
+          {/* GLOBAL ALL-PROJECTS ALERT BAR — spot client requests on ANY project */}
+          {projects.length > 0 && (() => {
+            const totalOpenTickets = projects.reduce((sum, p) => sum + (p.supportTickets || []).filter((t) => t.status !== "resolved").length, 0);
+            const totalUnpaidInvoices = projects.reduce((sum, p) => sum + (p.payments || []).filter((p) => p.status !== "paid").length, 0);
+            const totalPendingRefs = projects.reduce((sum, p) => sum + (p.referrals?.history || []).filter((r) => r.status === "under_vetting" || r.status === "requirement_verified").length, 0);
             const leadsCount = quotationLeads.length;
             return (
               <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-[#0e0f17] border border-[#1f202b]">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                     <span className={`w-1.5 h-1.5 rounded-full ${supabaseStatus === "connected" ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
-                    {supabaseStatus === "connected" ? "Live Sync On" : "Syncing..."}
+                    {supabaseStatus === "connected" ? `Live · ${projects.length} Project${projects.length === 1 ? "" : "s"}` : "Syncing..."}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveAdminTab("tickets")}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${openTicketsCount > 0 ? "bg-red-500/10 text-red-300 border-red-500/30 hover:bg-red-500/20" : "bg-[#151621] text-zinc-400 border-[#232536] hover:text-white"}`}
-                  >
-                    {openTicketsCount} Open Ticket{openTicketsCount === 1 ? "" : "s"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveAdminTab("billing")}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${pendingInvoicesCount > 0 ? "bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20" : "bg-[#151621] text-zinc-400 border-[#232536] hover:text-white"}`}
-                  >
-                    {pendingInvoicesCount} Pending Invoice{pendingInvoicesCount === 1 ? "" : "s"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveAdminTab("referrals")}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${pendingRefsCount > 0 ? "bg-purple-500/10 text-purple-300 border-purple-500/30 hover:bg-purple-500/20" : "bg-[#151621] text-zinc-400 border-[#232536] hover:text-white"}`}
-                  >
-                    {pendingRefsCount} Referral{pendingRefsCount === 1 ? "" : "s"} to Review
-                  </button>
+                  <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${totalOpenTickets > 0 ? "bg-red-500/10 text-red-300 border-red-500/30" : "bg-[#151621] text-zinc-400 border-[#232536]"}`}>
+                    All Tickets: {totalOpenTickets}
+                  </span>
+                  <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${totalUnpaidInvoices > 0 ? "bg-amber-500/10 text-amber-300 border-amber-500/30" : "bg-[#151621] text-zinc-400 border-[#232536]"}`}>
+                    All Unpaid: {totalUnpaidInvoices}
+                  </span>
+                  <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${totalPendingRefs > 0 ? "bg-purple-500/10 text-purple-300 border-purple-500/30" : "bg-[#151621] text-zinc-400 border-[#232536]"}`}>
+                    All Referrals: {totalPendingRefs}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setActiveAdminTab("quotations")}
@@ -1183,8 +1270,14 @@ export const PortalAdminManager: React.FC = () => {
           {/* TOP KPI STATS SUMMARY ROW */}
           {currentProject && (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-              {/* Stat 1: Stage Progress */}
-              <div className="bg-[#0e0f17] border border-[#1f202b] rounded-xl p-4 flex flex-col justify-between hover:border-zinc-700 transition-colors shadow-sm">
+              {/* Stat 1: Stage Progress (clickable) */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveAdminTab("stages")}
+                onKeyDown={(e) => e.key === "Enter" && setActiveAdminTab("stages")}
+                className="bg-[#0e0f17] border border-[#1f202b] rounded-xl p-4 flex flex-col justify-between hover:border-blue-500/50 cursor-pointer transition-colors shadow-sm"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                     Lifecycle Progress
@@ -1221,7 +1314,13 @@ export const PortalAdminManager: React.FC = () => {
                 const paidBilled = (currentProject.payments || []).filter((p) => p.status === "paid").reduce((acc, p) => acc + (p.amount || 0), 0);
                 const paidCount = (currentProject.payments || []).filter((p) => p.status === "paid").length;
                 return (
-                  <div className="bg-[#0e0f17] border border-[#1f202b] rounded-xl p-4 flex flex-col justify-between hover:border-zinc-700 transition-colors shadow-sm">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setActiveAdminTab("billing")}
+                    onKeyDown={(e) => e.key === "Enter" && setActiveAdminTab("billing")}
+                    className="bg-[#0e0f17] border border-[#1f202b] rounded-xl p-4 flex flex-col justify-between hover:border-emerald-500/50 cursor-pointer transition-colors shadow-sm"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                         Milestone Revenue
@@ -1260,7 +1359,13 @@ export const PortalAdminManager: React.FC = () => {
                 const openTickets = tickets.filter((t) => t.status !== "resolved");
                 const urgentCount = openTickets.filter((t) => t.priority === "urgent").length;
                 return (
-                  <div className="bg-[#0e0f17] border border-[#1f202b] rounded-xl p-4 flex flex-col justify-between hover:border-zinc-700 transition-colors shadow-sm">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setActiveAdminTab("tickets")}
+                    onKeyDown={(e) => e.key === "Enter" && setActiveAdminTab("tickets")}
+                    className="bg-[#0e0f17] border border-[#1f202b] rounded-xl p-4 flex flex-col justify-between hover:border-purple-500/50 cursor-pointer transition-colors shadow-sm"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                         Support Desk & SLA
@@ -1293,8 +1398,14 @@ export const PortalAdminManager: React.FC = () => {
                 );
               })()}
 
-              {/* Stat 4: Inbound Pipeline */}
-              <div className="bg-[#0e0f17] border border-[#1f202b] rounded-xl p-4 flex flex-col justify-between hover:border-zinc-700 transition-colors shadow-sm">
+              {/* Stat 4: Inbound Pipeline (clickable) */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveAdminTab("quotations")}
+                onKeyDown={(e) => e.key === "Enter" && setActiveAdminTab("quotations")}
+                className="bg-[#0e0f17] border border-[#1f202b] rounded-xl p-4 flex flex-col justify-between hover:border-amber-500/50 cursor-pointer transition-colors shadow-sm"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                     Growth & Inbound
@@ -1406,193 +1517,378 @@ export const PortalAdminManager: React.FC = () => {
               </div>
             </div>
 
-            {/* Stages List (Clean, No Sliders or Checklist Matter) */}
-            <div className="space-y-3.5">
-              {(currentProject.milestones || []).map((milestone, idx) => {
-                const cleanName = milestone.title
-                  .replace(/^(Phase|Sprint|Stage)\s*\d+[:\s-]*/i, "")
-                  .replace(/^\d+\.\s*/, "");
-                const stageTitle = `Stage ${idx + 1}: ${cleanName || milestone.title}`;
-                const isCompleted = milestone.status === "completed";
-                const isInProgress = milestone.status === "in_progress";
-                const isUpcoming = milestone.status === "pending";
+            {/* 6-Step Horizontal Pipeline Bar (Click any stage to inspect/edit) */}
+            {(() => {
+              const allMilestones = currentProject.milestones || [];
+              if (allMilestones.length === 0) return null;
+              const focusedIdx =
+                selectedStageIdx !== null && selectedStageIdx >= 0 && selectedStageIdx < allMilestones.length
+                  ? selectedStageIdx
+                  : Math.max(0, Math.min(allMilestones.length - 1, currentActiveStageIdx));
+              const focused = allMilestones[focusedIdx];
+              const cleanName = focused.title
+                .replace(/^(Phase|Sprint|Stage)\s*\d+[:\s-]*/i, "")
+                .replace(/^\d+\.\s*/, "");
+              const focusedTitle = `Stage ${focusedIdx + 1}: ${cleanName || focused.title}`;
+              const isCompleted = focused.status === "completed";
+              const isInProgress = focused.status === "in_progress";
+              const focusedPct = focused.progress ?? (isCompleted ? 100 : isInProgress ? 40 : 0);
 
-                return (
-                  <div
-                    key={milestone.id}
-                    className={`rounded-xl border transition-all ${
-                      isInProgress
-                        ? "bg-[#18181b] border-[#2563eb] shadow-md shadow-blue-950/40"
-                        : isCompleted
-                        ? "bg-[#18181b] border-[#27272a]"
-                        : "bg-[#141416] border-[#27272a] opacity-90"
-                    }`}
-                  >
-                    {/* Header Row: Stage Name & Instant Status / Advance */}
-                    <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold ${
-                            isCompleted
-                              ? "bg-[#064e3b] text-emerald-300"
-                              : isInProgress
-                              ? "bg-[#1e3a8a] text-blue-300 ring-2 ring-blue-500/40"
-                              : "bg-[#27272a] text-zinc-400"
+              return (
+                <div className="space-y-4">
+                  {/* Horizontal Stepper Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    {allMilestones.map((m, idx) => {
+                      const done = m.status === "completed";
+                      const active = m.status === "in_progress";
+                      const selected = idx === focusedIdx;
+                      const shortName = m.title
+                        .replace(/^(Phase|Sprint|Stage)\s*\d+[:\s-]*/i, "")
+                        .replace(/^\d+\.\s*/, "");
+                      const pct = m.progress ?? (done ? 100 : active ? 40 : 0);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setSelectedStageIdx(idx)}
+                          className={`text-left p-3 rounded-xl border transition-all flex flex-col justify-between gap-2.5 ${
+                            selected
+                              ? "bg-[#161b2e] border-blue-500 ring-1 ring-blue-500/40 shadow-md"
+                              : done
+                              ? "bg-[#0f1714] border-emerald-500/25 hover:border-emerald-500/50"
+                              : "bg-[#111218] border-[#1f202b] hover:border-zinc-600"
                           }`}
                         >
-                          {isCompleted ? <Check className="w-4 h-4" /> : idx + 1}
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2 mb-0.5">
+                          <div className="flex items-center justify-between gap-1">
                             <span
-                              className={`text-[11px] font-bold px-2 py-0.5 rounded ${
-                                isCompleted
-                                  ? "bg-[#064e3b] text-emerald-300"
-                                  : isInProgress
-                                  ? "bg-[#1e3a8a] text-blue-300"
-                                  : "bg-[#27272a] text-zinc-400"
+                              className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                                done
+                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  : active
+                                  ? "bg-blue-500/25 text-blue-300"
+                                  : "bg-zinc-800 text-zinc-400"
                               }`}
                             >
-                              {isCompleted ? "Completed" : isInProgress ? "Active Now" : "Upcoming"}
+                              {done ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                            </span>
+                            <span
+                              className={`text-[10px] font-semibold tabular-nums ${
+                                done ? "text-emerald-400" : active ? "text-blue-400" : "text-zinc-500"
+                              }`}
+                            >
+                              {pct}%
                             </span>
                           </div>
+                          <div>
+                            <div className="text-[11.5px] font-bold text-white leading-tight line-clamp-1">
+                              {shortName}
+                            </div>
+                            <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden mt-2">
+                              <div
+                                className={`h-full rounded-full transition-all duration-300 ${
+                                  done ? "bg-emerald-500" : active ? "bg-blue-500" : "bg-zinc-600"
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                          <h4 className="text-sm sm:text-base font-bold text-white">
-                            {stageTitle}
-                          </h4>
+                  {/* Focused Single-Stage Editor Panel */}
+                  <div className="bg-[#0e0f17] border border-[#1f202b] rounded-2xl overflow-hidden shadow-lg">
+                    {/* Panel Header */}
+                    <div className="p-4 sm:p-5 border-b border-[#1f202b] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black shrink-0 ${
+                            isCompleted
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                              : isInProgress
+                              ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                              : "bg-zinc-800/80 text-zinc-400 border border-zinc-700/60"
+                          }`}
+                        >
+                          {isCompleted ? <Check className="w-5 h-5" /> : focusedIdx + 1}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="text-base font-bold text-white truncate">
+                              {focusedTitle}
+                            </h4>
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                                isCompleted
+                                  ? "bg-emerald-500/15 text-emerald-300"
+                                  : isInProgress
+                                  ? "bg-blue-500/15 text-blue-300"
+                                  : "bg-zinc-800 text-zinc-400"
+                              }`}
+                            >
+                              {isCompleted ? "Completed" : isInProgress ? "Active Stage" : "Upcoming"}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                            Target: {focused.completedDate || focused.dueDate || "Scheduled"} · Synced live to client portal
+                          </p>
                         </div>
                       </div>
 
-                      {/* Action Button: Jump / Set Stage */}
-                      <div className="flex items-center gap-2 self-start sm:self-auto">
-                        {isInProgress ? (
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-blue-400 font-semibold px-2.5 py-1 rounded bg-blue-950/60 border border-blue-800">
-                              Active Stage
-                            </span>
-                            <Button
-                              onClick={handleNextStage}
-                              size="sm"
-                              className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold h-7 px-2.5 gap-1"
-                            >
-                              <span>Next Stage</span>
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </Button>
-                          </div>
-                        ) : isUpcoming ? (
-                          <div className="flex items-center gap-1.5">
-                            <Button
-                              onClick={() => handleJumpToStage(idx)}
-                              variant="outline"
-                              size="sm"
-                              className="bg-[#1e293b] hover:bg-[#2563eb] hover:text-white text-zinc-300 border-[#334155] text-xs h-7 px-3 gap-1"
-                            >
-                              <span>Move to this stage</span>
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setExpandedUpcomingStages((prev) => ({ ...prev, [milestone.id]: !prev[milestone.id] }))}
-                              className="sm:hidden text-zinc-400 hover:text-zinc-200 text-xs h-7 px-2 border border-[#334155]"
-                            >
-                              <span>{expandedUpcomingStages[milestone.id] ? "Hide" : "Notes"}</span>
-                            </Button>
-                          </div>
-                        ) : (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditTitle(focused.title);
+                            setEditDescription(focused.description || "");
+                            setEditDueDate(focused.dueDate || "");
+                            setIsEditingMilestone(true);
+                          }}
+                          className="border-[#272835] bg-[#151621] hover:bg-[#1e2030] text-zinc-200 text-xs h-8 px-3"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </Button>
+                        {!isInProgress && (
                           <Button
-                            onClick={() => handleJumpToStage(idx)}
-                            variant="ghost"
+                            type="button"
                             size="sm"
-                            className="text-zinc-400 hover:text-white text-xs h-7 px-2"
+                            variant="outline"
+                            onClick={() => handleJumpToStage(focusedIdx)}
+                            className="border-[#272835] bg-[#151621] hover:bg-[#1e2030] text-zinc-200 text-xs h-8 px-3"
                           >
-                            <span>Re-activate</span>
+                            {isCompleted ? "Re-activate Stage" : "Set as Active"}
+                          </Button>
+                        )}
+                        {!isCompleted && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              updateMilestone(currentProject.id, focused.id, {
+                                progress: 100,
+                                status: "completed",
+                                completedDate: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
+                              });
+                              if (focusedIdx + 1 < allMilestones.length) {
+                                setSelectedStageIdx(focusedIdx + 1);
+                              }
+                              toast.success(`${focusedTitle} marked complete`);
+                            }}
+                            className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold h-8 px-3.5 gap-1.5"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Mark Complete</span>
                           </Button>
                         )}
                       </div>
                     </div>
 
-                    {/* Dedicated Editable Log Note & Progress Box (Live-Synced to Client Portal) */}
-                    <div className={`p-4 bg-[#121316] border-t border-[#27272a] rounded-b-xl space-y-3 ${isUpcoming && !expandedUpcomingStages[milestone.id] ? "hidden sm:block" : "block"}`}>
-                      {/* Quick Progress Controls */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1f202b]">
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="text-zinc-400 font-medium">Progress:</span>
-                          <span className="text-white font-bold tabular-nums">{milestone.progress ?? 0}%</span>
+                    {/* Milestone Edit Form */}
+                    {isEditingMilestone && (
+                      <div className="p-4 sm:p-5 border-t border-[#1f202b] bg-[#13141d] space-y-3">
+                        <div className="flex items-center justify-between text-xs font-bold text-white uppercase tracking-wider">
+                          <span>Edit Stage Details</span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setIsEditingMilestone(false)}
+                            className="text-zinc-400 hover:text-white"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </Button>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          {[0, 25, 50, 75, 100].map((pct) => (
-                            <button
-                              key={pct}
-                              type="button"
-                              onClick={() => {
-                                updateMilestone(currentProject.id, milestone.id, {
-                                  progress: pct,
-                                  status: pct === 100 ? "completed" : pct > 0 ? "in_progress" : "pending",
-                                  completedDate: pct === 100 ? new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : undefined,
-                                });
-                                toast.success(`${stageTitle} set to ${pct}%`);
-                              }}
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
-                                (milestone.progress ?? 0) === pct
-                                  ? "bg-blue-600 text-white border-blue-500"
-                                  : "bg-[#18181b] text-zinc-400 border-[#27272a] hover:text-white hover:border-zinc-500"
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-xs text-zinc-300">Stage Title</Label>
+                            <Input
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              placeholder="e.g. Planning & Features"
+                              className="bg-[#18181b] border-[#27272a] text-white text-xs h-9 mt-1"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-zinc-300">Due Date</Label>
+                            <Input
+                              type="text"
+                              value={editDueDate}
+                              onChange={(e) => setEditDueDate(e.target.value)}
+                              placeholder="e.g. Jan 15, 2026 or 2026-01-15"
+                              className="bg-[#18181b] border-[#27272a] text-white text-xs h-9 mt-1"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <Label className="text-xs text-zinc-300">Description</Label>
+                          <Textarea
+                            value={editDescription}
+                            onChange={(e) => setEditDescription(e.target.value)}
+                            placeholder="Describe what will be delivered in this stage..."
+                            rows={3}
+                            className="bg-[#18181b] border-[#27272a] text-white text-xs mt-1"
+                          />
+                        </div>
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setIsEditingMilestone(false)}
+                            className="text-zinc-400 hover:text-white"
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              updateMilestone(currentProject.id, focused.id, {
+                                title: editTitle,
+                                description: editDescription,
+                                dueDate: editDueDate,
+                              });
+                              setIsEditingMilestone(false);
+                              toast.success("Stage details updated");
+                            }}
+                            className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold h-9 px-4 gap-1.5"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>Save Changes</span>
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Panel Body: Progress + Log Note + Deliverables */}
+                    <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-3 gap-5">
+                      {/* Left 2 cols: Progress & Client-Visible Log Note */}
+                      <div className="lg:col-span-2 space-y-4">
+                        {/* Progress Selector */}
+                        <div className="p-3.5 rounded-xl bg-[#13141d] border border-[#1f202b] space-y-2.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-zinc-300 font-semibold">Stage Progress</span>
+                            <span className="text-white font-black tabular-nums">{focusedPct}%</span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                isCompleted ? "bg-emerald-500" : "bg-gradient-to-r from-blue-500 to-emerald-400"
                               }`}
+                              style={{ width: `${focusedPct}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            {[0, 25, 50, 75, 100].map((pct) => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => {
+                                  updateMilestone(currentProject.id, focused.id, {
+                                    progress: pct,
+                                    status: pct === 100 ? "completed" : pct > 0 ? "in_progress" : "pending",
+                                    completedDate: pct === 100 ? new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : undefined,
+                                  });
+                                  toast.success(`${focusedTitle} set to ${pct}%`);
+                                }}
+                                className={`px-3 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                                  focusedPct === pct
+                                    ? "bg-blue-600 text-white border-blue-500"
+                                    : "bg-[#191b27] text-zinc-400 border-[#262838] hover:text-white hover:border-zinc-500"
+                                }`}
+                              >
+                                {pct}%
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Client-Visible Log Note */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <label className="text-zinc-200 font-semibold flex items-center gap-1.5">
+                              <FileText className="w-3.5 h-3.5 text-blue-400" />
+                              <span>Client-Visible Log Note</span>
+                            </label>
+                            <span className="text-[11px] text-emerald-400 font-medium">
+                              Live sync enabled
+                            </span>
+                          </div>
+                          <Textarea
+                            value={stageNotes[focused.id] ?? (focused.notes || focused.description || "")}
+                            onChange={(e) =>
+                              setStageNotes((prev) => ({ ...prev, [focused.id]: e.target.value }))
+                            }
+                            placeholder="Write a clear update for your client (what was completed, what's next, or anything needed from them)..."
+                            rows={4}
+                            className="bg-[#13141d] border-[#262838] text-white text-xs sm:text-sm focus:border-blue-500 rounded-xl resize-y placeholder:text-zinc-500"
+                          />
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-[11px] text-zinc-500">
+                              Shows instantly on the client's Stages &amp; Activity Log.
+                            </span>
+                            <Button
+                              onClick={() => handleSaveStageNote(focused.id, focusedTitle)}
+                              className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold h-9 px-4 gap-1.5 shrink-0"
                             >
-                              {pct}%
-                            </button>
-                          ))}
+                              {savingStageId === focused.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-300" />
+                                  <span>Saved!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Save className="w-3.5 h-3.5" />
+                                  <span>Save Note</span>
+                                </>
+                              )}
+                            </Button>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-xs">
-                        <label className="text-zinc-200 font-semibold flex items-center gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-blue-400" />
-                          <span>Client-Visible Log Note</span>
-                        </label>
-                        <span className="text-[10.5px] text-emerald-400/90 font-medium">
-                          Live syncs to client
-                        </span>
-                      </div>
-
-                      <Textarea
-                        value={stageNotes[milestone.id] ?? (milestone.notes || milestone.description || "")}
-                        onChange={(e) =>
-                          setStageNotes((prev) => ({ ...prev, [milestone.id]: e.target.value }))
-                        }
-                        placeholder="Write a clear update for your client (what was finished, what's next, or anything needed from them)..."
-                        rows={2}
-                        className="bg-[#18181b] border-[#27272a] text-white text-xs sm:text-sm focus:border-[#2563eb] rounded-lg resize-y placeholder:text-zinc-500"
-                      />
-
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
-                        <span className="text-[11px] text-zinc-500">
-                          Appears immediately on the client's Stages &amp; Activity Log.
-                        </span>
-                        <Button
-                          onClick={() => handleSaveStageNote(milestone.id, stageTitle)}
-                          className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold h-8 px-3.5 gap-1.5 shrink-0"
-                        >
-                          {savingStageId === milestone.id ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-300" />
-                              <span>Saved &amp; Synced!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Save className="w-3.5 h-3.5" />
-                              <span>Save Note</span>
-                            </>
-                          )}
-                        </Button>
+                      {/* Right col: Deliverables Summary */}
+                      <div className="p-4 rounded-xl bg-[#13141d] border border-[#1f202b] space-y-3 h-fit">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                            Deliverables
+                          </span>
+                          <span className="text-[10px] font-mono text-zinc-500">
+                            {(focused.deliverables || []).length} items
+                          </span>
+                        </div>
+                        {(focused.deliverables || []).length > 0 ? (
+                          <ul className="space-y-2.5">
+                            {(focused.deliverables || []).map((item, dIdx) => (
+                              <li key={dIdx} className="flex items-start gap-2.5 text-xs text-zinc-300 leading-snug">
+                                <span
+                                  className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                                    isCompleted
+                                      ? "bg-emerald-500/20 text-emerald-400"
+                                      : isInProgress
+                                      ? "border border-blue-400 text-blue-300 text-[9px] font-bold"
+                                      : "border border-zinc-700"
+                                  }`}
+                                >
+                                  {isCompleted ? <Check className="w-2.5 h-2.5" /> : isInProgress ? dIdx + 1 : null}
+                                </span>
+                                <span className={isCompleted ? "line-through text-zinc-500" : ""}>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-xs text-zinc-500">No deliverables listed for this stage.</p>
+                        )}
                       </div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1685,6 +1981,16 @@ export const PortalAdminManager: React.FC = () => {
                       >
                         {isPaid ? "Mark as Pending" : "Mark as Paid ✓"}
                       </Button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditInvoice(invoice)}
+                        title="Edit Invoice"
+                        aria-label="Edit Invoice"
+                        className="p-1.5 rounded hover:bg-[#27272a] text-zinc-400 hover:text-white"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                      </button>
 
                       <button
                         type="button"
@@ -2277,79 +2583,6 @@ export const PortalAdminManager: React.FC = () => {
               </div>
             </div>
 
-            {/* 3-Step Setup Instructions Card */}
-            <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Quick 3-Step Supabase Setup (Under 2 Minutes)
-                  </h4>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    Follow these steps to initialize your cloud database tables with full Indian Rupee schema and Row Level Security.
-                  </p>
-                </div>
-
-                <div className="px-3 py-1.5 rounded-lg bg-[#121316] border border-[#27272a] text-[11px] font-mono text-zinc-300">
-                  Source: supabase/schema.sql
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                <div className="p-4 rounded-lg bg-[#121316] border border-[#27272a] space-y-2">
-                  <div className="w-6 h-6 rounded bg-[#2563eb] text-white flex items-center justify-center text-xs font-bold">
-                    1
-                  </div>
-                  <h5 className="text-xs font-bold text-white">Create Free Project</h5>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    Go to{" "}
-                    <a
-                      href="https://supabase.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#2563eb] hover:underline font-semibold inline-flex items-center gap-1"
-                    >
-                      supabase.com <ExternalLink className="w-3 h-3" />
-                    </a>
-                    , sign in with GitHub/Email, and click <strong>New Project</strong> (e.g. "ooma-labs-portal"). Select region India (Mumbai) for minimum latency.
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-lg bg-[#121316] border border-[#27272a] space-y-2">
-                  <div className="w-6 h-6 rounded bg-[#2563eb] text-white flex items-center justify-center text-xs font-bold">
-                    2
-                  </div>
-                  <h5 className="text-xs font-bold text-white">Run SQL Schema</h5>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    Click the green <strong>Copy SQL Schema Script</strong> button above. In your Supabase Dashboard, open <strong>SQL Editor</strong> on the left bar, paste the code, and click <strong>RUN</strong>. This creates all tables and initial seed data.
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-lg bg-[#121316] border border-[#27272a] space-y-2">
-                  <div className="w-6 h-6 rounded bg-[#2563eb] text-white flex items-center justify-center text-xs font-bold">
-                    3
-                  </div>
-                  <h5 className="text-xs font-bold text-white">Set Env Vars &amp; Verify</h5>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    In your Supabase Dashboard, go to <strong>Project Settings &gt; API</strong> and configure <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in <strong>Vercel Environment Variables</strong> (or local <code>.env</code>).
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* SQL Script Viewer */}
-            <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                  PostgreSQL Tables & Schema Preview (Ready for Supabase)
-                </span>
-                <span className="text-[11px] text-zinc-400">
-                  Tables: profiles, projects, milestones, live_urls, invoices, comments, ratings, support_tickets
-                </span>
-              </div>
-              <div className="p-4 rounded-lg bg-[#0d0e11] border border-[#27272a] text-zinc-400 text-xs leading-relaxed">
-                For security hardening, the raw SQL schema and RLS policies are no longer bundled in client-side JavaScript. Apply migrations directly from <code className="text-zinc-200">supabase/schema.sql</code> and <code className="text-zinc-200">supabase/migrations/</code> inside the Supabase SQL Editor or CLI.
-              </div>
-            </div>
           </div>
         )}
 
@@ -2555,7 +2788,7 @@ export const PortalAdminManager: React.FC = () => {
                                     value={
                                       ticketAssignee[ticket.id] !== undefined
                                         ? ticketAssignee[ticket.id]
-                                        : ticket.assignedEngineer || "Arjun Mehta (Lead Systems Architect)"
+                                        : ticket.assignedEngineer || "OOMA Labs Support"
                                     }
                                     onChange={(e) =>
                                       setTicketAssignee((prev) => ({ ...prev, [ticket.id]: e.target.value }))
@@ -2718,19 +2951,37 @@ export const PortalAdminManager: React.FC = () => {
                 >
                   <div className="flex items-center gap-2.5">
                     <WhatsAppAvatar
-                      src={currentProject.dedicatedLead?.avatar}
-                      alt={currentProject.dedicatedLead?.name || "Arjun Mehta"}
+                      src={clientUser?.avatar}
+                      alt={clientUser?.name || "OOMA Labs Team"}
                       sizeClassName="w-8 h-8"
                       className="border border-blue-500/40"
                     />
                     <div>
                       <h4 className="text-xs font-bold text-white">
-                        {currentProject.dedicatedLead?.name || "Arjun Mehta"}
+                        {clientUser?.name || "OOMA Labs Team"}
                       </h4>
                       <span className="text-[10px] text-blue-400 font-medium">
-                        {currentProject.dedicatedLead?.role || "Lead Systems Architect (OOMA Labs)"}
+                        Admin · Broadcasts live to client portal
                       </span>
                     </div>
+                  </div>
+
+                  {/* Quick Update Chips */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: "Progress Update", text: "Quick update: we've made good progress on the current stage. Check your Stages tab for the latest notes." },
+                      { label: "Need Your Input", text: "We need a quick confirmation from your side to move forward. Please reply here or on WhatsApp." },
+                      { label: "Ready for Review", text: "This milestone is ready for your review! Take a look and share your feedback." },
+                    ].map((chip) => (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        onClick={() => setAdminCommentText(chip.text)}
+                        className="px-2.5 py-1 rounded-full bg-[#121316] border border-[#27272a] hover:border-blue-500/50 text-[11px] font-medium text-zinc-300 hover:text-white transition-colors"
+                      >
+                        + {chip.label}
+                      </button>
+                    ))}
                   </div>
 
                   <Textarea
@@ -2762,25 +3013,62 @@ export const PortalAdminManager: React.FC = () => {
                   </div>
                 </form>
 
-                {/* Comment Stream */}
+                {/* Comment Stream Filter + List */}
                 {(() => {
                   const comments = currentProject.comments || [];
-                  const sortedComments = [...comments].sort((a, b) => {
+                  const filtered = comments.filter((c) => {
+                    if (messageFilter === "pinned") return c.isPinned;
+                    if (messageFilter === "client") return c.authorRole === "client";
+                    return true;
+                  });
+                  const sortedComments = [...filtered].sort((a, b) => {
                     if (a.isPinned && !b.isPinned) return -1;
                     if (!a.isPinned && b.isPinned) return 1;
                     return 0;
                   });
 
+                  const clientCount = comments.filter((c) => c.authorRole === "client").length;
+                  const pinnedCount = comments.filter((c) => c.isPinned).length;
+
+                  const filterBar = (
+                    <div className="flex items-center gap-1.5">
+                      {[
+                        { id: "all" as const, label: `All (${comments.length})` },
+                        { id: "client" as const, label: `Client (${clientCount})` },
+                        { id: "pinned" as const, label: `Pinned (${pinnedCount})` },
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setMessageFilter(f.id)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                            messageFilter === f.id
+                              ? "bg-blue-600 text-white border-blue-500"
+                              : "bg-[#18181b] text-zinc-400 border-[#27272a] hover:text-white"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  );
+
                   if (sortedComments.length === 0) {
                     return (
-                      <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-8 text-center text-zinc-500 text-xs">
-                        No messages in the project feed yet. Use the composer above to post your first announcement.
+                      <div className="space-y-3">
+                        {comments.length > 0 && filterBar}
+                        <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-8 text-center text-zinc-500 text-xs">
+                          {messageFilter === "all"
+                            ? "No messages in the project feed yet. Use the composer above to post your first update."
+                            : `No ${messageFilter} messages yet.`}
+                        </div>
                       </div>
                     );
                   }
 
                   return (
                     <div className="space-y-3">
+                      {filterBar}
                       {sortedComments.map((comment) => (
                         <div
                           key={comment.id}
@@ -2994,7 +3282,7 @@ export const PortalAdminManager: React.FC = () => {
 
                       <div className="space-y-1.5">
                         <div className="flex justify-between text-xs">
-                          <span className="text-zinc-300 font-medium">Sprint Delivery Velocity</span>
+                          <span className="text-zinc-300 font-medium">Delivery Speed</span>
                           <span className="text-white font-bold">{avgVel} / 5.0</span>
                         </div>
                         <div className="w-full bg-[#121316] rounded-full h-2">
@@ -3325,6 +3613,9 @@ export const PortalAdminManager: React.FC = () => {
                         <SelectItem value="in_testing">In QA / Testing</SelectItem>
                         <SelectItem value="live_deployed">Live Deployed</SelectItem>
                         <SelectItem value="maintenance">Maintenance</SelectItem>
+                        <SelectItem value="paused">Paused</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                        <SelectItem value="archived">Archived</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -3378,7 +3669,7 @@ export const PortalAdminManager: React.FC = () => {
                       value={leadName}
                       onChange={(e) => setLeadName(e.target.value)}
                       required
-                      placeholder="Arjun Mehta"
+                      placeholder="OOMA Labs Team"
                       className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
                     />
                   </div>
@@ -3479,7 +3770,7 @@ export const PortalAdminManager: React.FC = () => {
                 <Input
                   value={newClientName}
                   onChange={(e) => setNewClientName(e.target.value)}
-                  placeholder="e.g. Vikram Singhania"
+                  placeholder="Client full name"
                   className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
                   required
                 />
@@ -3491,7 +3782,7 @@ export const PortalAdminManager: React.FC = () => {
                   type="email"
                   value={newClientEmail}
                   onChange={(e) => setNewClientEmail(e.target.value)}
-                  placeholder="vikram@company.in"
+                  placeholder="client@company.com"
                   className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
                   required
                 />
@@ -3698,6 +3989,89 @@ export const PortalAdminManager: React.FC = () => {
               </Button>
               <Button type="submit" className="flex-1 bg-[#2563eb] text-white text-xs font-bold h-9">
                 Generate Invoice
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================= */}
+      {/* MODAL: EDIT MILESTONE INVOICE (INR) */}
+      {/* ========================================================= */}
+      <Dialog open={!!editingInvoice} onOpenChange={(open) => !open && setEditingInvoice(null)}>
+        <DialogContent className="w-[95vw] sm:max-w-md bg-[#18181b] border border-[#27272a] text-white rounded-xl p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <Edit className="w-4 h-4 text-blue-400" />
+              <span>Edit Invoice #{editingInvoice?.invoiceNumber}</span>
+            </DialogTitle>
+            <DialogDescription className="text-zinc-400 text-xs">
+              Update milestone details, amount, due date, or GST SAC code. Changes sync live to the client portal.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleEditInvoiceSubmit} className="space-y-3 pt-2">
+            <div>
+              <Label className="text-xs text-zinc-300">Milestone Title</Label>
+              <Input
+                value={editInvTitle}
+                onChange={(e) => setEditInvTitle(e.target.value)}
+                placeholder="e.g. Milestone 2: Backend & API Integration"
+                className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs text-zinc-300">Amount (INR / ₹)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  step="any"
+                  value={editInvAmount}
+                  onChange={(e) => setEditInvAmount(e.target.value)}
+                  placeholder="e.g. 75000"
+                  className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label className="text-xs text-zinc-300">GST SAC Code</Label>
+                <Input
+                  value={editInvGstSac}
+                  onChange={(e) => setEditInvGstSac(e.target.value)}
+                  placeholder="998314"
+                  className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1 font-mono"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs text-zinc-300">Due Date</Label>
+              <Input
+                type="text"
+                value={editInvDueDate}
+                onChange={(e) => setEditInvDueDate(e.target.value)}
+                placeholder="e.g. 2026-01-15 or Jan 15, 2026"
+                className="bg-[#121316] border-[#27272a] text-white text-xs h-9 mt-1"
+                required
+              />
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingInvoice(null)}
+                className="flex-1 bg-[#27272a] text-white text-xs h-9 border-[#3f3f46]"
+              >
+                Cancel
+              </Button>
+              <Button type="submit" className="flex-1 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold h-9 gap-1.5">
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Invoice</span>
               </Button>
             </div>
           </form>

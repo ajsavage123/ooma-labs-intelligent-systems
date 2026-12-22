@@ -10,15 +10,11 @@ import {
   CreditCard,
   Building,
   QrCode,
-  Smartphone,
   ShieldCheck,
   Copy,
   Check,
   Tag,
   Lock,
-  ArrowRight,
-  Sparkles,
-  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,7 +24,7 @@ interface PortalPayModalProps {
   payment: ClientPayment | null;
   isOpen: boolean;
   onClose: () => void;
-  onConfirmPay: (paymentId: string, appliedCoupon?: string, discountAmount?: number) => void;
+  onConfirmPay?: (paymentId: string, appliedCoupon?: string, discountAmount?: number) => void;
   initialMethod?: PaymentGatewayMethod;
 }
 
@@ -36,7 +32,6 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
   payment,
   isOpen,
   onClose,
-  onConfirmPay,
   initialMethod = "upi",
 }) => {
   const { activeProject, clientUser } = useClientPortal();
@@ -44,8 +39,6 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
   const [upiId, setUpiId] = useState("");
   const [selectedUpiApp, setSelectedUpiApp] = useState<string>("gpay");
   const [selectedBank, setSelectedBank] = useState("HDFC Bank");
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
   const [copiedBankField, setCopiedBankField] = useState<string | null>(null);
 
   // Card details state
@@ -144,21 +137,10 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
     }
   };
 
-  const handlePay = () => {
-    setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-      setIsSuccess(true);
-      onConfirmPay(payment.id, appliedCoupon || undefined, discountAmount || undefined);
-      toast.success(`Payment of ${formatINR(netPayable)} processed successfully!`);
-      setTimeout(() => {
-        setIsSuccess(false);
-        onClose();
-        setAppliedCoupon(null);
-        setDiscountAmount(0);
-        setCouponInput("");
-      }, 1400);
-    }, 1200);
+  const handleSendPaymentProof = () => {
+    const couponLine = appliedCoupon ? ` (VIP Coupon: ${appliedCoupon}, Discount: ${formatINR(discountAmount)})` : "";
+    const message = `Hi OOMA Labs, I am sharing payment proof for Invoice #${payment.invoiceNumber} — ${payment.milestoneTitle}. Amount: ${formatINR(netPayable)}${couponLine}. Please verify and update my portal.`;
+    window.open(`https://wa.me/919492827058?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -194,7 +176,7 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
                   Payment Settlement Desk
                 </span>
                 <span className="text-[10px] text-sky-200 font-medium">
-                  Simulated Gateway · 256-Bit SSL Encrypted
+                  Direct Bank / UPI Transfer · Admin Verified
                 </span>
               </div>
             </div>
@@ -228,48 +210,24 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
         </div>
 
         {/* =======================================================================
-            SUCCESS CONFIRMATION VIEW
+            DIRECT BANK / UPI TRANSFER BREAKDOWN
            ======================================================================= */}
-        {isSuccess ? (
-          <div className="flex-1 overflow-y-auto p-8 text-center flex flex-col items-center justify-center space-y-3 bg-white">
-            <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center border-2 border-emerald-200 shadow-md">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
-            <h3 className="text-xl font-black text-slate-900">Payment Confirmed!</h3>
-            <p className="text-xs text-slate-500 max-w-sm">
-              Transaction ID:{" "}
-              <span className="font-mono font-bold text-slate-800">
-                RZP_PAY_{Math.floor(100000 + Math.random() * 900000)}
-              </span>
-            </p>
-            {appliedCoupon && (
-              <p className="text-xs text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full font-bold border border-emerald-200">
-                Reward Referral Discount: -{formatINR(discountAmount)} ({appliedCoupon})
-              </p>
-            )}
-            <p className="text-xs text-slate-600 leading-relaxed max-w-sm pt-1">
-              Net Settled:{" "}
-              <strong className="text-slate-900 font-bold">{formatINR(netPayable)}</strong>.
-              GST Tax invoice with ITC credentials generated for your records.
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 bg-white">
-            {/* PAYMENT SETTLEMENT DESK SIMULATION MODE ALERT BANNER */}
+        <>
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 bg-white">
+            {/* ADMIN-VERIFIED SETTLEMENT BANNER */}
             <div className="p-3.5 bg-blue-50 border border-blue-200/90 rounded-2xl flex items-center gap-3">
               <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shrink-0 border border-blue-300/60 shadow-xs">
                 <ShieldCheck className="w-4 h-4 text-blue-600" />
               </div>
               <div>
                 <div className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
-                  <span>Payment Settlement Desk</span>
-                  <span className="text-[9px] bg-blue-200 text-blue-900 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">
-                    Simulation Mode
+                  <span>Direct Transfer Settlement</span>
+                  <span className="text-[9px] bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">
+                    Admin Verified
                   </span>
                 </div>
                 <p className="text-[11px] text-blue-800/90 leading-tight mt-0.5">
-                  Direct online settlement simulation is active. Review milestone pricing, GST details, apply referral discounts, or click Verify &amp; Pay to disburse in simulation mode.
+                  Transfer via UPI or NEFT/RTGS, then tap <strong>Send Payment Proof (WhatsApp)</strong>. Invoices are only marked Paid after our team confirms the credit.
                 </p>
               </div>
             </div>
@@ -899,29 +857,18 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
                 Close Breakdown
               </Button>
               <Button
-                onClick={handlePay}
-                disabled={isProcessing}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-11 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
+                onClick={handleSendPaymentProof}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-11 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
               >
-                {isProcessing ? (
-                  <>
-                    <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>Verifying Settlement...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                    <span>Verify &amp; Pay {formatINR(netPayable)}</span>
-                  </>
-                )}
+                <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                <span>Send Payment Proof (WhatsApp)</span>
               </Button>
             </div>
             <p className="text-[10px] text-slate-500 text-center leading-relaxed">
-              Clicking <strong>Verify &amp; Pay</strong> simulates real-time escrow settlement, marks invoice #{payment.invoiceNumber} as paid, and updates your project balance.
+              We verify every bank/UPI transfer before marking invoice #{payment.invoiceNumber} as <strong>Paid</strong> and emailing your official receipt.
             </p>
           </div>
         </>
-      )}
     </DialogContent>
   </Dialog>
 );

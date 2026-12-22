@@ -9,7 +9,7 @@ import { OomaLogo, OomaLogoGlyph } from "../../components/OomaLogo";
 import { AppleSpinner } from "../../components/AppleSpinner";
 import { Button } from "@/components/ui/button";
 import { ClientPayment, ClientUser } from "../../types";
-import { Cpu, Code2, ArrowRight, LogOut, ShieldCheck, ExternalLink, Layers, Plus, Eye } from "lucide-react";
+import { ArrowRight, LogOut, Eye } from "lucide-react";
 
 export const ClientPortal: React.FC = () => {
   const {
@@ -74,146 +74,80 @@ export const ClientPortal: React.FC = () => {
     return <Navigate to="/portal/login" replace />;
   }
 
-  // 2b. Authenticated but No Active Projects & hasn't onboarded
-  if (effectiveUser && effectiveUser.portalRole !== "admin" && effectiveUser.onboarded === false && !activeProject) {
-    return <Navigate to="/portal/onboarding" replace />;
+  // activeProject falls back to EMPTY_PROJECT_PLACEHOLDER (id: "proj-placeholder") in context,
+  // so check for a real persisted project owned by this user (or any real project for admins).
+  const hasRealProject = Boolean(
+    activeProject &&
+    activeProject.id &&
+    activeProject.id !== "proj-placeholder" &&
+    (effectiveUser?.portalRole === "admin" || activeProject.clientId === effectiveUser?.id)
+  );
+
+  // 2b. Authenticated but has not completed onboarding (blocks email/password, OAuth, magic link & refresh bypasses)
+  if (
+    effectiveUser &&
+    !isPreviewMode &&
+    !authLoading &&
+    effectiveUser.portalRole !== "admin" &&
+    effectiveUser.onboarded !== true &&
+    !hasRealProject
+  ) {
+    const pendingRef = localStorage.getItem("ooma_pending_ref_code") || "";
+    const onboardingPath = pendingRef
+      ? `/portal/onboarding?ref=${encodeURIComponent(pendingRef)}`
+      : "/portal/onboarding";
+    return <Navigate to={onboardingPath} replace />;
   }
 
-  // 3. Authenticated but No Active Projects Yet (New Project Dashboard)
-  if (!activeProject) {
+  // 3. Still loading projects from Supabase -> show single clean iPhone-style spinner (no flashing welcome card)
+  if (!hasRealProject && supabaseStatus === "connecting") {
     return (
-      <div className="min-h-screen bg-[#09090b] text-white flex flex-col justify-between">
-        {/* Header */}
-        <header className="p-4 sm:p-6 border-b border-[#27272a] max-w-6xl mx-auto w-full flex items-center justify-between">
-          <div className="flex items-center gap-4">
+      <div className="min-h-[100dvh] bg-[#050505] flex items-center justify-center p-4">
+        <AppleSpinner size={24} label="Loading" />
+      </div>
+    );
+  }
+
+  // 3b. Authenticated, loaded, and genuinely has zero projects
+  if (!hasRealProject) {
+    return (
+      <div className="min-h-[100dvh] bg-[#050505] text-white flex flex-col items-center justify-center p-6">
+        <div className="w-full max-w-sm bg-[#121316] border border-[#27272a] rounded-2xl p-6 text-center space-y-5 shadow-2xl">
+          <div className="flex justify-center">
             <OomaLogo linkTo="/" variant="dark" size="sm" subtitle="CLIENT PORTAL" />
-            <div className="hidden sm:block h-6 w-px bg-zinc-800" />
-            <div className="hidden sm:block">
-              <div className="text-xs font-bold text-white">{effectiveUser.name}</div>
-              <div className="text-[11px] text-zinc-400">{effectiveUser.company}</div>
-            </div>
           </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              {supabaseStatus === "connected" ? "Live Cloud Connected" : "Connecting..."}
-            </div>
-
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-bold text-white">No active project yet</h1>
+            <p className="text-xs text-zinc-400">
+              Complete your project setup to open your portal.
+            </p>
+          </div>
+          <div className="space-y-2.5">
             <Button
-              variant="outline"
-              size="sm"
+              onClick={() => navigate("/portal/onboarding")}
+              className="w-full bg-white hover:bg-zinc-200 text-black font-semibold text-xs h-10 rounded-xl"
+            >
+              Set Up Project
+            </Button>
+            {effectiveUser.portalRole === "admin" && (
+              <Button
+                variant="outline"
+                onClick={() => navigate("/oomaadmin")}
+                className="w-full bg-[#18181b] hover:bg-[#27272a] border-[#27272a] text-purple-300 text-xs h-10 rounded-xl"
+              >
+                Open Admin Console
+              </Button>
+            )}
+            <Button
+              variant="ghost"
               onClick={() => logoutClient()}
-              className="bg-[#18181b] hover:bg-[#27272a] border-[#27272a] text-zinc-300 hover:text-white text-xs h-8 rounded-lg flex items-center gap-1.5"
+              className="w-full text-zinc-400 hover:text-white text-xs h-9 rounded-xl gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
             </Button>
           </div>
-        </header>
-
-        {/* Project Dashboard Provisioning Main Card */}
-        <main className="flex-1 max-w-3xl mx-auto w-full p-4 sm:p-8 flex flex-col justify-center space-y-6">
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-6 sm:p-8 space-y-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 mb-2">
-                  <Cpu className="w-3.5 h-3.5" />
-                  Project Dashboard Setup In Progress
-                </div>
-                <h1 className="text-xl sm:text-2xl font-bold text-white">
-                  Welcome, {effectiveUser.name}!
-                </h1>
-                <p className="text-xs sm:text-sm text-zinc-400">
-                  Your client account is authenticated and securely registered in our PostgreSQL database.
-                </p>
-              </div>
-
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-blue-600/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
-                <Layers className="w-7 h-7 sm:w-8 sm:h-8" />
-              </div>
-            </div>
-
-            <div className="p-4 bg-[#121316] border border-[#27272a] rounded-xl overflow-hidden">
-              <div className="flex items-start gap-3 sm:gap-4">
-                <img
-                  src="/portal-accent.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-[#27272a] bg-[#09090b] shrink-0"
-                />
-                <div className="space-y-1 min-w-0">
-                  <div className="font-semibold text-white text-xs sm:text-sm flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                    Dedicated Project Workspace
-                  </div>
-                  <p className="text-zinc-400 leading-relaxed text-[11px] sm:text-xs">
-                    Your workspace is ready. Set up your project details to view development progress, team updates, live demo links, and invoices in one place.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Complete Onboarding Action */}
-            <div>
-              <Button
-                onClick={() => navigate("/portal/onboarding")}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold h-11 rounded-xl shadow-lg shadow-blue-600/20 text-xs flex items-center justify-center gap-2"
-              >
-                <Code2 className="w-4 h-4 text-blue-200" />
-                <span>Configure Project & View Dashboard</span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              <Link
-                to="/portal/onboarding"
-                className="p-4 rounded-xl bg-[#121316] hover:bg-[#202024] border border-[#27272a] transition-colors flex items-center justify-between group"
-              >
-                <div>
-                  <div className="text-xs font-bold text-white group-hover:text-blue-400 transition-colors">Configure Project Dashboard</div>
-                  <div className="text-[11px] text-zinc-400">Configure project requirements and milestones</div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all" />
-              </Link>
-
-              <a
-                href="https://wa.me/919492827058?text=Namaste%20OOMA%20LABS%20Lead%20Architect%2C%20I%20have%20registered%20my%20client%20account."
-                target="_blank"
-                rel="noreferrer"
-                className="p-4 rounded-xl bg-[#121316] hover:bg-[#202024] border border-[#27272a] transition-colors flex items-center justify-between group"
-              >
-                <div>
-                  <div className="text-xs font-bold text-white group-hover:text-emerald-400 transition-colors">Direct WhatsApp Desk</div>
-                  <div className="text-[11px] text-zinc-400">Connect with Lead Architect Arjun Mehta</div>
-                </div>
-                <ExternalLink className="w-4 h-4 text-zinc-500 group-hover:text-emerald-400 transition-colors" />
-              </a>
-            </div>
-
-            {/* Admin Bypass Link if user has admin privileges */}
-            {effectiveUser.portalRole === "admin" && (
-              <div className="pt-4 border-t border-[#27272a] flex items-center justify-between">
-                <span className="text-xs text-zinc-400">Admin Privileges Active:</span>
-                <Button
-                  size="sm"
-                  onClick={() => navigate("/oomaadmin")}
-                  className="bg-purple-600 hover:bg-purple-700 text-white text-xs rounded-lg h-8 flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Open Admin Project Manager</span>
-                </Button>
-              </div>
-            )}
-          </div>
-        </main>
-
-        {/* Footer */}
-        <footer className="p-4 text-center text-xs text-zinc-600 border-t border-[#27272a]">
-          OOMA LABS INC. Enterprise Client Portal & Telematics Suite.
-        </footer>
+        </div>
       </div>
     );
   }
@@ -257,7 +191,7 @@ export const ClientPortal: React.FC = () => {
           isOpen={isPayModalOpen}
           initialMethod={payModalMethod}
           onClose={() => setIsPayModalOpen(false)}
-          onConfirmPay={(id, appliedCoupon, discount) => payInvoice(id, appliedCoupon, discount)}
+          onConfirmPay={() => {}}
         />
       )}
 

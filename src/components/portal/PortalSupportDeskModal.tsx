@@ -22,7 +22,7 @@ import {
   Copy,
   Check,
   Bug,
-  Sparkles,
+  PlusCircle,
   GitPullRequest,
   CreditCard,
   ShieldAlert,
@@ -172,7 +172,7 @@ export const PortalSupportDeskModal: React.FC<PortalSupportDeskModalProps> = ({
       case "change_request":
         return { label: "Change Request", icon: GitPullRequest, color: "text-purple-700 bg-purple-50 border-purple-200" };
       case "feature":
-        return { label: "New Feature", icon: Sparkles, color: "text-blue-700 bg-blue-50 border-blue-200" };
+        return { label: "New Feature", icon: PlusCircle, color: "text-blue-700 bg-blue-50 border-blue-200" };
       case "billing":
         return { label: "Billing", icon: CreditCard, color: "text-amber-700 bg-amber-50 border-amber-200" };
       case "security":
@@ -446,7 +446,7 @@ export const PortalSupportDeskModal: React.FC<PortalSupportDeskModalProps> = ({
                             <span>Opened {ticket.createdAt}</span>
                             <span>•</span>
                             <span className="font-semibold text-slate-700 truncate max-w-[200px]">
-                              {ticket.assignedEngineer || "Arjun Mehta (Lead Systems Architect)"}
+                              {ticket.assignedEngineer || "OOMA Labs Support"}
                             </span>
                             {ticket.updates?.length > 1 && (
                               <>

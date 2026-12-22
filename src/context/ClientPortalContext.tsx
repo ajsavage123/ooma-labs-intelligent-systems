@@ -198,10 +198,10 @@ export const EMPTY_PROJECT_PLACEHOLDER: ClientProject = {
   targetLaunchDate: "Scheduled Handover",
   techStack: ["React", "TypeScript", "Node.js", "PostgreSQL"],
   dedicatedLead: {
-    name: "Arjun Mehta",
+    name: "OOMA Labs Team",
     role: "Lead Systems Architect (OOMA Labs Hyderabad)",
     avatar: WHATSAPP_DEFAULT_AVATAR,
-    email: "arjun@oomalabs.com",
+    email: "hello@oomalabs.com",
     status: "Available at Hyderabad Tech Center",
   },
   milestones: [],
@@ -406,7 +406,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             avatar: sanitizeAvatarUrl(parsed.avatar),
             // Never trust cached portalRole from localStorage before Supabase session/profile verification
             portalRole: "client",
-            onboarded: parsed.onboarded !== undefined ? parsed.onboarded : true,
+            onboarded: Boolean(parsed.onboarded),
           };
         }
       }
@@ -485,22 +485,19 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         supabaseService.fetchClients(targetClientId),
       ]);
 
-      if (remoteProjects.length > 0) {
-        const sanitizedRemote = remoteProjects.map((p) => ({
-          ...p,
-          milestones: ensure6PhaseMilestones(p),
-        }));
-        setProjects(sanitizedRemote);
-        setActiveProjectId((prev) => {
-          if (!prev || !sanitizedRemote.some((p) => p.id === prev)) {
-            return sanitizedRemote[0].id;
-          }
-          return prev;
-        });
-      }
-      if (remoteClients.length > 0) {
-        setClients(remoteClients);
-      }
+      const sanitizedRemote = remoteProjects.map((p) => ({
+        ...p,
+        milestones: ensure6PhaseMilestones(p),
+      }));
+      setProjects(sanitizedRemote);
+      setActiveProjectId((prev) => {
+        if (sanitizedRemote.length === 0) return "";
+        if (!prev || !sanitizedRemote.some((p) => p.id === prev)) {
+          return sanitizedRemote[0].id;
+        }
+        return prev;
+      });
+      setClients(remoteClients);
       setSupabaseStatus("connected");
       return {
         success: true,
@@ -579,20 +576,22 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             id: profile.id,
             name: profile.full_name || profile.name || session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "Client",
             email: profile.email || session.user.email || "",
-            company: profile.company_name || profile.company || "Enterprise Client",
+            company: profile.company_name || profile.company || "",
             title: profile.title || "Project Director",
             avatar: sanitizeAvatarUrl(profile.avatar_url || profile.avatar),
             joinedDate: profile.created_at ? new Date(profile.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
             portalRole: profile.role || "client",
+            onboarded: Boolean(profile.onboarded),
           } : {
             id: session.user.id,
             name: session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "Client",
             email: session.user.email || "",
-            company: session.user.user_metadata?.company || "Enterprise Client",
+            company: session.user.user_metadata?.company || "",
             title: "Project Director",
             avatar: sanitizeAvatarUrl(session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture) || WHATSAPP_DEFAULT_AVATAR,
             joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
             portalRole: "client",
+            onboarded: false,
           };
 
           if (isMounted) {
@@ -674,33 +673,64 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
           }
         });
 
-        const handleRealtimeUpdate = async () => {
-          try {
-            const { data: { session } } = await client.auth.getSession();
-            if (!session?.user) return;
-            const { data: rpcIsAdmin, error: rpcError } = await client.rpc("is_admin");
-            const targetClientId = !rpcError && rpcIsAdmin === true ? undefined : session.user.id;
-            const [projs, cls] = await Promise.all([
-              supabaseService.fetchProjects(targetClientId),
-              supabaseService.fetchClients(targetClientId),
-            ]);
-            if (projs.length > 0) {
+        let isMounted = true;
+        let channel: ReturnType<typeof client.channel> | null = null;
+        let realtimeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+        let isRefreshing = false;
+
+        const handleRealtimeUpdate = (payload?: { table?: string; eventType?: string }) => {
+          // Live admin toast on new client submissions
+          if (payload?.eventType === "INSERT" && typeof window !== "undefined") {
+            const path = window.location.pathname;
+            if (path.includes("oomaadmin")) {
+              const labels: Record<string, string> = {
+                support_tickets: "New support ticket received",
+                comments: "New client message posted",
+                referrals: "New referral submitted",
+                ratings: "New client review submitted",
+                projects: "New client project created",
+              };
+              const msg = payload.table ? labels[payload.table] : undefined;
+              if (msg) {
+                import("sonner").then(({ toast }) => toast.info(msg)).catch(() => undefined);
+              }
+            }
+          }
+
+          if (realtimeDebounceTimer) clearTimeout(realtimeDebounceTimer);
+          realtimeDebounceTimer = setTimeout(async () => {
+            if (isRefreshing || !isMounted) return;
+            isRefreshing = true;
+            try {
+              const { data: { session } } = await client.auth.getSession();
+              if (!session?.user) return;
+              const { data: rpcIsAdmin, error: rpcError } = await client.rpc("is_admin");
+              const targetClientId = !rpcError && rpcIsAdmin === true ? undefined : session.user.id;
+              const [projs, cls] = await Promise.all([
+                supabaseService.fetchProjects(targetClientId),
+                supabaseService.fetchClients(targetClientId),
+              ]);
+              if (!isMounted) return;
               const sanitized = projs.map((p) => ({
                 ...p,
                 milestones: ensure6PhaseMilestones(p),
               }));
               setProjects(sanitized);
-            }
-            if (cls.length > 0) {
+              setActiveProjectId((prev) => {
+                if (sanitized.length === 0) return "";
+                if (!prev || !sanitized.some((p) => p.id === prev)) {
+                  return sanitized[0].id;
+                }
+                return prev;
+              });
               setClients(cls);
+            } catch (err) {
+              console.warn("[Realtime] Sync note:", err);
+            } finally {
+              isRefreshing = false;
             }
-          } catch (err) {
-            console.warn("[Realtime] Initial sync note:", err);
-          }
+          }, 250);
         };
-
-        let isMounted = true;
-        let channel: ReturnType<typeof client.channel> | null = null;
 
         const startRealtimeIfAuthenticated = async () => {
           const { data: { session } } = await client.auth.getSession();
@@ -729,8 +759,23 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
         void startRealtimeIfAuthenticated();
 
+        // Also start realtime when user signs in without a full page reload
+        const { data: realtimeAuthWatcher } = client.auth.onAuthStateChange((event) => {
+          if (event === "SIGNED_IN") {
+            void startRealtimeIfAuthenticated();
+          } else if (event === "SIGNED_OUT" && channel) {
+            try {
+              client.removeChannel(channel);
+            } catch {
+              // ignore
+            }
+            channel = null;
+          }
+        });
+
         return () => {
           isMounted = false;
+          if (realtimeDebounceTimer) clearTimeout(realtimeDebounceTimer);
           if (channel) {
             try {
               client.removeChannel(channel);
@@ -738,6 +783,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               // ignore
             }
           }
+          realtimeAuthWatcher?.subscription?.unsubscribe();
           authListener?.subscription?.unsubscribe();
         };
       }
@@ -833,20 +879,22 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       id: profile.id,
       name: profile.full_name || profile.name || data.user.user_metadata?.full_name || cleanEmail.split("@")[0],
       email: profile.email || cleanEmail,
-      company: profile.company_name || profile.company || "Enterprise Client",
+      company: profile.company_name || profile.company || "",
       title: profile.title || "Project Director",
       avatar: sanitizeAvatarUrl(profile.avatar_url || profile.avatar),
       joinedDate: profile.created_at ? new Date(profile.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
       portalRole: profile.role || "client",
+      onboarded: Boolean(profile.onboarded),
     } : {
       id: data.user.id,
       name: data.user.user_metadata?.full_name || cleanEmail.split("@")[0],
       email: cleanEmail,
-      company: data.user.user_metadata?.company || "Enterprise Client",
+      company: data.user.user_metadata?.company || "",
       title: "Project Director",
       avatar: WHATSAPP_DEFAULT_AVATAR,
       joinedDate: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
       portalRole: "client",
+      onboarded: false,
     };
 
     setClientUser(client);
@@ -932,12 +980,11 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         {
           id: userId,
           email: cleanEmail,
-          full_name: params.name,
-          company_name: params.company,
+          name: params.name,
+          company: params.company,
           phone: params.phone || null,
           role: "client",
           onboarded: false,
-          updated_at: new Date().toISOString(),
         },
         { onConflict: "id", ignoreDuplicates: true }
       );
@@ -1082,7 +1129,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       comments: [
         {
           id: `c-init-${Date.now()}`,
-          authorName: "Arjun Mehta",
+          authorName: "OOMA Labs Team",
           authorRole: "lead_architect",
           authorAvatar: WHATSAPP_DEFAULT_AVATAR,
           message: `Welcome ${data.name}! We have provisioned your architecture dashboard for ${data.projectTitle}. Feel free to drop comments or questions here directly.`,
@@ -1142,16 +1189,17 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         supabase
           .from("profiles")
           .update({
-            full_name: data.name,
-            company_name: data.company,
+            name: data.name,
+            company: data.company,
             title: data.title,
             phone: data.phone,
             onboarded: true,
-            updated_at: new Date().toISOString(),
           })
           .eq("id", client.id)
           .then(
-            () => {},
+            ({ error }) => {
+              if (error) console.error("[Onboarding] profiles update failed:", error.message);
+            },
             (err) => console.error(err)
           );
       }
@@ -1572,6 +1620,25 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       console.error(e);
     }
 
+    if (isSupabaseConfigured()) {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        void supabase.from("quotations").insert({
+          id: leadId,
+          contact_name: data.contactName,
+          company_name: data.companyName,
+          email: data.email,
+          phone: data.phone,
+          project_category: data.projectCategory,
+          requirement_scope: data.requirementScope,
+          budget_range: data.budgetRange,
+          timeline: data.timeline,
+          referral_code: data.referralCode || "",
+          status: "pending_review",
+        });
+      }
+    }
+
     return { success: true, leadId };
   };
 
@@ -1604,7 +1671,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       status: "open",
       createdAt: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
       updatedAt: "Just now",
-      assignedEngineer: "Arjun Mehta (Lead Systems Architect)",
+      assignedEngineer: "OOMA Labs Team (Lead Systems Architect)",
       attachments: data.attachments || [],
       deviceInfo: data.deviceInfo,
       updates: [initialUpdate],
@@ -1758,7 +1825,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               if (t.id === ticketId) {
                 const newReply = {
                   id: `up-${Date.now()}`,
-                  sender: "Arjun Mehta (Lead Systems Architect)",
+                  sender: "OOMA Labs Team (Lead Systems Architect)",
                   message,
                   time: "Just now",
                 };
@@ -1799,7 +1866,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const adminPostComment = (projectId: string, message: string, isPinned = false) => {
     const newComment: ProjectComment = {
       id: `c-${Date.now()}`,
-      authorName: "Arjun Mehta",
+      authorName: "OOMA Labs Team",
       authorRole: "lead_architect",
       authorAvatar: WHATSAPP_DEFAULT_AVATAR,
       message,
@@ -2392,10 +2459,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       targetLaunchDate: projectData.targetLaunchDate,
       techStack: projectData.techStack.length > 0 ? projectData.techStack : ["React", "Node.js", "PostgreSQL"],
       dedicatedLead: {
-        name: "Arjun Mehta",
+        name: "OOMA Labs Team",
         role: "Lead Systems Architect (OOMA Labs Hyderabad)",
         avatar: WHATSAPP_DEFAULT_AVATAR,
-        email: "arjun@oomalabs.com",
+        email: "hello@oomalabs.com",
         status: "Assigned Lead",
       },
       milestones: newMilestones,
@@ -2404,7 +2471,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       comments: [
         {
           id: `c-${Date.now()}`,
-          authorName: "Arjun Mehta",
+          authorName: "OOMA Labs Team",
           authorRole: "lead_architect",
           authorAvatar: WHATSAPP_DEFAULT_AVATAR,
           message: `Namaste ${clientData.name}! Welcome to your dedicated OOMA LABS Client Portal for ${projectData.title}. We have initialized your 6-phase engineering lifecycle and project timeline below.`,

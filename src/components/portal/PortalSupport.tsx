@@ -96,7 +96,7 @@ export const PortalSupport: React.FC = () => {
           <div>
             <h4 className="text-xs sm:text-sm font-bold text-white">Direct WhatsApp Hotline (+91 9492827058)</h4>
             <span className="text-[11px] sm:text-xs text-zinc-400">
-              Direct connection to Lead Architect Arjun Mehta. Prefilled with Project ID <strong>{activeProject.id}</strong>.
+              Direct connection to the OOMA Labs Team. Prefilled with Project ID <strong>{activeProject.id}</strong>.
             </span>
           </div>
         </div>

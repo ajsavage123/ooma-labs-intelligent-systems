@@ -249,7 +249,14 @@ export interface ClientProject {
   summary: string;
   tier: "Enterprise AI Suite" | "Cloud System" | "Strategic Engineering";
   overallProgress: number; // 0 - 100
-  status: "in_development" | "in_testing" | "live_deployed" | "maintenance";
+  status:
+    | "in_development"
+    | "in_testing"
+    | "live_deployed"
+    | "maintenance"
+    | "paused"
+    | "completed"
+    | "archived";
   startDate: string;
   targetLaunchDate: string;
   techStack: string[];

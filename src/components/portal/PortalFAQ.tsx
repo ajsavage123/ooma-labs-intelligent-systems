@@ -50,7 +50,7 @@ const FAQ_DATA: FAQItem[] = [
     category: "support",
     question: "How fast does OOMA LABS respond to WhatsApp support requests?",
     answer:
-      "Enterprise clients have direct access to Lead Systems Architect Arjun Mehta via WhatsApp (+91 9492827058). For priority production issues or urgent deployment queries, our standard response time is under 15 minutes during operating hours (09:00 - 20:00 IST) and under 1 hour 24/7 for critical uptime alerts.",
+      "Enterprise clients have direct access to the OOMA Labs Engineering Team via WhatsApp (+91 9492827058). For priority production issues or urgent deployment queries, our standard response time is under 15 minutes during operating hours (09:00 - 20:00 IST) and under 1 hour 24/7 for critical uptime alerts.",
     highlights: ["Under 15 Mins Response", "Direct WhatsApp Line", "Lead Architect Escalation", "24/7 Uptime Alerts"],
   },
   {

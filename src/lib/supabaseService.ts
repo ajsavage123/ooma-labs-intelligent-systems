@@ -290,7 +290,7 @@ export const supabaseService = {
             category: t.category,
             priority: t.priority,
             status: t.status,
-            assignedEngineer: t.assigned_engineer || "Arjun Mehta (Lead Systems Architect)",
+            assignedEngineer: t.assigned_engineer || "OOMA Labs Team (Lead Systems Architect)",
             createdAt: t.created_at ? new Date(t.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : "Recently",
             updatedAt: "Recently",
             attachments: t.attachments || (t.updates?.[0]?.attachments) || [],
@@ -351,10 +351,10 @@ export const supabaseService = {
           targetLaunchDate: p.target_launch_date,
           techStack: p.tech_stack || [],
           dedicatedLead: {
-            name: p.lead_name || "Arjun Mehta",
+            name: p.lead_name || "OOMA Labs Team",
             role: p.lead_role || "Lead Systems Architect (OOMA Labs Hyderabad)",
             avatar: sanitizeAvatarUrl(p.lead_avatar),
-            email: p.lead_email || "arjun@oomalabs.com",
+            email: p.lead_email || "hello@oomalabs.com",
             status: "Available at Hyderabad Tech Center",
           },
           milestones,
@@ -434,7 +434,7 @@ export const supabaseService = {
 
     try {
       // 1. Profile
-      await supabase.from("profiles").upsert({
+      const { error: profileErr } = await supabase.from("profiles").upsert({
         id: client.id,
         name: client.name,
         email: client.email,
@@ -443,10 +443,15 @@ export const supabaseService = {
         phone: client.phone,
         avatar_url: client.avatar,
         role: "client",
+        onboarded: client.onboarded ?? false,
       });
+      if (profileErr) {
+        console.error("[Supabase] createClientAndProject profile error:", profileErr.message);
+        return false;
+      }
 
       // 2. Project
-      await supabase.from("projects").upsert({
+      const { error: projectErr } = await supabase.from("projects").upsert({
         id: project.id,
         client_id: client.id,
         title: project.title,
@@ -459,6 +464,10 @@ export const supabaseService = {
         target_launch_date: project.targetLaunchDate,
         tech_stack: project.techStack,
       });
+      if (projectErr) {
+        console.error("[Supabase] createClientAndProject project error:", projectErr.message);
+        return false;
+      }
 
       // 3. Milestones
       if (project.milestones.length > 0) {
@@ -658,9 +667,12 @@ export const supabaseService = {
     try {
       const payload: Record<string, unknown> = {};
       if (updates.status !== undefined) payload.status = updates.status;
-      if (updates.paidDate !== undefined) payload.paid_date = updates.paidDate;
+      if ("paidDate" in updates) payload.paid_date = updates.paidDate || null;
+      if (updates.invoiceNumber !== undefined) payload.invoice_number = updates.invoiceNumber;
+      if (updates.milestoneTitle !== undefined) payload.milestone_title = updates.milestoneTitle;
       if (updates.amount !== undefined) payload.amount = updates.amount;
       if (updates.dueDate !== undefined) payload.due_date = updates.dueDate;
+      if (updates.gstSacCode !== undefined) payload.gst_sac = updates.gstSacCode;
       if (updates.paymentMethod !== undefined) payload.payment_method = updates.paymentMethod;
 
       const { error } = await supabase.from("invoices").update(payload).eq("id", invoiceId);
@@ -841,7 +853,7 @@ export const supabaseService = {
         category: ticket.category,
         priority: ticket.priority,
         status: ticket.status || "open",
-        assigned_engineer: ticket.assignedEngineer || "Arjun Mehta (Lead Systems Architect)",
+        assigned_engineer: ticket.assignedEngineer || "OOMA Labs Team (Lead Systems Architect)",
         updates: ticket.updates || [],
       });
       return !error;

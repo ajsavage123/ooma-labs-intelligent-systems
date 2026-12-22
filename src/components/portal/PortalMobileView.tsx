@@ -29,7 +29,6 @@ import {
   Send,
   Building,
   LogOut,
-  Sparkles,
   ExternalLink,
   PhoneCall,
   Star,
@@ -47,6 +46,8 @@ import { Button } from "@/components/ui/button";
 import { PortalVipCard } from "./PortalVipCard";
 import { ReferFriendsBottomSheet } from "./ReferFriendsBottomSheet";
 import { AppleFitnessFriendsAvatars } from "./AppleFitnessFriendsAvatars";
+import { SkeuoIcon } from "./SkeuoIcon";
+import { ScratchCardOverlay } from "./ScratchCardOverlay";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -98,6 +99,35 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     ["home", "stages", "billing", "rewards", "hub"].includes(tabFromQuery) ? tabFromQuery : "home"
   );
   const [referSheetOpen, setReferSheetOpen] = useState<boolean>(false);
+  const rewardScratchKey = `ooma_reward_scratched_${clientUser?.id || "guest"}`;
+  const [hasScratchedReward, setHasScratchedReward] = useState<boolean>(() => {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("previewScratch") === "1"
+    ) {
+      return false;
+    }
+    try {
+      return localStorage.getItem(rewardScratchKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("previewScratch") === "1"
+    ) {
+      setHasScratchedReward(false);
+      return;
+    }
+    try {
+      setHasScratchedReward(localStorage.getItem(rewardScratchKey) === "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, [rewardScratchKey]);
 
   useEffect(() => {
     const qTab = searchParams.get("tab") as MobileTabKey;
@@ -415,9 +445,6 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   const handlePayClick = (payment: ClientPayment, initialMethod?: "upi" | "netbanking" | "neft" | "card") => {
     if (onOpenPayModal) {
       onOpenPayModal(payment, initialMethod);
-    } else {
-      payInvoice(payment.id);
-      toast.success(`Payment initiated for ${payment.invoiceNumber}`);
     }
   };
 
@@ -501,7 +528,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
         id: `notif-ticket-${latestTicket.id}`,
         type: "support",
         title: `Ticket ${latestTicket.ticketNumber}: ${latestTicket.title}`,
-        description: latestTicket.description || `Ticket is currently in ${latestTicket.status}. Assigned engineer: ${latestTicket.assignedEngineer || "Arjun Mehta"}.`,
+        description: latestTicket.description || `Ticket is currently in ${latestTicket.status}. Assigned engineer: ${latestTicket.assignedEngineer || "OOMA Labs Team"}.`,
         time: latestTicket.updatedAt || latestTicket.createdAt || "Active",
         badge: "Support Ticket",
         badgeColor: "text-indigo-700 bg-indigo-50 border-indigo-200",
@@ -520,7 +547,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       list.push({
         id: `notif-reward-${activeProject.id}`,
         type: "reward",
-        title: isCardUnlocked ? "Reward Card Unlocked! ✨" : "Reward Program Active",
+        title: isCardUnlocked ? "Reward Card Unlocked" : "Reward Program Active",
         description: isCardUnlocked
           ? `Congratulations! ${verifiedReferrals}/${requiredReferrals} clients verified. Your ${formatINR(creditAmountINR)} credit and 20% lifetime discount are ready to apply.`
           : `You have ${verifiedReferrals} of ${requiredReferrals} peer clients verified. Share your invite link to unlock your ${formatINR(creditAmountINR)} card!`,
@@ -638,14 +665,14 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   }, [visibleNotifications, readNotificationIds]);
 
   return (
-    <div className="w-full min-h-screen bg-[#09090b] text-white font-sans flex flex-col pb-24 select-none">
+    <div className="w-full h-[100dvh] bg-[#09090b] text-white font-sans flex flex-col select-none overflow-hidden">
       {/* =========================================================================
           TOP HEADER - UNIFIED RESPONSIVE (MOBILE & DESKTOP)
           Mobile: Sleek dark bar, logo, notification bell, avatar, hamburger menu
           Desktop: Sleek dark bar, logo, project dropdown, 5 top navigation tabs,
                    admin manager, notification bell, user profile dropdown
          ========================================================================= */}
-      <header className="sticky top-0 z-30 bg-[#121316]/95 border-b border-[#27272a] backdrop-blur-md px-4 lg:px-8 py-3 shadow-md">
+      <header className="shrink-0 z-30 bg-[#121316]/95 border-b border-[#27272a] backdrop-blur-md px-4 lg:px-8 py-3 shadow-md">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           {/* Brand Logo & Client Workspace + (Desktop Project Switcher) */}
           <div className="flex items-center gap-4 sm:gap-6">
@@ -824,8 +851,8 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     to="/free-quotation"
                     className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Request New Scope / SOW</span>
+                    <FileText className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Request New Quote</span>
                   </Link>
                 </DropdownMenuItem>
 
@@ -871,7 +898,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       {/* =========================================================================
           MAIN TAB CONTENT AREA (Responsive max-w-xl on mobile, max-w-4xl on desktop)
          ========================================================================= */}
-      <main className="flex-1 px-4 pt-4 lg:pt-6 pb-24 lg:pb-12 max-w-xl lg:max-w-4xl xl:max-w-5xl mx-auto w-full space-y-4 lg:space-y-6">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] px-4 pt-4 lg:pt-6 pb-20 lg:pb-12 max-w-xl lg:max-w-4xl xl:max-w-5xl mx-auto w-full space-y-4 lg:space-y-6">
         {/* =======================================================================
             TAB 1: HOME / PROJECT OVERVIEW (1:1 CLONE OF SCREENSHOT 1 & SCREENSHOT 5)
            ======================================================================= */}
@@ -880,7 +907,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             {/* Title & Subtitle - Display user name AND business name */}
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight leading-tight">
-                {clientUser?.name ? `Hi, ${clientUser.name}! 👋` : "Project overview"}
+                {clientUser?.name ? `Hi, ${clientUser.name}` : "Project overview"}
               </h1>
               <p className="text-xs text-zinc-400 font-medium mt-0.5">
                 {(clientUser?.company || activeProject.company) ? (
@@ -892,8 +919,19 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
 
             {/* PROJECT CARD - High-Tech Project Glyph */}
             <div className="bg-[#18181b] rounded-2xl p-4 sm:p-5 border border-[#27272a] shadow-xl hover:border-[#3f3f46] transition-all space-y-3.5">
-              {/* Header: High-Tech Project Glyph + Title + Active/Live Badge */}
-              <div className="flex items-start gap-3">
+              {/* Header: High-Tech Project Glyph + Title + Active/Live Badge (taps to Stages) */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveTab("stages")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveTab("stages");
+                  }
+                }}
+                className="flex items-start gap-3 cursor-pointer active:scale-[0.99] transition-transform"
+              >
                 <div className="w-[72px] h-[52px] rounded-xl bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center text-white shadow-md border border-zinc-700/60 shrink-0 relative overflow-hidden">
                   <div className="absolute inset-0 bg-[radial-gradient(#ffffff20_1px,transparent_1px)] [background-size:6px_6px] opacity-40" />
                   <div className="relative flex flex-col items-center justify-center">
@@ -919,15 +957,29 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   </div>
                   <p className="text-[11px] text-zinc-400 leading-relaxed mt-0.5 line-clamp-2">
                     {activeProject.summary ||
-                      "Enterprise logistics platform tracking 1,200+ inter-city transport trucks across India with live GPS, automated alerts, and analytics."}
+                      "Track your project stages, team updates, live links, and invoices in one place."}
                   </p>
                 </div>
               </div>
 
-              {/* Overall Progress Block */}
-              <div className="pt-1">
-                <div className="text-[11px] font-semibold text-zinc-400 mb-1">
-                  Overall progress
+              {/* Overall Progress Block (taps to Stages) */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveTab("stages")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveTab("stages");
+                  }
+                }}
+                className="pt-1 cursor-pointer group active:scale-[0.99] transition-transform"
+              >
+                <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400 mb-1">
+                  <span>Overall progress</span>
+                  <span className="text-emerald-400/90 group-hover:text-emerald-300 transition-colors">
+                    View stages →
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-3xl font-black text-white leading-none">
@@ -947,8 +999,19 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 </div>
               </div>
 
-              {/* Stage Progress Item */}
-              <div className="pt-2 border-t border-[#27272a] space-y-1.5">
+              {/* Stage Progress Item (taps to Stages) */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveTab("stages")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveTab("stages");
+                  }
+                }}
+                className="pt-2 border-t border-[#27272a] space-y-1.5 cursor-pointer active:scale-[0.99] transition-transform"
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <Layers className="w-4 h-4 text-emerald-400" />
@@ -983,8 +1046,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   href={primaryLiveUrl || "#"}
                   target={primaryLiveUrl ? "_blank" : undefined}
                   rel={primaryLiveUrl ? "noopener noreferrer" : undefined}
-                  onClick={(e) => { if (!primaryLiveUrl) e.preventDefault(); }}
-                  className={`bg-white ${!primaryLiveUrl ? "opacity-50 cursor-not-allowed hover:bg-white" : "hover:bg-zinc-200"} text-black font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all ${!primaryLiveUrl ? "pointer-events-none" : "active:scale-[0.98]"}`}
+                  onClick={(e) => {
+                    if (!primaryLiveUrl) {
+                      e.preventDefault();
+                      toast.info("Your live app link isn't published yet. We'll notify you once it's live.");
+                    }
+                  }}
+                  className={`bg-white ${!primaryLiveUrl ? "opacity-60 hover:bg-white/90" : "hover:bg-zinc-200"} text-black font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]`}
                 >
                   <Globe className={`w-3.5 h-3.5 ${!primaryLiveUrl ? "opacity-50" : ""}`} />
                   <span>Launch app</span>
@@ -1011,9 +1079,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-amber-950/60 text-amber-400 flex items-center justify-center border border-amber-800/50">
-                    <FileText className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={FileText} tone="amber" size="md" />
                   <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
                 <div className="mt-2.5">
@@ -1035,9 +1101,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-950/60 text-emerald-400 flex items-center justify-center border border-emerald-800/50">
-                    <Gift className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={Gift} tone="emerald" size="md" />
                   <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
                 <div className="mt-2.5">
@@ -1059,9 +1123,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center border border-zinc-700">
-                    <Layers className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={Layers} tone="slate" size="md" />
                   <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
                 <div className="mt-2.5">
@@ -1089,9 +1151,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-md hover:border-[#3f3f46] cursor-pointer active:scale-[0.98] transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-sky-950/60 text-sky-400 flex items-center justify-center border border-sky-800/50">
-                    <Globe className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={Globe} tone="sky" size="md" />
                   <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </div>
                 <div className="mt-2.5">
@@ -1114,9 +1174,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               className="bg-[#1c1917] border border-amber-500/40 hover:border-amber-500/70 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between cursor-pointer active:scale-[0.98] transition-all shadow-sm"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-amber-500 text-black flex items-center justify-center font-black text-base shrink-0 shadow-sm">
-                  !
-                </div>
+                <SkeuoIcon icon={CreditCard} tone="amber" size="md" />
                 <div>
                   <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">
                     Next action
@@ -1150,18 +1208,34 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               {dynamicActivities.length === 0 ? (
                 <div className="bg-[#18181b] rounded-2xl p-5 border border-[#27272a] shadow-sm text-center space-y-2">
                   <div className="w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 flex items-center justify-center mx-auto">
-                    <Sparkles className="w-4 h-4 text-zinc-400" />
+                    <Clock className="w-4 h-4 text-zinc-400" />
                   </div>
-                  <h4 className="text-xs font-bold text-zinc-200">Workspace Initialized</h4>
+                  <h4 className="text-xs font-bold text-zinc-200">No activity yet</h4>
                   <p className="text-[11px] text-zinc-400 max-w-xs mx-auto leading-relaxed">
-                    Welcome to your project workspace. As milestones are achieved, invoices issued, or team notes posted, your real-time activity stream will appear here.
+                    Stage updates, invoices, and team messages will appear here as your project progresses.
                   </p>
                 </div>
               ) : (
                 dynamicActivities.slice(0, 3).map((act) => (
-                  <div
+                  <button
                     key={act.id}
-                    className="bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-sm hover:border-[#3f3f46] transition-all flex items-start gap-3"
+                    type="button"
+                    onClick={() => {
+                      if (act.icon === "invoice") {
+                        setActiveTab("billing");
+                      } else if (act.icon === "message") {
+                        setTeamDiscussionOpen(true);
+                      } else if (act.icon === "url") {
+                        if (primaryLiveUrl) {
+                          window.open(primaryLiveUrl, "_blank", "noopener,noreferrer");
+                        } else {
+                          setActiveTab("hub");
+                        }
+                      } else {
+                        setActiveTab("stages");
+                      }
+                    }}
+                    className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 sm:p-4 border border-[#27272a] shadow-sm hover:border-[#3f3f46] active:scale-[0.99] transition-all flex items-start gap-3 cursor-pointer"
                   >
                     <div
                       className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 shadow-sm ${act.icon === "check"
@@ -1191,7 +1265,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                         {act.desc}
                       </p>
                     </div>
-                  </div>
+                  </button>
                 ))
               )}
             </div>
@@ -1562,15 +1636,13 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                               className="bg-white hover:bg-zinc-200 text-black text-[10px] font-extrabold px-3 py-1.5 rounded-lg mt-1 active:scale-95 transition-all shadow-sm flex items-center gap-1.5"
                             >
                               <CreditCard className="w-3 h-3 text-black" />
-                              <span>Pay Now</span>
+                              <span>Payment Details</span>
                             </button>
                           ) : (
-                            <button
-                              onClick={() => handlePayClick(payment)}
-                              className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-zinc-300 text-[10px] font-bold px-2.5 py-1 rounded-lg mt-1 transition-colors"
-                            >
-                              View Receipt
-                            </button>
+                            <span className="inline-flex items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold px-2.5 py-1 rounded-lg mt-1">
+                              <Check className="w-3 h-3" />
+                              Paid
+                            </span>
                           )}
                         </div>
                         <ChevronRight className="w-4 h-4 text-zinc-500" />
@@ -1682,12 +1754,17 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               </div>
             </div>
 
-            {/* GST INVOICES BANNER */}
-            <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-3.5 sm:p-4 flex items-center justify-between shadow-sm">
+            {/* GST INVOICES BANNER (taps to Invoices list) */}
+            <button
+              type="button"
+              onClick={() => {
+                setBillingSubTab("invoices");
+                toast.info("GST invoices are sent to your registered email automatically.");
+              }}
+              className="w-full text-left bg-[#18181b] border border-[#27272a] hover:border-[#3f3f46] active:scale-[0.99] rounded-2xl p-3.5 sm:p-4 flex items-center justify-between shadow-sm transition-all cursor-pointer"
+            >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-emerald-950/60 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-800">
-                  <FileText className="w-4 h-4" />
-                </div>
+                <SkeuoIcon icon={FileText} tone="emerald" size="md" />
                 <div>
                   <h4 className="text-xs font-bold text-white">
                     GST Invoices
@@ -1698,7 +1775,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-emerald-400 shrink-0" />
-            </div>
+            </button>
           </div>
         )}
 
@@ -1718,32 +1795,71 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               </p>
             </div>
 
-            <div className="w-full max-w-[300px] sm:max-w-[380px] aspect-[1000/629] rounded-2xl overflow-hidden shadow-[0_20px_50px_-15px_rgba(124,58,237,0.55)] border border-white/10 mb-4 sm:mb-6 transition-transform duration-300 hover:scale-[1.02]">
+            <ScratchCardOverlay
+              userId={clientUser?.id}
+              amountLabel={formatINR(creditAmountINR)}
+              onReveal={() => setHasScratchedReward(true)}
+              className="w-full max-w-[300px] sm:max-w-[380px] aspect-[1000/629] rounded-2xl overflow-hidden shadow-[0_20px_50px_-15px_rgba(124,58,237,0.55)] border border-white/10 mb-4 sm:mb-6 transition-transform duration-300 hover:scale-[1.02]"
+            >
               <img
                 src="/ooma-vip-card.png"
                 alt="Oomalabs ₹5,000 Reward Card"
-                className="w-full h-full object-cover"
+                draggable={false}
+                className="w-full h-full object-cover pointer-events-none"
               />
-            </div>
+            </ScratchCardOverlay>
 
-            <div className="w-full max-w-[300px] sm:max-w-[360px] space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.07]">
-                <span className="text-xs text-zinc-400 font-medium">
-                  {isCardUnlocked ? "Card status" : "Verified progress"}
-                </span>
-                <span className={`text-xs font-semibold tabular-nums ${isCardUnlocked ? "text-emerald-400" : "text-white"}`}>
-                  {isCardUnlocked ? "Unlocked ✓" : `${verifiedReferrals} / ${requiredReferrals} Verified`}
-                </span>
-              </div>
+            <AnimatePresence>
+              {hasScratchedReward && (
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, ease: "easeOut" }}
+                  className="w-full max-w-[300px] sm:max-w-[360px] space-y-3 sm:space-y-4"
+                >
+                  <div className="px-4 py-3 rounded-2xl bg-white/[0.04] border border-white/[0.07] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-zinc-400 font-medium">
+                        {isCardUnlocked ? "Card status" : "Verified progress"}
+                      </span>
+                      <span className={`text-xs font-semibold tabular-nums ${isCardUnlocked ? "text-emerald-400" : "text-white"}`}>
+                        {isCardUnlocked ? "Unlocked (5 / 5)" : `${verifiedReferrals} / ${requiredReferrals} Verified`}
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
+                      <motion.div
+                        className={`h-full rounded-full ${
+                          isCardUnlocked
+                            ? "bg-gradient-to-r from-emerald-400 to-teal-400"
+                            : "bg-gradient-to-r from-violet-500 to-emerald-400"
+                        }`}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${referralPercent}%` }}
+                        transition={{ duration: 0.55, ease: "easeOut" }}
+                      />
+                    </div>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setReferSheetOpen(true)}
-                className="w-full min-h-[48px] h-12 rounded-full bg-[#D8D8DC] hover:bg-white active:scale-[0.98] text-[#0A0A0C] text-[14px] font-semibold transition-all shadow-lg touch-manipulation"
-              >
-                Get Started
-              </button>
-            </div>
+                  {isCardUnlocked && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("billing")}
+                      className="w-full min-h-[46px] h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-black text-[13.5px] font-bold transition-all shadow-lg touch-manipulation"
+                    >
+                      Apply on Invoice ({referrals?.unlockedCouponCode || "20% Off"})
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setReferSheetOpen(true)}
+                    className="w-full min-h-[48px] h-12 rounded-full bg-[#D8D8DC] hover:bg-white active:scale-[0.98] text-[#0A0A0C] text-[14px] font-semibold transition-all shadow-lg touch-manipulation"
+                  >
+                    {isCardUnlocked ? "Invite More Friends" : "Get Started"}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
 
@@ -1826,12 +1942,10 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                       toast.info("Live deployment environment is being provisioned by our DevOps team.");
                     }
                   }}
-                  className={`bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm ${!primaryLiveUrl ? "opacity-50 border-zinc-800/40 cursor-not-allowed pointer-events-none hover:bg-[#18181b]" : "hover:border-[#3f3f46] active:scale-[0.98]"} flex flex-col justify-between transition-all`}
+                  className={`bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm ${!primaryLiveUrl ? "opacity-65 border-zinc-800/60" : "hover:border-[#3f3f46]"} active:scale-[0.98] flex flex-col justify-between transition-all cursor-pointer`}
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-8 h-8 rounded-xl bg-sky-950/60 text-sky-400 border border-sky-800/50 flex items-center justify-center shadow-sm">
-                      <Globe className={`w-4 h-4 ${!primaryLiveUrl ? "opacity-50" : ""}`} />
-                    </div>
+                    <SkeuoIcon icon={Globe} tone="sky" size="md" className={!primaryLiveUrl ? "opacity-60" : ""} />
                     <ChevronRight className={`w-4 h-4 ${!primaryLiveUrl ? "opacity-50" : "text-zinc-500"}`} />
                   </div>
                   <div className="mt-3">
@@ -1851,9 +1965,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   className="bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between transition-all active:scale-[0.98]"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-950/60 text-emerald-400 border border-emerald-800/50 flex items-center justify-center shadow-sm">
-                      <MessageSquare className="w-4 h-4" />
-                    </div>
+                    <SkeuoIcon icon={MessageSquare} tone="emerald" size="md" />
                     <ChevronRight className="w-4 h-4 text-zinc-500" />
                   </div>
                   <div className="mt-3">
@@ -1872,9 +1984,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   className="w-full text-left bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between cursor-pointer transition-all active:scale-[0.98]"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-8 h-8 rounded-xl bg-purple-950/60 text-purple-400 border border-purple-800/50 flex items-center justify-center shadow-sm">
-                      <MessageSquare className="w-4 h-4" />
-                    </div>
+                    <SkeuoIcon icon={MessageSquare} tone="violet" size="md" />
                     <span className="text-[10px] font-bold text-purple-400 bg-purple-950/80 border border-purple-800/60 px-1.5 py-0.5 rounded-full">
                       {activeProject.comments?.length || 0}
                     </span>
@@ -1895,9 +2005,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   className="w-full text-left bg-[#18181b] hover:bg-[#27272a] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col justify-between cursor-pointer transition-all active:scale-[0.98]"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="w-8 h-8 rounded-xl bg-amber-950/60 text-amber-400 border border-amber-800/50 flex items-center justify-center shadow-sm">
-                      <FileText className="w-4 h-4" />
-                    </div>
+                    <SkeuoIcon icon={FileText} tone="amber" size="md" />
                     <ChevronRight className="w-4 h-4 text-zinc-500" />
                   </div>
                   <div className="mt-3">
@@ -1918,14 +2026,12 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  toast.info("Engineering Team: Arjun Mehta (Lead Architect), Sneha Rao (Fullstack), Vikram Joshi (DevOps)")
+                  toast.info("OOMA Labs Engineering Team · hello@oomalabs.com · +91 94928 27058")
                 }
                 className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700">
-                    <Users className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={Users} tone="blue" size="md" />
                   <div>
                     <h4 className="text-xs font-bold text-white">Project Team</h4>
                     <p className="text-[10px] text-zinc-400">Contact your dedicated team.</p>
@@ -1948,9 +2054,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700">
-                    <Calendar className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={Calendar} tone="slate" size="md" />
                   <div>
                     <h4 className="text-xs font-bold text-white">Key Dates</h4>
                     <p className="text-[10px] text-zinc-400">Target Completion</p>
@@ -1975,9 +2079,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700">
-                    <Headphones className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={Headphones} tone="emerald" size="md" />
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="text-xs font-bold text-white">Engineering Support & Tickets</h4>
@@ -2006,9 +2108,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-950/60 text-amber-400 flex items-center justify-center shrink-0 border border-amber-800/50">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={ShieldCheck} tone="amber" size="md" />
                   <div>
                     <h4 className="text-xs font-bold text-white">Rate Engineering Team & Quality</h4>
                     <p className="text-[10px] text-zinc-400">Submit official CSAT rating for Lead Architect & Team</p>
@@ -2035,9 +2135,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700">
-                    <Info className="w-4 h-4" />
-                  </div>
+                  <SkeuoIcon icon={Info} tone="sky" size="md" />
                   <div>
                     <h4 className="text-xs font-bold text-white">About This Project</h4>
                     <p className="text-[10px] text-zinc-400 line-clamp-1">
@@ -2067,7 +2165,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
           BOTTOM STICKY NAVIGATION BAR (MOBILE ONLY, lg:hidden)
           Home, Stages, Billing, Rewards, Hub
          ========================================================================= */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#121316]/95 border-t border-[#27272a] backdrop-blur-md px-2 py-1.5 flex items-center justify-around max-w-xl mx-auto lg:hidden shadow-xl">
+      <nav className="shrink-0 z-40 bg-[#121316]/95 border-t border-[#27272a] backdrop-blur-md px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around w-full lg:hidden shadow-xl">
         {/* Tab 1: Home */}
         <button
           onClick={() => setActiveTab("home")}
@@ -2118,7 +2216,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             className={`w-5 h-5 ${activeTab === "rewards" ? "stroke-[2.5] text-[#30D158]" : "stroke-[1.8]"
               }`}
           />
-          <span className="text-[10px] mt-0.5 tracking-tight">Sharing</span>
+          <span className="text-[10px] mt-0.5 tracking-tight">Rewards</span>
           {activeTab === "rewards" && <span className="w-1.5 h-1.5 rounded-full bg-[#30D158] mt-0.5" />}
         </button>
 
@@ -2390,8 +2488,8 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     className="w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium text-zinc-200 hover:bg-white/[0.04] active:bg-white/[0.08] flex items-center justify-between transition-colors touch-manipulation"
                   >
                     <div className="flex items-center gap-3">
-                      <Sparkles className="w-[18px] h-[18px] text-emerald-400" />
-                      <span>Request New Scope / AI SOW</span>
+                      <FileText className="w-[18px] h-[18px] text-emerald-400" />
+                      <span>Request New Quote</span>
                     </div>
                     <ChevronRight className="w-4 h-4 text-zinc-600" />
                   </Link>
@@ -2787,7 +2885,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     Team Discussion
                   </DialogTitle>
                   <DialogDescription className="text-[11px] text-zinc-400 line-clamp-1">
-                    Direct messaging with Arjun Mehta and OOMA engineering team
+                    Direct messaging with OOMA Labs Team and OOMA engineering team
                   </DialogDescription>
                 </div>
               </div>
