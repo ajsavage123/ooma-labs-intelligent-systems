@@ -60,15 +60,16 @@ const HeroSection = () => {
     <section className="hero-container relative pt-16 pb-12 md:pt-40 md:pb-24 overflow-hidden bg-[#050505]">
       {/* Seamless Dark Video Background Layer (no borders or box edges) */}
       <div className="absolute top-0 inset-x-0 h-[460px] sm:h-[560px] md:inset-0 md:h-full overflow-hidden z-0 pointer-events-none">
-        <img
-          src="/hero-video-poster.jpg"
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          fetchPriority="high"
-          className="absolute inset-0 w-full h-full object-cover object-center scale-105 md:scale-110 opacity-90 brightness-110 saturate-150 contrast-115 mix-blend-screen"
-        />
-        {shouldLoadVideo && (
+        {!shouldLoadVideo ? (
+          <img
+            src="/hero-video-poster.jpg"
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            fetchPriority="high"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-100 contrast-105"
+          />
+        ) : (
           <video
             autoPlay
             loop
@@ -79,7 +80,7 @@ const HeroSection = () => {
             tabIndex={-1}
             poster="/hero-video-poster.jpg"
             preload="metadata"
-            className="absolute inset-0 w-full h-full object-cover object-center scale-105 md:scale-110 opacity-90 brightness-110 saturate-150 contrast-115 mix-blend-screen"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-100 contrast-105"
           >
             <source src="/hero-video.mp4" type="video/mp4" />
           </video>

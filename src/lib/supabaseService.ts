@@ -290,9 +290,12 @@ export const supabaseService = {
             updates: t.updates || [],
           }));
 
-        // Hydrate real referral leads from public.referrals (no stale local-only fallback)
-        const cleanCompany = (p.company || "CLIENT").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase();
-        const generatedCode = `OOMA-${cleanCompany}-${p.id.slice(-4).toUpperCase()}`;
+        // Hydrate real referral leads from public.referrals using permanent projects.referral_code
+        const cleanCompany = (p.company || "CLIENT").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "CLNT";
+        const generatedCode =
+          typeof p.referral_code === "string" && p.referral_code.trim()
+            ? p.referral_code.trim().toUpperCase()
+            : `OOMA-${cleanCompany}-${p.id.slice(-4).toUpperCase()}`;
         const projectReferralRows = allReferrals.filter((r) => r.referrer_project_id === p.id);
         const referralHistory = projectReferralRows.map((r) => ({
           id: r.id,
@@ -310,9 +313,7 @@ export const supabaseService = {
         const isUnlocked = verifiedCount >= 5;
         const referrals: ClientReferralData = {
           referralCode: generatedCode,
-          shareableUrl: typeof window !== "undefined"
-            ? `${window.location.origin}/free-quotation?ref=${generatedCode}`
-            : `https://oomalabs.com/free-quotation?ref=${generatedCode}`,
+          shareableUrl: `https://www.oomalabs.com/invite/${encodeURIComponent(generatedCode)}`,
           totalReferrals: referralHistory.length,
           verifiedClientsCount: verifiedCount,
           requiredForUnlock: 5,
@@ -447,6 +448,7 @@ export const supabaseService = {
           start_date: project.startDate,
           target_launch_date: project.targetLaunchDate,
           tech_stack: project.techStack,
+          referral_code: project.referrals?.referralCode || null,
           lead_name: project.dedicatedLead?.name,
           lead_role: project.dedicatedLead?.role,
           lead_email: project.dedicatedLead?.email,
@@ -988,6 +990,55 @@ export const supabaseService = {
     } catch (err) {
       console.error("[Supabase] createReferralLead failed:", err);
       return false;
+    }
+  },
+
+  /**
+   * Automatically credit a referral lead under the original client's project
+   * using their permanent referral code (runs via SECURITY DEFINER RPC with
+   * self-referral and duplicate-email protection).
+   */
+  async recordReferralByCode(params: {
+    referralCode: string;
+    refereeName: string;
+    refereeCompany?: string;
+    refereeEmail: string;
+    refereePhone?: string;
+    requirementBrief?: string;
+  }): Promise<{ ok: boolean; reason?: string; referralId?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { ok: false, reason: "unconfigured" };
+
+    const cleanCode = params.referralCode.trim().toUpperCase();
+    const cleanEmail = params.refereeEmail.trim().toLowerCase();
+    if (!cleanCode || !cleanEmail) {
+      return { ok: false, reason: "missing_fields" };
+    }
+
+    try {
+      const { data, error } = await supabase.rpc("record_referral_from_code", {
+        p_ref_code: cleanCode,
+        p_referee_name: params.refereeName.trim(),
+        p_referee_company: (params.refereeCompany || "").trim(),
+        p_referee_email: cleanEmail,
+        p_referee_phone: (params.refereePhone || "").trim(),
+        p_requirement_brief: (params.requirementBrief || "").trim(),
+      });
+
+      if (error) {
+        console.warn("[Supabase] record_referral_from_code RPC error:", error.message);
+        return { ok: false, reason: error.message };
+      }
+
+      const result = (data || {}) as { ok?: boolean; reason?: string; referral_id?: string };
+      return {
+        ok: Boolean(result.ok),
+        reason: result.reason,
+        referralId: result.referral_id,
+      };
+    } catch (err) {
+      console.error("[Supabase] recordReferralByCode failed:", err);
+      return { ok: false, reason: "exception" };
     }
   },
 

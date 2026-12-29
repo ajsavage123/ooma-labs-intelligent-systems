@@ -1107,8 +1107,8 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       ratings: [],
       supportTickets: [],
       referrals: {
-        referralCode: `OOMA-${data.company.replace(/[^a-zA-Z]/g, "").slice(0, 4).toUpperCase() || "REWARD"}-${Math.floor(1000 + Math.random() * 9000)}`,
-        shareableUrl: "https://oomalabs.com/portal/login?mode=signup&ref=OOMA-REWARD",
+        referralCode: `OOMA-${data.company.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "CLNT"}-${newProjectId.slice(-4).toUpperCase()}`,
+        shareableUrl: `https://www.oomalabs.com/invite/${encodeURIComponent(`OOMA-${data.company.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "CLNT"}-${newProjectId.slice(-4).toUpperCase()}`)}`,
         totalReferrals: 0,
         totalEarnings: 0,
         pendingPayout: 0,
@@ -1137,6 +1137,37 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const result = await supabaseService.createClientAndProject(updatedClient, newProject);
       if (!result.success) {
         throw new Error(result.error || "Failed to create your project workspace. Please try again.");
+      }
+
+      // Persist permanent referral_code even before provision_client_workspace RPC is re-run
+      const supabase = getSupabaseClient();
+      if (supabase && newProject.referrals.referralCode) {
+        void supabase
+          .from("projects")
+          .update({ referral_code: newProject.referrals.referralCode })
+          .eq("id", newProjectId);
+      }
+
+      // Automatically link this newly onboarded friend to the original referring client
+      const pendingRef =
+        (data.referralCode || "").trim() ||
+        (typeof window !== "undefined" ? localStorage.getItem("ooma_pending_ref_code") || "" : "").trim();
+      if (pendingRef) {
+        const refRes = await supabaseService.recordReferralByCode({
+          referralCode: pendingRef,
+          refereeName: data.name,
+          refereeCompany: data.company,
+          refereeEmail: client.email,
+          refereePhone: data.phone,
+          requirementBrief: `[${data.projectCategory}] ${data.projectTitle}${data.requirementScope ? ` — ${data.requirementScope}` : ""}`,
+        });
+        if (refRes.ok || refRes.reason === "duplicate" || refRes.reason === "self_referral") {
+          try {
+            localStorage.removeItem("ooma_pending_ref_code");
+          } catch {
+            // ignore storage errors
+          }
+        }
       }
     }
 
@@ -1312,7 +1343,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       requirementBrief: data.requirementBrief || "Custom software engineering requirement",
       status: "under_vetting" as const,
       advancePaidINR: 0,
-      rewardAmount: 50000,
+      rewardAmount: 1000,
       date: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
     };
 
@@ -1491,7 +1522,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       requirementBrief: `[${data.projectCategory}] ${data.requirementScope} (Timeline: ${data.timeline}, Budget: ${data.budgetRange})`,
       status: "under_vetting" as const,
       advancePaidINR: 0,
-      rewardAmount: 50000,
+      rewardAmount: 1000,
       date: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
     };
 
@@ -1548,6 +1579,31 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
           referral_code: data.referralCode || "",
           status: "pending_review",
         });
+      }
+
+      // Automatically attribute public free-quotation lead to the referring client
+      const pendingRef =
+        (data.referralCode || "").trim() ||
+        (typeof window !== "undefined" ? localStorage.getItem("ooma_pending_ref_code") || "" : "").trim();
+      if (pendingRef) {
+        void supabaseService
+          .recordReferralByCode({
+            referralCode: pendingRef,
+            refereeName: data.contactName,
+            refereeCompany: data.companyName,
+            refereeEmail: data.email,
+            refereePhone: data.phone,
+            requirementBrief: newLead.requirementBrief,
+          })
+          .then((res) => {
+            if (res.ok || res.reason === "duplicate" || res.reason === "self_referral") {
+              try {
+                localStorage.removeItem("ooma_pending_ref_code");
+              } catch {
+                // ignore storage errors
+              }
+            }
+          });
       }
     }
 
