@@ -346,6 +346,7 @@ interface ClientPortalContextType {
   resendVerificationEmail: (email: string, referralCode?: string) => Promise<{ success: boolean; error?: string }>;
   signInWithOtp: (email: string) => Promise<{ success: boolean; error?: string }>;
   signInWithOAuth: (provider: "google" | "facebook", nextPath?: string) => Promise<{ success: boolean; error?: string; isProviderDisabled?: boolean }>;
+  signInWithGoogleIdToken: (idToken: string, nonce?: string) => Promise<{ success: boolean; error?: string }>;
   completeOnboarding: (data: {
     name: string;
     company: string;
@@ -1026,6 +1027,25 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (error) {
         const isProviderDisabled = error.message.toLowerCase().includes("provider is not enabled") || error.message.toLowerCase().includes("unsupported");
         return { success: false, error: error.message, isProviderDisabled };
+      }
+      return { success: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { success: false, error: err.message };
+    }
+  };
+
+  const signInWithGoogleIdToken = async (idToken: string, nonce?: string): Promise<{ success: boolean; error?: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: "Database connection unavailable." };
+    try {
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: "google",
+        token: idToken,
+        nonce,
+      });
+      if (error) {
+        return { success: false, error: error.message };
       }
       return { success: true };
     } catch (e: unknown) {
@@ -2778,6 +2798,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         resendVerificationEmail,
         signInWithOtp,
         signInWithOAuth,
+        signInWithGoogleIdToken,
         completeOnboarding,
         purgeAllDemoData,
         addProjectComment,

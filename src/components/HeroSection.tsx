@@ -66,7 +66,7 @@ const HeroSection = () => {
             alt=""
             aria-hidden="true"
             decoding="async"
-            fetchPriority="high"
+            {...({ fetchpriority: "high" } as React.ImgHTMLAttributes<HTMLImageElement>)}
             className="absolute inset-0 w-full h-full object-cover object-center opacity-100 contrast-105"
           />
         ) : (

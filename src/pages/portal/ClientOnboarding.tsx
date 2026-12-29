@@ -205,26 +205,26 @@ export const ClientOnboarding: React.FC = () => {
           {/* Form Card Container - Claymorphic 3D Card */}
           <div className="w-full max-w-sm sm:max-w-md flex flex-col items-center text-center space-y-1.5 sm:space-y-3">
             
-            {/* Mobile Header: character lying beside the title (compact for single-screen fit) */}
+            {/* Mobile Header: character beside the title */}
             {step !== 3 && (
-              <div className="sm:hidden flex items-center justify-center w-full gap-1.5 mb-1">
+              <div className="sm:hidden flex items-center justify-center w-full gap-3 mb-2.5 px-1">
                 <img
                   src="/onboarding-character.png"
                   alt="Welcome"
-                  className="w-[54px] shrink-0 h-auto object-contain select-none pointer-events-none drop-shadow-xl -mr-1 z-10"
+                  className="w-[72px] shrink-0 h-auto object-contain select-none pointer-events-none drop-shadow-xl z-10"
                 />
                 <div className="text-left min-w-0">
-                  <h1 className="text-[1.25rem] font-extrabold text-[#EBDBFF] tracking-tight leading-[1.06]">
+                  <h1 className="text-[1.7rem] font-extrabold text-[#EBDBFF] tracking-tight leading-[1.08]">
                     {step === 1 ? (
                       <>
                         Get started
-                        <span className="block text-[1rem] text-[#D8B4FE]">with Ooma Labs</span>
+                        <span className="block text-[1.45rem] text-[#D8B4FE]">with Ooma Labs</span>
                       </>
                     ) : (
                       "Project Setup"
                     )}
                   </h1>
-                  <p className="text-[10.5px] text-purple-200/70 leading-snug mt-0.5 max-w-[215px]">
+                  <p className="text-xs text-purple-200/75 leading-snug mt-1">
                     {step === 1
                       ? "Share your details to set up your account."
                       : "Tell us what you want us to build."}
@@ -484,10 +484,10 @@ export const ClientOnboarding: React.FC = () => {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, ease: "easeOut" }}
-                className="w-full bg-white text-[#1e1b4b] border border-slate-200 rounded-3xl p-4 sm:p-8 shadow-2xl space-y-3 sm:space-y-5 text-center"
+                className="w-full bg-white text-[#1e1b4b] border border-slate-200 rounded-3xl p-5 sm:p-8 shadow-2xl space-y-3.5 sm:space-y-5 text-center"
               >
                 {/* Animated Editorial Illustration Scene */}
-                <div className="relative mx-auto w-full max-w-[235px] sm:max-w-[340px] select-none">
+                <div className="relative mx-auto w-full max-w-[275px] sm:max-w-[340px] select-none">
                   <svg
                     viewBox="0 0 360 220"
                     className="w-full h-auto overflow-visible"
@@ -677,12 +677,12 @@ export const ClientOnboarding: React.FC = () => {
 
                 {/* Friendly Headline & Live Status */}
                 <div className="space-y-1.5">
-                  <h2 className="text-lg sm:text-xl font-extrabold text-[#1e1b4b] tracking-tight">
+                  <h2 className="text-[1.25rem] leading-snug sm:text-xl font-extrabold text-[#1e1b4b] tracking-tight">
                     {provisionProgress >= 100
                       ? "You're all set — opening your portal!"
                       : "Hold on tight — we're finalizing your workspace"}
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 font-medium">
+                  <p className="text-[13px] sm:text-sm text-slate-500 font-medium">
                     {provisionStageText}
                   </p>
                 </div>
