@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect } from "react";
+import { MotionConfig } from "framer-motion";
 import Index from "./pages/Index";
 
 // new workspace/auth pages
@@ -31,30 +32,17 @@ import QuoteChatWidget from "./components/QuoteChatWidget";
 import PageLoadingFallback from "./components/PageLoadingFallback";
 import AuthRedirectHandler from "./components/AuthRedirectHandler";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { applyRouteSeo } from "./lib/seo";
 
 import { AuthProvider } from "./context/AuthContext";
 import { ClientPortalProvider } from "./context/ClientPortalContext";
 
 const queryClient = new QueryClient();
 
-const ROUTE_TITLES: Record<string, string> = {
-  "/": "Ooma Labs — Software & Agentic Development Company",
-  "/portal": "Client Portal — Ooma Labs",
-  "/portal/login": "Sign In — Ooma Labs Client Portal",
-  "/portal/onboarding": "Project Onboarding — Ooma Labs",
-  "/oomaadmin": "Admin Console — Ooma Labs",
-  "/products": "Products — Ooma Labs",
-  "/freelance": "Join as a Freelancer — Ooma Labs",
-  "/about": "About — Ooma Labs",
-  "/blog": "Blog — Ooma Labs",
-  "/privacy-policy": "Privacy Policy — Ooma Labs",
-  "/terms-of-service": "Terms of Service — Ooma Labs",
-};
-
-const RouteTitleUpdater = () => {
+const RouteSeoUpdater = () => {
   const { pathname } = useLocation();
   useEffect(() => {
-    document.title = ROUTE_TITLES[pathname] || "Ooma Labs — Software & Agentic Development Company";
+    applyRouteSeo(pathname);
   }, [pathname]);
   return null;
 };
@@ -73,7 +61,11 @@ const App = () => (
       <AuthProvider>
         <ClientPortalProvider>
           <BrowserRouter>
-            <RouteTitleUpdater />
+            <a href="#main-content" className="skip-link">
+              Skip to main content
+            </a>
+            <MotionConfig reducedMotion="user">
+            <RouteSeoUpdater />
             <AuthRedirectHandler />
             <ErrorBoundary>
               <Suspense fallback={<PageLoadingFallback />}>
@@ -102,6 +94,7 @@ const App = () => (
               </Routes>
             </Suspense>
           </ErrorBoundary>
+            </MotionConfig>
           <CookieConsent />
           <AdminChatSuppression />
         </BrowserRouter>

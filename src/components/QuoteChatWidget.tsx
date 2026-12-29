@@ -58,6 +58,7 @@ const InputField = React.memo(({ refVar, type = "text", placeholder, icon: Icon,
         type={type}
         defaultValue=""
         placeholder={placeholder}
+        aria-label={placeholder}
         className={`w-full pl-10 pr-3.5 py-2.5 bg-white/5 border rounded-xl text-xs sm:text-sm text-white outline-none placeholder:text-white/25 transition-all duration-300 focus:border-[#4285F4]/60 focus:bg-white/10 ${
           error ? "border-red-500" : "border-white/10 hover:border-white/20"
         }`}

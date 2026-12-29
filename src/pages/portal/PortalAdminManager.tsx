@@ -234,6 +234,7 @@ export const PortalAdminManager: React.FC = () => {
 
   // Create Project Modal State
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const [newClientEmail, setNewClientEmail] = useState("");
   const [newClientCompany, setNewClientCompany] = useState("");
@@ -377,14 +378,18 @@ export const PortalAdminManager: React.FC = () => {
   };
 
   // Handle New Client + Project creation
-  const handleCreateProject = (e: React.FormEvent) => {
+  const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCreatingProject) return;
     if (!newClientName || !newClientEmail || !newProjectTitle) {
       toast.error("Please fill in required fields (Client Name, Email, and Project Title)");
       return;
     }
 
-    const createdId = createClientAndProject(
+    setIsCreatingProject(true);
+    let createdId: string;
+    try {
+      createdId = await createClientAndProject(
       {
         name: newClientName,
         email: newClientEmail,
@@ -443,7 +448,14 @@ export const PortalAdminManager: React.FC = () => {
           },
         ],
       }
-    );
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to create project workspace. Please try again.";
+      toast.error(message);
+      return;
+    } finally {
+      setIsCreatingProject(false);
+    }
 
     toast.success(`New Project "${newProjectTitle}" created for ${newClientName}!`);
     setSelectedProjectId(createdId);
@@ -671,21 +683,10 @@ export const PortalAdminManager: React.FC = () => {
   // ----------------------------------------------------
   // ADMIN TAB STATE: QUOTATIONS & LEADS PIPELINE
   // ----------------------------------------------------
-  const [quotationLeads, setQuotationLeads] = useState<QuotationLead[]>(() => {
-    try {
-      const stored = localStorage.getItem("ooma_quotations_list");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        return parsed.filter((l: QuotationLead) => !l.id?.startsWith("lead-sample-"));
-      }
-    } catch (e) {
-      console.warn("Could not load quotation leads from storage:", e);
-    }
-    return [];
-  });
+  const [quotationLeads, setQuotationLeads] = useState<QuotationLead[]>([]);
   const [messageFilter, setMessageFilter] = useState<"all" | "pinned" | "client">("all");
 
-  // Hydrate & live-sync quotation leads from Supabase public.quotations (falls back gracefully to localStorage)
+  // Hydrate & live-sync quotation leads from Supabase public.quotations
   useEffect(() => {
     if (!isAdminVerified) return;
     const supabase = getSupabaseClient();
@@ -743,15 +744,7 @@ export const PortalAdminManager: React.FC = () => {
   };
 
   const handleDeleteQuotation = (leadId: string) => {
-    setQuotationLeads((prev) => {
-      const updated = prev.filter((l) => l.id !== leadId);
-      try {
-        localStorage.setItem("ooma_quotations_list", JSON.stringify(updated));
-      } catch (e) {
-        console.warn("Could not save quotation leads:", e);
-      }
-      return updated;
-    });
+    setQuotationLeads((prev) => prev.filter((l) => l.id !== leadId));
     const supabase = getSupabaseClient();
     if (supabase) {
       void supabase.from("quotations").delete().eq("id", leadId);
@@ -760,15 +753,7 @@ export const PortalAdminManager: React.FC = () => {
   };
 
   const handleUpdateQuotationStatus = (leadId: string, status: string) => {
-    setQuotationLeads((prev) => {
-      const updated = prev.map((l) => (l.id === leadId ? { ...l, status } : l));
-      try {
-        localStorage.setItem("ooma_quotations_list", JSON.stringify(updated));
-      } catch (e) {
-        console.warn("Could not save quotation leads:", e);
-      }
-      return updated;
-    });
+    setQuotationLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status } : l)));
     const supabase = getSupabaseClient();
     if (supabase) {
       void supabase.from("quotations").update({ status, updated_at: new Date().toISOString() }).eq("id", leadId);
@@ -3867,9 +3852,10 @@ export const PortalAdminManager: React.FC = () => {
               </Button>
               <Button
                 type="submit"
-                className="flex-1 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs h-10"
+                disabled={isCreatingProject}
+                className="flex-1 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs h-10 disabled:opacity-60"
               >
-                Create Client & Launch Portal
+                {isCreatingProject ? "Creating Workspace..." : "Create Client & Launch Portal"}
               </Button>
             </div>
           </form>

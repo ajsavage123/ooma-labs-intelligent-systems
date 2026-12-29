@@ -7,28 +7,44 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useFormBotGuard } from "@/hooks/useFormBotGuard";
 import HoneypotField from "@/components/HoneypotField";
+import { submitToGoogleSheets } from "@/lib/googleSheets";
 
 const Blog = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { honeypotValue, setHoneypotValue, assertHuman } = useFormBotGuard("blog_notify");
 
-  const handleNotify = (e: React.FormEvent) => {
+  const handleNotify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || isSubmitting) return;
     const canProceed = assertHuman(() => setEmail(""));
     if (!canProceed) return;
-    toast.success("You're on the list!", {
-      description: "We'll notify you when our blog launches.",
-    });
-    setEmail("");
+    setIsSubmitting(true);
+    const result = await submitToGoogleSheets("Blog Notifications", { email: trimmedEmail });
+    setIsSubmitting(false);
+    if (result.ok) {
+      toast.success("You're on the list!", {
+        description: "We'll notify you when our blog launches.",
+      });
+      setEmail("");
+    } else {
+      toast.error("Signup failed.", {
+        description: "Please try again later or email hello@oomalabs.com.",
+      });
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#050505] selection:bg-[#4285F4]/30 selection:text-white">
       <Navbar onOpenPartner={() => navigate("/partnership")} />
 
-      <div className="pt-28 md:pt-40 pb-24 md:pb-32 flex items-center justify-center min-h-[80vh]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pt-28 md:pt-40 pb-24 md:pb-32 flex items-center justify-center min-h-[80vh]"
+      >
         <div className="max-w-2xl mx-auto px-6 md:px-12 text-center">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -65,15 +81,17 @@ const Blog = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
+                aria-label="Email address for blog notifications"
                 className="flex-1 px-5 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 text-sm focus:outline-none focus:border-[#4285F4]/50 transition-colors"
                 required
               />
               <button
                 type="submit"
-                className="px-6 py-3.5 bg-[#4285F4] hover:bg-[#4285F4]/90 text-white rounded-xl font-bold text-sm tracking-wider uppercase transition-all active:scale-95 flex items-center justify-center gap-2"
+                disabled={isSubmitting}
+                className="px-6 py-3.5 bg-[#4285F4] hover:bg-[#4285F4]/90 disabled:opacity-60 text-white rounded-xl font-bold text-sm tracking-wider uppercase transition-all active:scale-95 flex items-center justify-center gap-2"
               >
                 <Bell className="w-4 h-4" />
-                Notify Me
+                {isSubmitting ? "Joining..." : "Notify Me"}
               </button>
             </form>
 
@@ -87,7 +105,7 @@ const Blog = () => {
             </a>
           </motion.div>
         </div>
-      </div>
+      </main>
 
       <Footer />
     </div>

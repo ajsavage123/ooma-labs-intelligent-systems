@@ -1,32 +1,59 @@
+export interface SheetSubmitResult {
+  ok: boolean;
+  skipped?: boolean;
+  error?: string;
+}
+
 /**
  * Submits form data to a Google Sheet via a Google Apps Script Web App URL.
- * 
- * @param formType - The sheet name to append to (e.g. 'Contacts', 'Quick Quotes', 'Chatbot Quotes')
- * @param data - The form key-value pairs to submit
- * @returns Promise<boolean> - True if the submission request is sent successfully or skipped (if not configured), false on failure
+ * Uses a simple `text/plain` request to avoid CORS preflight (Apps Script does
+ * not answer OPTIONS), then validates the JSON status returned by the script.
  */
-export async function submitToGoogleSheets(formType: string, data: Record<string, unknown>): Promise<boolean> {
-  const scriptUrl = import.meta.env.VITE_GOOGLE_SCRIPT_URL;
+export async function submitToGoogleSheets(
+  formType: string,
+  data: Record<string, unknown>
+): Promise<SheetSubmitResult> {
+  const scriptUrl = String(import.meta.env.VITE_GOOGLE_SCRIPT_URL || "").trim();
   if (!scriptUrl) {
-    console.warn(`[Google Sheets] Warning: VITE_GOOGLE_SCRIPT_URL is not configured. Submission for "${formType}" skipped.`, data);
-    return true; // Bypass silently in dev/prod so forms don't break if env var is missing
+    if (import.meta.env.DEV) {
+      console.warn(`[Google Sheets] VITE_GOOGLE_SCRIPT_URL is not configured; "${formType}" was not submitted.`);
+    }
+    return { ok: false, skipped: true, error: "Form service is not configured." };
   }
 
   try {
-    await fetch(scriptUrl, {
+    const response = await fetch(scriptUrl, {
       method: "POST",
-      mode: "no-cors", // Crucial: Google Apps Script Web Apps use 302 redirects, which trigger browser CORS errors unless in no-cors mode
+      redirect: "follow",
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": "text/plain;charset=utf-8",
       },
       body: JSON.stringify({
         formType,
         ...data,
       }),
     });
-    return true;
+
+    if (!response.ok) {
+      return { ok: false, error: `Form service returned HTTP ${response.status}` };
+    }
+
+    let parsed: { status?: string; message?: string } | null = null;
+    try {
+      parsed = (await response.json()) as { status?: string; message?: string };
+    } catch {
+      // Some Apps Script deployments return opaque/empty bodies on success.
+    }
+
+    if (parsed && typeof parsed.status === "string" && parsed.status !== "success") {
+      return { ok: false, error: parsed.message || "Form service rejected the submission" };
+    }
+
+    return { ok: true };
   } catch (error) {
-    console.error(`[Google Sheets] Failed to submit to ${formType}:`, error);
-    return false;
+    if (import.meta.env.DEV) {
+      console.error(`[Google Sheets] Failed to submit "${formType}":`, error);
+    }
+    return { ok: false, error: "Network error while submitting the form" };
   }
 }

@@ -1,15 +1,18 @@
 import React, { useState } from "react";
 import { useClientPortal, formatINR } from "../../context/ClientPortalContext";
 import { ClientPayment } from "../../types";
-import { CreditCard, CheckCircle2, Download, ShieldCheck, Smartphone, Building } from "lucide-react";
+import { CreditCard, Download, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { PortalPayModal } from "./PortalPayModal";
+import { downloadInvoiceDocument } from "../../lib/invoiceDocument";
+import { getPaymentConfig } from "../../lib/paymentConfig";
 
 export const PortalPayments: React.FC = () => {
-  const { activeProject, payInvoice } = useClientPortal();
+  const { activeProject, clientUser } = useClientPortal();
   const [selectedPayment, setSelectedPayment] = useState<ClientPayment | null>(null);
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
+  const paymentConfig = getPaymentConfig();
 
   const totalContract = activeProject.payments.reduce((acc, p) => acc + p.amount, 0);
   const totalPaid = activeProject.payments
@@ -25,7 +28,18 @@ export const PortalPayments: React.FC = () => {
   };
 
   const handleDownloadInvoice = (invoice: ClientPayment) => {
-    toast.success(`Downloaded GST Tax Invoice PDF: ${invoice.invoiceNumber}.pdf`);
+    try {
+      const filename = downloadInvoiceDocument({
+        invoice,
+        project: activeProject,
+        client: clientUser,
+        gstin: paymentConfig.companyGstin,
+      });
+      toast.success(`Invoice ${invoice.invoiceNumber} downloaded (${filename}). Open it and print to save as PDF.`);
+    } catch (error) {
+      console.error("[PortalPayments] invoice download failed:", error);
+      toast.error("Could not generate the invoice document. Please try again.");
+    }
   };
 
   return (
@@ -35,17 +49,19 @@ export const PortalPayments: React.FC = () => {
         <div>
           <h2 className="text-lg sm:text-2xl font-bold text-white flex items-center gap-2">
             <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
-            Milestone Billing & GST Tax Invoices
+            Milestone Billing & Invoices
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 mt-0.5 sm:mt-1">
-            Settlement ledger for Indian contracts in INR (₹). Supports UPI, NetBanking, NEFT/RTGS, and Corporate Cards.
+            Settlement ledger for Indian contracts in INR (₹). Pay via UPI or NEFT/IMPS/RTGS bank transfer — verified by our billing team.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-zinc-300 bg-[#27272a] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border border-[#3f3f46] shrink-0 self-start sm:self-auto">
-          <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
-          <span>GSTIN: 36AAFCO7891K1Z8 (Telangana)</span>
-        </div>
+        {paymentConfig.companyGstin && (
+          <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-zinc-300 bg-[#27272a] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border border-[#3f3f46] shrink-0 self-start sm:self-auto">
+            <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
+            <span>GSTIN: {paymentConfig.companyGstin}</span>
+          </div>
+        )}
       </div>
 
       {/* Financial Overview Cards - Solid INR */}
@@ -85,25 +101,23 @@ export const PortalPayments: React.FC = () => {
         </div>
       </div>
 
-      {/* Indian Payment Gateway Badges */}
+      {/* Accepted Payment Modes */}
       <div className="bg-[#121316] border border-[#27272a] p-2.5 sm:p-3.5 rounded-xl flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-[10px] sm:text-xs text-zinc-400">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <span className="font-semibold text-white">Accepted:</span>
           <span className="px-1.5 py-0.5 rounded bg-[#27272a] text-zinc-200">UPI</span>
-          <span className="px-1.5 py-0.5 rounded bg-[#27272a] text-zinc-200">NetBanking</span>
-          <span className="px-1.5 py-0.5 rounded bg-[#27272a] text-zinc-200">NEFT/RTGS</span>
-          <span className="px-1.5 py-0.5 rounded bg-[#27272a] text-zinc-200">Cards</span>
+          <span className="px-1.5 py-0.5 rounded bg-[#27272a] text-zinc-200">NEFT / IMPS / RTGS</span>
         </div>
-        <span className="text-emerald-400 font-medium">Auto GST Tax Invoices</span>
+        <span className="text-emerald-400 font-medium">Manual verification · Receipt emailed after confirmation</span>
       </div>
 
       {/* Invoices List - Solid Table */}
       <div className="bg-[#18181b] border border-[#27272a] rounded-xl sm:rounded-2xl overflow-hidden">
         <div className="p-3 sm:p-5 border-b border-[#27272a] flex items-center justify-between">
           <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
-            GST Milestone Invoices Ledger
+            Milestone Invoices Ledger
           </h3>
-          <span className="text-[10px] sm:text-xs text-zinc-400">{activeProject.payments.length} Tax Invoices</span>
+          <span className="text-[10px] sm:text-xs text-zinc-400">{activeProject.payments.length} Invoice(s)</span>
         </div>
 
         <div className="divide-y divide-[#27272a]">
@@ -170,7 +184,13 @@ export const PortalPayments: React.FC = () => {
                 <div className="flex items-center justify-between md:justify-end gap-4 border-t md:border-t-0 pt-3 md:pt-0 border-[#27272a]">
                   <div className="text-left md:text-right">
                     <span className="text-xs text-zinc-400 block">
-                      {invoice.appliedDiscountINR ? "Net Settled (INR)" : "Amount (INR)"}
+                      {isPaid
+                        ? invoice.appliedDiscountINR
+                          ? "Net Paid (INR)"
+                          : "Amount Paid (INR)"
+                        : invoice.appliedDiscountINR
+                          ? "Net Payable (INR)"
+                          : "Amount Due (INR)"}
                     </span>
                     <div className="flex items-baseline gap-1.5 md:justify-end">
                       <span className="text-base sm:text-lg font-bold text-white">
@@ -192,7 +212,7 @@ export const PortalPayments: React.FC = () => {
                       className="bg-[#27272a] hover:bg-[#3f3f46] border-[#3f3f46] text-white text-xs h-9 px-3 gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>GST PDF</span>
+                      <span>Download Invoice</span>
                     </Button>
 
                     {!isPaid && (
@@ -202,7 +222,7 @@ export const PortalPayments: React.FC = () => {
                         className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs h-9 px-4 gap-1.5"
                       >
                         <Smartphone className="w-3.5 h-3.5" />
-                        <span>Pay via UPI / NetBanking</span>
+                        <span>Pay via UPI / Bank Transfer</span>
                       </Button>
                     )}
                   </div>
@@ -218,7 +238,6 @@ export const PortalPayments: React.FC = () => {
         payment={selectedPayment}
         isOpen={isPayModalOpen}
         onClose={() => setIsPayModalOpen(false)}
-        onConfirmPay={(id, coupon, discount) => payInvoice(id, coupon, discount)}
       />
     </div>
   );

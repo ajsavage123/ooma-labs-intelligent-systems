@@ -1,10 +1,15 @@
 import { getSupabaseClient } from "./supabase";
-import type { EmailEventType } from "../../api/emailTemplates";
+import type { EmailEventType } from "./emailTemplates";
 
 export interface SendEmailResult {
   ok: boolean;
   skipped?: boolean;
   error?: string;
+}
+
+export interface SendEmailOptions {
+  honeypot?: string;
+  turnstileToken?: string;
 }
 
 /**
@@ -14,8 +19,11 @@ export interface SendEmailResult {
 export async function sendTransactionalEmail(
   event: EmailEventType,
   payload: Record<string, unknown>,
-  honeypot = ""
+  options: SendEmailOptions | string = {}
 ): Promise<SendEmailResult> {
+  const { honeypot = "", turnstileToken = "" } =
+    typeof options === "string" ? { honeypot: options, turnstileToken: "" } : options;
+
   try {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -34,7 +42,7 @@ export async function sendTransactionalEmail(
     const response = await fetch("/api/send-email", {
       method: "POST",
       headers,
-      body: JSON.stringify({ event, payload, honeypot }),
+      body: JSON.stringify({ event, payload, honeypot, turnstileToken }),
     });
 
     if (!response.ok) {

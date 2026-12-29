@@ -25,13 +25,13 @@ export const ADMIN_ONLY_EMAIL_EVENTS = new Set<EmailEventType>([
   "referral_advance_paid",
   "vip_card_unlocked",
   "invoice_issued",
+  "payment_receipt",
   "ticket_updated",
 ]);
 
 export const AUTH_CLIENT_EMAIL_EVENTS = new Set<EmailEventType>([
   "onboarding_welcome",
   "referral_submitted",
-  "payment_receipt",
   "ticket_created",
   "ticket_client_reply",
   "rating_submitted",
@@ -62,8 +62,14 @@ export const escapeHtml = (value: unknown): string => {
 
 export const sanitizeHttpUrl = (value: unknown, fallback = "https://www.oomalabs.com/portal"): string => {
   const str = String(value ?? "").trim();
-  if (/^https?:\/\//i.test(str)) {
-    return str;
+  if (!str || str.length > 2000) return fallback;
+  try {
+    const parsed = new URL(str);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return str;
+    }
+  } catch {
+    // fall through to fallback
   }
   return fallback;
 };
@@ -200,7 +206,7 @@ const renderEmailShell = (opts: {
 </html>`;
 };
 
-export function buildEmailsForEvent(
+function buildEmailsForEventRaw(
   event: EmailEventType,
   payload: Record<string, unknown>,
   adminEmail: string,
@@ -763,4 +769,47 @@ export function buildEmailsForEvent(
       return out;
     }
   }
+}
+
+export const MAX_SUBJECT_LENGTH = 180;
+export const MAX_EMAILS_PER_EVENT = 4;
+
+export const sanitizeHeaderValue = (value: unknown, maxLength = MAX_SUBJECT_LENGTH): string =>
+  String(value ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, maxLength);
+
+const toSafeRecipient = (value: unknown): string | undefined => {
+  if (typeof value !== "string") return undefined;
+  const cleaned = value.replace(/[\r\n<>]/g, "").trim();
+  return isValidEmail(cleaned) ? cleaned : undefined;
+};
+
+/**
+ * Public, hardened builder: validates recipient headers, strips CR/LF from
+ * subjects, and caps the number of messages emitted per event.
+ */
+export function buildEmailsForEvent(
+  event: EmailEventType,
+  payload: Record<string, unknown>,
+  adminEmail: string,
+  siteUrl = "https://www.oomalabs.com"
+): OutgoingEmailMessage[] {
+  const raw = buildEmailsForEventRaw(event, payload, adminEmail, siteUrl);
+  const safe: OutgoingEmailMessage[] = [];
+  for (const msg of raw) {
+    const to = toSafeRecipient(msg.to);
+    if (!to) continue;
+    const replyTo = toSafeRecipient(msg.replyTo);
+    safe.push({
+      to,
+      subject: sanitizeHeaderValue(msg.subject),
+      html: msg.html,
+      ...(replyTo ? { replyTo } : {}),
+    });
+    if (safe.length >= MAX_EMAILS_PER_EVENT) break;
+  }
+  return safe;
 }

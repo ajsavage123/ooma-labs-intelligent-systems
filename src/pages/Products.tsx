@@ -16,7 +16,7 @@ const ProductsPage: React.FC = () => {
       </div>
 
       {/* Content */}
-      <div className="max-w-6xl mx-auto px-6 md:px-10 py-8">
+      <main id="main-content" tabIndex={-1} className="max-w-6xl mx-auto px-6 md:px-10 py-8">
         {products.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
             <p className="text-lg text-foreground/60">No products published yet</p>
@@ -41,7 +41,7 @@ const ProductsPage: React.FC = () => {
             ))}
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 };

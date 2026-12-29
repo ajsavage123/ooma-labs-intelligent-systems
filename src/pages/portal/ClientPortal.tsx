@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, Link, Navigate } from "react-router-dom";
 import { useClientPortal } from "../../context/ClientPortalContext";
-import { PortalPayModal } from "../../components/portal/PortalPayModal";
+import { PortalPayModal, type PaymentGatewayMethod } from "../../components/portal/PortalPayModal";
 import { PortalRatingModal } from "../../components/portal/PortalRatingModal";
 import { PortalSupportDeskModal } from "../../components/portal/PortalSupportDeskModal";
 import { PortalMobileView, MobileTabKey } from "../../components/portal/PortalMobileView";
@@ -19,7 +19,6 @@ export const ClientPortal: React.FC = () => {
     projects,
     selectProject,
     logoutClient,
-    payInvoice,
     submitRating,
     supabaseStatus,
   } = useClientPortal();
@@ -55,7 +54,7 @@ export const ClientPortal: React.FC = () => {
 
   // Modals state
   const [payModalPayment, setPayModalPayment] = useState<ClientPayment | null>(null);
-  const [payModalMethod, setPayModalMethod] = useState<"upi" | "netbanking" | "neft" | "card">("upi");
+  const [payModalMethod, setPayModalMethod] = useState<PaymentGatewayMethod>("upi");
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
   const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
@@ -191,7 +190,6 @@ export const ClientPortal: React.FC = () => {
           isOpen={isPayModalOpen}
           initialMethod={payModalMethod}
           onClose={() => setIsPayModalOpen(false)}
-          onConfirmPay={() => {}}
         />
       )}
 

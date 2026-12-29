@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { createContext, useContext, useEffect, useReducer } from "react";
+import React, { createContext, useContext, useReducer } from "react";
 import { User, PartnershipApplication, Project, Product, Stage } from "../types";
 import { v4 as uuidv4 } from "uuid";
 
@@ -35,8 +35,7 @@ function reducer(state: State, action: Action): State {
     case "LOGIN":
       return { ...state, currentUser: action.payload };
     case "LOGOUT":
-      localStorage.removeItem("ooma_state");
-      return { ...state, currentUser: null };
+      return { ...initialState };
     case "REGISTER_USER":
       return { ...state, users: [...state.users, action.payload] };
     case "SUBMIT_APPLICATION":
@@ -81,29 +80,7 @@ const AuthContext = createContext<{
 }>({ state: initialState, dispatch: () => null });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, dispatch] = useReducer(reducer, initialState, (init) => {
-    try {
-      const stored = localStorage.getItem("ooma_state");
-      const base = stored ? JSON.parse(stored) : init;
-      // ensure there is an admin user
-      if (base.users.length === 0) {
-        base.users = [];
-        base.currentUser = null;
-      }
-      return base;
-    } catch {
-      return init;
-    }
-  });
-
-  useEffect(() => {
-    const sanitizedState: State = {
-      ...state,
-      currentUser: state.currentUser ? (({ password: _pw, ...rest }) => rest)(state.currentUser) : null,
-      users: state.users.map(({ password: _pw, ...rest }) => rest),
-    };
-    localStorage.setItem("ooma_state", JSON.stringify(sanitizedState));
-  }, [state]);
+  const [state, dispatch] = useReducer(reducer, initialState);
 
   return (
     <AuthContext.Provider value={{ state, dispatch }}>

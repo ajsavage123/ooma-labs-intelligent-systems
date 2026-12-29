@@ -1,6 +1,6 @@
-import { motion } from "framer-motion";
+import { motion, useInView } from "framer-motion";
 import { Search, PenTool, GitPullRequest, FastForward } from "lucide-react";
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useRef } from "react";
 const InnovationThreeDBackground = lazy(() => import("@/components/InnovationThreeDBackground"));
 import { useIsMobile } from "@/hooks/use-mobile";
 import processArchitectWebp from "@/assets/systematic-process.webp";
@@ -43,10 +43,12 @@ const steps = [
 
 const InnovationSection = () => {
   const isMobile = useIsMobile();
+  const sectionRef = useRef<HTMLElement>(null);
+  const isNearView = useInView(sectionRef, { once: true, margin: "300px 0px" });
 
   return (
-    <section id="innovation" className="py-16 md:py-24 bg-[#050505] relative overflow-hidden stitch-grid">
-      {!isMobile && (
+    <section ref={sectionRef} id="innovation" className="py-16 md:py-24 bg-[#050505] relative overflow-hidden stitch-grid">
+      {!isMobile && isNearView && (
         <Suspense fallback={null}>
           <InnovationThreeDBackground />
         </Suspense>

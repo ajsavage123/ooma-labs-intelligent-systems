@@ -257,7 +257,7 @@ interface ClientPortalContextType {
     feedbackText: string;
     clientRecommendation: boolean;
   }) => void;
-  payInvoice: (invoiceId: string, appliedCouponCode?: string, discountAmountINR?: number) => void;
+  // Invoice status changes are performed only by admins after payment verification.
   submitReferral: (data: {
     contactName: string;
     companyName: string;
@@ -277,6 +277,8 @@ interface ClientPortalContextType {
     requirementScope: string;
     budgetRange: string;
     timeline: string;
+    honeypot?: string;
+    turnstileToken?: string;
   }) => { success: boolean; leadId: string };
   createSupportTicket: (data: {
     title: string;
@@ -317,7 +319,7 @@ interface ClientPortalContextType {
       invoices: { milestoneTitle: string; amount: number; dueDate: string }[];
       liveUrls: { label: string; url: string; type: ProjectLiveUrl["type"] }[];
     }
-  ) => string;
+  ) => Promise<string>;
   deleteProject: (projectId: string) => void;
   exportToSpreadsheetCSV: () => void;
   importFromSpreadsheetCSV: (csvString: string) => { success: boolean; message: string; rowsCount?: number };
@@ -373,83 +375,42 @@ const allowClientAction = (actionKey: string, cooldownMs = 3000): boolean => {
   return true;
 };
 
+const PORTAL_LOCAL_CACHE_KEYS = [
+  "ooma_state",
+  "ooma_all_clients_inr",
+  "ooma_cached_clients",
+  "ooma_client_projects_inr",
+  "ooma_cached_projects",
+  "ooma_client_user_inr",
+  "ooma_real_client_user",
+  "ooma_active_project_id_inr",
+  "ooma_real_active_project_id",
+  "ooma_quotations_list",
+];
+
+const clearPortalLocalCache = () => {
+  try {
+    PORTAL_LOCAL_CACHE_KEYS.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // ignore storage access errors
+  }
+};
+
 export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured());
 
-  // P0-2: Security Hardening - Purge multi-client leaked blobs on mount
+  // Never trust cached profile/tenant data from localStorage on boot.
   useEffect(() => {
-    try {
-      localStorage.removeItem("ooma_all_clients_inr");
-      localStorage.removeItem("ooma_cached_clients");
-      localStorage.removeItem("ooma_client_projects_inr");
-      localStorage.removeItem("ooma_cached_projects");
-    } catch {
-      // ignore
-    }
+    clearPortalLocalCache();
   }, []);
 
   const [clients, setClients] = useState<ClientUser[]>([]);
 
-  const [clientUser, setClientUser] = useState<ClientUser | null>(() => {
-    try {
-      const savedUser = localStorage.getItem("ooma_client_user_inr") || localStorage.getItem("ooma_real_client_user");
-      if (savedUser) {
-        const parsed: ClientUser = JSON.parse(savedUser);
-        const isMock =
-          parsed.id?.startsWith("client-bharatlogistics") ||
-          parsed.id?.startsWith("client-swasthyacare") ||
-          parsed.company?.includes("BharatLogistics") ||
-          parsed.company?.includes("SwasthyaCare");
-        if (!isMock) {
-          return {
-            ...parsed,
-            avatar: sanitizeAvatarUrl(parsed.avatar),
-            // Never trust cached portalRole from localStorage before Supabase session/profile verification
-            portalRole: "client",
-            onboarded: Boolean(parsed.onboarded),
-          };
-        }
-      }
-    } catch (e) {
-      console.error(e);
-    }
-    return null;
-  });
+  const [clientUser, setClientUser] = useState<ClientUser | null>(null);
 
   const [projects, setProjects] = useState<ClientProject[]>([]);
 
-  const [activeProjectId, setActiveProjectId] = useState<string>(() => {
-    try {
-      const savedId = localStorage.getItem("ooma_active_project_id_inr");
-      if (
-        savedId &&
-        !savedId.startsWith("proj-bharatlogistics") &&
-        !savedId.startsWith("proj-swasthyacare")
-      ) {
-        return savedId;
-      }
-    } catch (e) {
-      console.error(e);
-    }
-    return "";
-  });
-
-  useEffect(() => {
-    if (clientUser) {
-      localStorage.setItem("ooma_client_user_inr", JSON.stringify(clientUser));
-    } else {
-      localStorage.removeItem("ooma_client_user_inr");
-      localStorage.removeItem("ooma_real_client_user");
-    }
-  }, [clientUser]);
-
-  useEffect(() => {
-    if (activeProjectId) {
-      localStorage.setItem("ooma_active_project_id_inr", activeProjectId);
-    } else {
-      localStorage.removeItem("ooma_active_project_id_inr");
-    }
-  }, [activeProjectId]);
+  const [activeProjectId, setActiveProjectId] = useState<string>("");
 
   // Supabase Cloud State & Sync
   const [supabaseStatus, setSupabaseStatus] = useState<"connected" | "unconfigured" | "connecting" | "error">(
@@ -528,11 +489,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return p;
       });
       if (modified) {
-        try {
-          localStorage.setItem("ooma_client_projects_inr", JSON.stringify(sanitized));
-        } catch (e) {
-          console.error(e);
-        }
         return sanitized;
       }
       return prev;
@@ -561,8 +517,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
           // No active session: wipe display cache
           if (isMounted) {
             setClientUser(null);
-            localStorage.removeItem("ooma_client_user_inr");
-            localStorage.removeItem("ooma_real_client_user");
+            setProjects([]);
+            setClients([]);
+            setActiveProjectId("");
+            clearPortalLocalCache();
           }
         } else {
           // Valid authenticated session: load real profile by user.id
@@ -596,8 +554,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
           if (isMounted) {
             setClientUser(loadedUser);
-            localStorage.setItem("ooma_client_user_inr", JSON.stringify(loadedUser));
-            localStorage.setItem("ooma_real_client_user", JSON.stringify(loadedUser));
           }
         }
       } catch (e) {
@@ -625,9 +581,23 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const { data: authListener } = client.auth.onAuthStateChange(async (event, session) => {
           if (event === "SIGNED_OUT") {
             setClientUser(null);
-            localStorage.removeItem("ooma_client_user_inr");
-            localStorage.removeItem("ooma_real_client_user");
+            setProjects([]);
+            setClients([]);
+            setActiveProjectId("");
+            clearPortalLocalCache();
+            try {
+              sessionStorage.clear();
+            } catch {
+              // ignore storage access errors
+            }
           } else if (session?.user && (event === "SIGNED_IN" || event === "USER_UPDATED" || event === "TOKEN_REFRESHED")) {
+            if (event === "SIGNED_IN") {
+              // Never show a previous tenant's data while the new session loads.
+              setProjects([]);
+              setClients([]);
+              setActiveProjectId("");
+            }
+
             const { data: profile } = await client
               .from("profiles")
               .select("*")
@@ -657,8 +627,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             };
 
             setClientUser(updatedUser);
-            localStorage.setItem("ooma_client_user_inr", JSON.stringify(updatedUser));
-            localStorage.setItem("ooma_real_client_user", JSON.stringify(updatedUser));
+
+            if (event === "SIGNED_IN") {
+              void syncSupabase();
+            }
 
             if (event === "SIGNED_IN" && !profile && updatedUser.email) {
               const welcomeKey = `ooma_welcomed_${session.user.id}`;
@@ -828,10 +800,19 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const logoutClient = () => {
     setClientUser(null);
-    Object.keys(localStorage)
-      .filter((key) => key.startsWith("ooma_"))
-      .forEach((key) => localStorage.removeItem(key));
-    sessionStorage.clear();
+    setProjects([]);
+    setClients([]);
+    setActiveProjectId("");
+    lastActionTimestamps.clear();
+    clearPortalLocalCache();
+    try {
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith("ooma_"))
+        .forEach((key) => localStorage.removeItem(key));
+      sessionStorage.clear();
+    } catch {
+      // ignore storage access errors
+    }
     const client = getSupabaseClient();
     if (client) {
       client.auth.signOut().catch(console.error);
@@ -897,25 +878,12 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       onboarded: false,
     };
 
+    setProjects([]);
+    setClients([]);
+    setActiveProjectId("");
     setClientUser(client);
-    localStorage.setItem("ooma_client_user_inr", JSON.stringify(client));
-    localStorage.setItem("ooma_real_client_user", JSON.stringify(client));
 
-    try {
-      const targetFilter = client.portalRole === "admin" ? undefined : data.user.id;
-      const remoteProjects = await supabaseService.fetchProjects(targetFilter);
-      if (remoteProjects.length > 0) {
-        const sanitized = remoteProjects.map((p) => ({ ...p, milestones: ensure6PhaseMilestones(p) }));
-        setProjects(sanitized);
-        const userProj = sanitized.find((p) => p.clientId === client.id);
-        if (userProj) {
-          setActiveProjectId(userProj.id);
-          localStorage.setItem("ooma_active_project_id_inr", userProj.id);
-        }
-      }
-    } catch (e) {
-      console.warn("Could not load user projects:", e);
-    }
+    await syncSupabase();
 
     return { success: true };
   };
@@ -1000,10 +968,9 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       };
     }
 
+    setProjects([]);
     setClients((prev) => [...prev.filter((c) => c.id !== userId), client]);
     setClientUser(client);
-    localStorage.setItem("ooma_client_user_inr", JSON.stringify(client));
-    localStorage.setItem("ooma_real_client_user", JSON.stringify(client));
 
     return {
       success: true,
@@ -1166,10 +1133,15 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       onboarded: true,
     };
 
+    if (isSupabaseConfigured()) {
+      const result = await supabaseService.createClientAndProject(updatedClient, newProject);
+      if (!result.success) {
+        throw new Error(result.error || "Failed to create your project workspace. Please try again.");
+      }
+    }
+
     setClients((prev) => [...prev.filter((c) => c.id !== client.id), updatedClient]);
     setClientUser(updatedClient);
-    localStorage.setItem("ooma_client_user_inr", JSON.stringify(updatedClient));
-    localStorage.setItem("ooma_real_client_user", JSON.stringify(updatedClient));
     setProjects((prev) => [newProject, ...prev]);
     setActiveProjectId(newProjectId);
 
@@ -1182,29 +1154,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       timeline: data.timeline,
       referralCode: newProject.referrals.referralCode,
     });
-
-    if (isSupabaseConfigured()) {
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        supabase
-          .from("profiles")
-          .update({
-            name: data.name,
-            company: data.company,
-            title: data.title,
-            phone: data.phone,
-            onboarded: true,
-          })
-          .eq("id", client.id)
-          .then(
-            ({ error }) => {
-              if (error) console.error("[Onboarding] profiles update failed:", error.message);
-            },
-            (err) => console.error(err)
-          );
-      }
-      supabaseService.createClientAndProject(updatedClient, newProject).catch(console.error);
-    }
   };
 
   const purgeAllDemoData = async (): Promise<{ success: boolean; count: number }> => {
@@ -1219,7 +1168,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (isDemo) count++;
         return !isDemo;
       });
-      localStorage.setItem("ooma_client_projects_inr", JSON.stringify(filtered));
       return filtered;
     });
 
@@ -1228,7 +1176,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const isDemo = demoIds.includes(c.id) || c.company.includes("BharatLogistics") || c.company.includes("SwasthyaCare");
         return !isDemo;
       });
-      localStorage.setItem("ooma_all_clients_inr", JSON.stringify(filtered));
       return filtered;
     });
 
@@ -1346,34 +1293,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       feedbackText: data.feedbackText,
       clientRecommendation: data.clientRecommendation,
     });
-  };
-
-  const payInvoice = (invoiceId: string, appliedCouponCode?: string, discountAmountINR?: number) => {
-    // UI-only simulation: clients must never mutate public.invoices or trigger payment receipts directly.
-    // Verified settlement happens exclusively via server-side payment webhook (service_role) or admin console.
-    const now = new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
-    setProjects((prev) =>
-      prev.map((proj) => {
-        if (proj.id === activeProject.id) {
-          return {
-            ...proj,
-            payments: proj.payments.map((p) =>
-              p.id === invoiceId
-                ? {
-                    ...p,
-                    status: "paid",
-                    paidDate: now,
-                    appliedCouponCode: appliedCouponCode || undefined,
-                    appliedDiscountINR: discountAmountINR || 0,
-                    netPayableINR: Math.max(0, p.amount - (discountAmountINR || 0)),
-                  }
-                : p
-            ),
-          };
-        }
-        return proj;
-      })
-    );
   };
 
   const submitReferral = (data: {
@@ -1559,6 +1478,8 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
     requirementScope: string;
     budgetRange: string;
     timeline: string;
+    honeypot?: string;
+    turnstileToken?: string;
   }) => {
     const leadId = `ref-quo-${Date.now()}`;
     const newLead = {
@@ -1574,16 +1495,20 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       date: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
     };
 
-    void sendTransactionalEmail("quotation_request", {
-      contactName: data.contactName,
-      companyName: data.companyName,
-      email: data.email,
-      phone: data.phone,
-      projectCategory: data.projectCategory,
-      requirementScope: data.requirementScope,
-      budgetRange: data.budgetRange,
-      timeline: data.timeline,
-    });
+    void sendTransactionalEmail(
+      "quotation_request",
+      {
+        contactName: data.contactName,
+        companyName: data.companyName,
+        email: data.email,
+        phone: data.phone,
+        projectCategory: data.projectCategory,
+        requirementScope: data.requirementScope,
+        budgetRange: data.budgetRange,
+        timeline: data.timeline,
+      },
+      { honeypot: data.honeypot, turnstileToken: data.turnstileToken },
+    );
 
     setProjects((prev) =>
       prev.map((proj) => {
@@ -1606,19 +1531,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
-
-    try {
-      const existing = JSON.parse(localStorage.getItem("ooma_quotations_list") || "[]");
-      existing.unshift({
-        ...data,
-        id: leadId,
-        submittedAt: new Date().toISOString(),
-        status: "pending_review",
-      });
-      localStorage.setItem("ooma_quotations_list", JSON.stringify(existing));
-    } catch (e) {
-      console.error(e);
-    }
 
     if (isSupabaseConfigured()) {
       const supabase = getSupabaseClient();
@@ -1725,14 +1637,10 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
             ...proj,
             supportTickets: proj.supportTickets.map((t) => {
               if (t.id === ticketId) {
-                const updatedUpdates = [...t.updates, newUpdate];
-                if (isSupabaseConfigured()) {
-                  supabaseService.updateSupportTicket(ticketId, { updates: updatedUpdates }).catch(console.error);
-                }
                 return {
                   ...t,
                   updatedAt: "Just now",
-                  updates: updatedUpdates,
+                  updates: [...t.updates, newUpdate],
                 };
               }
               return t;
@@ -1742,6 +1650,9 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return proj;
       })
     );
+    if (isSupabaseConfigured()) {
+      supabaseService.appendTicketUpdate(ticketId, message, attachments).catch(console.error);
+    }
     if (clientUser.email) {
       const ticketMeta = activeProject.supportTickets.find((t) => t.id === ticketId);
       if (ticketMeta) {
@@ -2325,6 +2236,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const updateInvoice = (projectId: string, invoiceId: string, updates: Partial<ClientPayment>) => {
+    if (clientUser?.portalRole !== "admin") return;
     const targetProject = projects.find((p) => p.id === projectId);
     const targetInvoice = targetProject?.payments.find((p) => p.id === invoiceId);
     const wasAlreadyPaid = targetInvoice?.status === "paid";
@@ -2383,7 +2295,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
   // ADMIN ACTIONS: NEW CLIENT & PROJECT CREATION
   // ----------------------------------------------------
 
-  const createClientAndProject = (
+  const createClientAndProject = async (
     clientData: { name: string; email: string; company: string; phone?: string; title?: string },
     projectData: {
       title: string;
@@ -2394,7 +2306,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       invoices: { milestoneTitle: string; amount: number; dueDate: string }[];
       liveUrls: { label: string; url: string; type: ProjectLiveUrl["type"] }[];
     }
-  ): string => {
+  ): Promise<string> => {
     const newClientId = `client-${Date.now()}`;
     const newProjectId = `proj-${Date.now()}`;
 
@@ -2499,15 +2411,16 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       },
     };
 
+    if (isSupabaseConfigured()) {
+      const result = await supabaseService.createClientAndProject(newClient, newProject);
+      if (!result.success) {
+        throw new Error(result.error || "Failed to create the client workspace. Please try again.");
+      }
+    }
+
     setClients((prev) => [...prev, newClient]);
     setProjects((prev) => [newProject, ...prev]);
-    setClientUser(newClient);
     setActiveProjectId(newProjectId);
-    if (typeof window !== "undefined") localStorage.setItem("ooma_real_active_project_id", newProjectId);
-
-    if (isSupabaseConfigured()) {
-      supabaseService.createClientAndProject(newClient, newProject).catch(console.error);
-    }
 
     void sendTransactionalEmail("project_assigned", {
       email: clientData.email,
@@ -2764,7 +2677,6 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
         logoutClient,
         addComment,
         submitRating,
-        payInvoice,
         submitReferral,
         verifyReferralRequirement,
         confirmReferralAdvancePaid,

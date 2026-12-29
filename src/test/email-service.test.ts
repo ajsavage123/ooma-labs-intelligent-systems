@@ -7,7 +7,7 @@ import {
   escapeHtml,
   isValidEmail,
   sanitizeHttpUrl,
-} from "../../api/emailTemplates";
+} from "../lib/emailTemplates";
 
 describe("Resend Email Templates & Security Guards", () => {
   it("escapes HTML special characters to prevent XSS in email bodies", () => {

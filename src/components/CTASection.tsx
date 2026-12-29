@@ -55,15 +55,17 @@ const CTASection = () => {
     setIsSubmitting(true);
 
     // Submit to Google Sheets
-    const success = await submitToGoogleSheets("Contacts", formData);
+    const result = await submitToGoogleSheets("Contacts", formData);
 
-    if (success) {
+    if (result.ok) {
       toast.success("Message sent successfully!", {
         description: "We'll get back to you within 24 hours.",
       });
       setFormData({ name: "", email: "", phone: "", message: "" });
     } else {
-      toast.error("Failed to send message. Please try again.");
+      toast.error("We couldn't send your message right now.", {
+        description: "Please email hello@oomalabs.com or message us on WhatsApp instead.",
+      });
     }
     
     setIsSubmitting(false);
@@ -168,6 +170,7 @@ const CTASection = () => {
                       value={formData.name}
                       onChange={handleChange}
                       placeholder="Your Name"
+                      aria-label="Your name"
                       required
                       className="w-full pl-11 pr-5 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/25 text-sm focus:outline-none focus:border-[#34A853]/50 transition-colors"
                     />
@@ -182,6 +185,7 @@ const CTASection = () => {
                       value={formData.email}
                       onChange={handleChange}
                       placeholder="Your Email"
+                      aria-label="Your email"
                       required
                       className="w-full pl-11 pr-5 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/25 text-sm focus:outline-none focus:border-[#34A853]/50 transition-colors"
                     />
@@ -197,6 +201,7 @@ const CTASection = () => {
                     value={formData.phone}
                     onChange={handleChange}
                     placeholder="Phone Number (optional)"
+                    aria-label="Phone number (optional)"
                     className="w-full pl-11 pr-5 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/25 text-sm focus:outline-none focus:border-[#34A853]/50 transition-colors"
                   />
                 </div>
@@ -209,6 +214,7 @@ const CTASection = () => {
                     value={formData.message}
                     onChange={handleChange}
                     placeholder="Tell us about your project..."
+                    aria-label="Project details"
                     required
                     rows={4}
                     className="w-full pl-11 pr-5 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/25 text-sm focus:outline-none focus:border-[#34A853]/50 transition-colors resize-none"

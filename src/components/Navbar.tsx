@@ -69,6 +69,7 @@ const Navbar = ({ onOpenPartner }: NavbarProps) => {
   return (
     <>
       <motion.nav
+        aria-label="Main navigation"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.1 }}
@@ -170,7 +171,11 @@ const Navbar = ({ onOpenPartner }: NavbarProps) => {
             </div>
 
             <button
+              type="button"
               onClick={() => setMenuOpen(!menuOpen)}
+              aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={menuOpen}
+              aria-controls="site-menu"
               className="group flex items-center gap-4 px-6 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-all active:scale-95 shadow-xl"
             >
               <span className="text-xs font-black tracking-[0.2em] uppercase text-white/70 hidden sm:block">
@@ -220,6 +225,10 @@ const Navbar = ({ onOpenPartner }: NavbarProps) => {
             />
             
             <motion.div
+              id="site-menu"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Site menu"
               initial={window.innerWidth < 1024 ? { y: '100%' } : { opacity: 0 }}
               animate={window.innerWidth < 1024 ? { y: 0 } : { opacity: 1 }}
               exit={window.innerWidth < 1024 ? { y: '100%' } : { opacity: 0 }}

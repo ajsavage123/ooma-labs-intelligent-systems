@@ -183,7 +183,7 @@ const TermsOfService = () => {
 
       <Navbar onOpenPartner={() => navigate("/partnership")} />
 
-      <div className="pt-32 md:pt-48 pb-24 md:pb-36 relative z-10">
+      <main id="main-content" tabIndex={-1} className="pt-32 md:pt-48 pb-24 md:pb-36 relative z-10">
         <div className="max-w-6xl mx-auto px-6 md:px-12">
           {/* Header */}
           <div className="max-w-3xl mb-20 md:mb-28">
@@ -273,7 +273,7 @@ const TermsOfService = () => {
             </div>
           </div>
         </div>
-      </div>
+      </main>
 
       {/* Floating Scroll to Top Button */}
       {showScrollTop && (

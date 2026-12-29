@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { ArrowLeft, Upload } from "lucide-react";
 import { useFormBotGuard } from "@/hooks/useFormBotGuard";
 import HoneypotField from "@/components/HoneypotField";
+import TurnstileWidget from "@/components/TurnstileWidget";
+import { getTurnstileSiteKey } from "@/lib/turnstile";
 import { sendTransactionalEmail } from "@/lib/emailService";
 
 const MAX_FILE_SIZE = 5000000; // 5MB
@@ -21,6 +23,7 @@ const ACCEPTED_FILE_TYPES = [
 
 const schema = z.object({
   name: z.string().min(2, "Name is required"),
+  email: z.string().email("Please enter a valid email address"),
   linkedin: z.string().url("Please enter a valid LinkedIn URL"),
   contactNumber: z.string().min(5, "Contact number is required"),
   address: z.string().min(5, "Address is required"),
@@ -39,12 +42,15 @@ type FormValues = z.infer<typeof schema>;
 const FreelancerApplication: React.FC = () => {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileKey, setTurnstileKey] = useState(0);
   const { honeypotValue, setHoneypotValue, assertHuman } = useFormBotGuard("freelancer_application");
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       name: "",
+      email: "",
       linkedin: "",
       contactNumber: "",
       address: "",
@@ -53,6 +59,10 @@ const FreelancerApplication: React.FC = () => {
   });
 
   const onSubmit = async (values: FormValues) => {
+    if (getTurnstileSiteKey() && !turnstileToken) {
+      toast.error("Please complete the bot verification checkbox and try again.");
+      return;
+    }
     const canProceed = assertHuman(() => {
       toast.success("Application submitted successfully! We will contact you soon.");
       form.reset();
@@ -109,12 +119,19 @@ const FreelancerApplication: React.FC = () => {
 
       const result = await response.json();
       if (result.status === "success") {
-        void sendTransactionalEmail("freelancer_application", {
-          name: values.name,
-          phone: values.contactNumber,
-          portfolio: values.linkedin,
-          bio: values.address,
-        });
+        await sendTransactionalEmail(
+          "freelancer_application",
+          {
+            name: values.name,
+            email: values.email,
+            phone: values.contactNumber,
+            portfolio: values.linkedin,
+            bio: values.address,
+          },
+          { honeypot: honeypotValue, turnstileToken },
+        );
+        setTurnstileToken("");
+        setTurnstileKey((k) => k + 1);
         toast.success("Application submitted successfully! We will contact you soon.");
         form.reset();
         navigate("/");
@@ -179,6 +196,28 @@ const FreelancerApplication: React.FC = () => {
                             placeholder="Your full name" 
                             className="h-10 sm:h-11 text-sm sm:text-base bg-white/5 border-white/10 text-white placeholder:text-gray-500"
                             {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage className="text-red-400" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                {/* Email */}
+                <div className="sm:col-span-2">
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm sm:text-base text-gray-200">Email Address</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            placeholder="you@example.com"
+                            className="h-10 sm:h-11 text-sm sm:text-base bg-white/5 border-white/10 text-white placeholder:text-gray-500"
+                            {...field}
                           />
                         </FormControl>
                         <FormMessage className="text-red-400" />
@@ -294,6 +333,9 @@ const FreelancerApplication: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {/* Bot verification */}
+              <TurnstileWidget key={turnstileKey} onToken={setTurnstileToken} className="flex justify-center" />
 
               {/* Submit Button */}
               <div className="flex flex-col sm:flex-row gap-3 pt-6 border-t border-white/10">

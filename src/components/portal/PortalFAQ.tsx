@@ -42,8 +42,8 @@ const FAQ_DATA: FAQItem[] = [
     category: "billing",
     question: "How are milestone payments processed and are invoices GST compliant?",
     answer:
-      "All invoices issued by OOMA LABS are 100% compliant with Indian Goods & Services Tax (GST) laws under SAC Code 998314 (IT Design & Development) or SAC 9965 (Logistics Technology). You can pay via UPI (Google Pay, PhonePe, BHIM), NetBanking, or NEFT/RTGS wire transfer. GST input tax credit (ITC) receipts with your registered GSTIN are available immediately for download in the Payments tab.",
-    highlights: ["18% GST Compliant", "SAC Code 998314", "UPI / NEFT / NetBanking", "Instant Tax Invoice PDF"],
+      "Invoices issued by OOMA LABS follow Indian Goods & Services Tax (GST) rules under SAC Code 998314 (IT Design & Development) or SAC 9965 (Logistics Technology), with GST applied as applicable. You can pay via UPI or NEFT/IMPS/RTGS bank transfer from the Payments tab in your client portal. Once our billing team verifies the transfer, the invoice is marked Paid and your invoice/receipt is emailed to your registered address.",
+    highlights: ["GST as applicable", "SAC Code 998314", "UPI / NEFT / RTGS", "Receipt emailed on verification"],
   },
   {
     id: "faq-4",

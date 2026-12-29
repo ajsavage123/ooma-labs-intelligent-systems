@@ -38,7 +38,10 @@ const WaveHelixBackground = () => {
       >
         <img
           src="/helix-up.webp"
-          alt="3D Sinusoidal Disc Wave Helix"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover object-center max-w-none opacity-85 md:opacity-95 contrast-125 saturate-125 mix-blend-screen scale-100 md:scale-110 pointer-events-none"
         />
       </motion.div>

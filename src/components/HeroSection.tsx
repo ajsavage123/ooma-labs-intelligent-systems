@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Lightbulb, Shield, Code } from "lucide-react";
 
@@ -29,22 +30,60 @@ const features = [
 ];
 
 const HeroSection = () => {
+  const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) return;
+
+    let cancelled = false;
+    const startVideo = () => {
+      if (!cancelled) setShouldLoadVideo(true);
+    };
+    const timer = window.setTimeout(() => {
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(startVideo, { timeout: 1500 });
+      } else {
+        startVideo();
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   return (
     <section className="hero-container relative pt-16 pb-12 md:pt-40 md:pb-24 overflow-hidden bg-[#050505]">
       {/* Seamless Dark Video Background Layer (no borders or box edges) */}
       <div className="absolute top-0 inset-x-0 h-[460px] sm:h-[560px] md:inset-0 md:h-full overflow-hidden z-0 pointer-events-none">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          poster="/hero-video-poster.jpg"
-          preload="auto"
+        <img
+          src="/hero-video-poster.jpg"
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          fetchPriority="high"
           className="absolute inset-0 w-full h-full object-cover object-center scale-105 md:scale-110 opacity-90 brightness-110 saturate-150 contrast-115 mix-blend-screen"
-        >
-          <source src="/hero-video.mp4" type="video/mp4" />
-          Your browser does not support the video tag.
-        </video>
+        />
+        {shouldLoadVideo && (
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-hidden="true"
+            disablePictureInPicture
+            tabIndex={-1}
+            poster="/hero-video-poster.jpg"
+            preload="metadata"
+            className="absolute inset-0 w-full h-full object-cover object-center scale-105 md:scale-110 opacity-90 brightness-110 saturate-150 contrast-115 mix-blend-screen"
+          >
+            <source src="/hero-video.mp4" type="video/mp4" />
+          </video>
+        )}
         {/* Light contrast veil & soft radial/edge vignette for seamless #050505 blend */}
         <div className="absolute inset-0 bg-[#050505]/15" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,#050505_92%)]" />

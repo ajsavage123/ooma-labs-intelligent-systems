@@ -86,7 +86,7 @@ const PrivacyPolicy = () => {
   return (
     <div className="min-h-screen bg-[#050505] selection:bg-[#4285F4]/30 selection:text-white">
       <Navbar onOpenPartner={() => navigate("/partnership")} />
-      <div className="pt-28 md:pt-40 pb-24 md:pb-32">
+      <main id="main-content" tabIndex={-1} className="pt-28 md:pt-40 pb-24 md:pb-32">
         <div className="max-w-4xl mx-auto px-6 md:px-12">
           {/* Header */}
           <motion.div
@@ -143,7 +143,7 @@ const PrivacyPolicy = () => {
             ))}
           </div>
         </div>
-      </div>
+      </main>
       <Footer />
     </div>
   );

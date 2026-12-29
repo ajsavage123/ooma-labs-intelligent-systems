@@ -33,6 +33,8 @@ import { CheckCircle2, Send, Globe, Briefcase, User, Phone, MapPin, Linkedin } f
 import { toast } from "sonner";
 import { useFormBotGuard } from "@/hooks/useFormBotGuard";
 import HoneypotField from "./HoneypotField";
+import TurnstileWidget from "./TurnstileWidget";
+import { getTurnstileSiteKey } from "@/lib/turnstile";
 
 const formSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
@@ -52,6 +54,8 @@ interface PartnerModalProps {
 
 const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileKey, setTurnstileKey] = useState(0);
   const { honeypotValue, setHoneypotValue, resetTimer, assertHuman } = useFormBotGuard("partner_modal");
 
   useEffect(() => {
@@ -75,6 +79,10 @@ const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    if (getTurnstileSiteKey() && !turnstileToken) {
+      toast.error("Please complete the bot verification checkbox and try again.");
+      return;
+    }
     const canProceed = assertHuman(() => {
       setIsSubmitted(true);
       form.reset();
@@ -82,13 +90,26 @@ const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
     if (!canProceed) return;
 
     try {
-      const resendResult = await sendTransactionalEmail("partner_application", values as Record<string, unknown>);
+      const resendResult = await sendTransactionalEmail(
+        "partner_application",
+        {
+          name: values.fullName,
+          email: values.email,
+          phoneNumber: values.phone,
+          cityCountry: values.location,
+          currentProfession: values.profession,
+          areaOfExpertise: values.expertise,
+          linkedinProfile: values.linkedin,
+          collaborateIn: values.interest,
+        },
+        { honeypot: honeypotValue, turnstileToken },
+      );
 
       const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
       const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
       const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 
-      if (!resendResult.ok && serviceId && serviceId !== "service_id_placeholder" && publicKey) {
+      if (!resendResult.ok && !resendResult.skipped && serviceId && serviceId !== "service_id_placeholder" && publicKey) {
         emailjs.init(publicKey);
         await emailjs.send(
           serviceId,
@@ -100,8 +121,10 @@ const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
         );
       }
 
+      setTurnstileToken("");
+      setTurnstileKey((k) => k + 1);
       setIsSubmitted(true);
-      toast.success("Application submitted successfully!");
+      toast.success("Application submitted successfully!");;
       
       setTimeout(() => {
         onOpenChange(false);
@@ -138,6 +161,7 @@ const PartnerModal = ({ isOpen, onOpenChange }: PartnerModalProps) => {
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 relative">
                     <HoneypotField value={honeypotValue} onChange={setHoneypotValue} fieldId="partner_ext_ref" />
+                    <TurnstileWidget key={turnstileKey} onToken={setTurnstileToken} />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {/* Basic Info */}
                       <FormField

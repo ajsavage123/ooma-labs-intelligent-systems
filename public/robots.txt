@@ -6,6 +6,10 @@ Disallow: /portal/
 Disallow: /workspace/
 Disallow: /admin/
 Disallow: /login
+Disallow: /oomaadmin
+Disallow: /client-portal
+Disallow: /workspace-access
+Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
@@ -14,6 +18,10 @@ Disallow: /portal/
 Disallow: /workspace/
 Disallow: /admin/
 Disallow: /login
+Disallow: /oomaadmin
+Disallow: /client-portal
+Disallow: /workspace-access
+Disallow: /api/
 
 User-agent: DuckDuckBot
 Allow: /
@@ -22,6 +30,10 @@ Disallow: /portal/
 Disallow: /workspace/
 Disallow: /admin/
 Disallow: /login
+Disallow: /oomaadmin
+Disallow: /client-portal
+Disallow: /workspace-access
+Disallow: /api/
 
 User-agent: Applebot
 Allow: /
@@ -30,6 +42,10 @@ Disallow: /portal/
 Disallow: /workspace/
 Disallow: /admin/
 Disallow: /login
+Disallow: /oomaadmin
+Disallow: /client-portal
+Disallow: /workspace-access
+Disallow: /api/
 
 User-agent: OAI-SearchBot
 Allow: /
@@ -38,6 +54,10 @@ Disallow: /portal/
 Disallow: /workspace/
 Disallow: /admin/
 Disallow: /login
+Disallow: /oomaadmin
+Disallow: /client-portal
+Disallow: /workspace-access
+Disallow: /api/
 
 User-agent: PerplexityBot
 Allow: /
@@ -46,6 +66,10 @@ Disallow: /portal/
 Disallow: /workspace/
 Disallow: /admin/
 Disallow: /login
+Disallow: /oomaadmin
+Disallow: /client-portal
+Disallow: /workspace-access
+Disallow: /api/
 
 # Disallow bulk training & aggressive content scrapers
 User-agent: GPTBot
@@ -77,5 +101,9 @@ Disallow: /portal/
 Disallow: /workspace/
 Disallow: /admin/
 Disallow: /login
+Disallow: /oomaadmin
+Disallow: /client-portal
+Disallow: /workspace-access
+Disallow: /api/
 
 Sitemap: https://www.oomalabs.com/sitemap.xml

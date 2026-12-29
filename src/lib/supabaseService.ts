@@ -9,6 +9,7 @@ import {
   ProjectComment,
   ClientRating,
   SupportTicket,
+  TicketAttachment,
   ClientReferralData,
   ReferralLead,
   ReferralVettingStatus,
@@ -176,15 +177,6 @@ export const supabaseService = {
       const allTickets = ticketsRes.data || [];
       const allReferrals = referralsRes.data || [];
 
-      // Retrieve cached local referrals to preserve partner rewards & unlock states
-      let cachedLocalProjects: ClientProject[] = [];
-      try {
-        const raw = localStorage.getItem("ooma_client_projects_inr");
-        if (raw) cachedLocalProjects = JSON.parse(raw);
-      } catch (e) {
-        // ignore
-      }
-
       return projectsData.map((p): ClientProject => {
         let milestones: ProjectMilestone[] = allMilestones
           .filter((m) => m.project_id === p.id)
@@ -316,27 +308,24 @@ export const supabaseService = {
         }));
         const verifiedCount = referralHistory.filter((l) => l.status === "verified_client" || l.status === "advance_paid").length;
         const isUnlocked = verifiedCount >= 5;
-        const cachedProj = cachedLocalProjects.find((lp) => lp.id === p.id);
-        const referrals: ClientReferralData = referralsRes.error && cachedProj?.referrals
-          ? cachedProj.referrals
-          : {
-              referralCode: generatedCode,
-              shareableUrl: typeof window !== "undefined"
-                ? `${window.location.origin}/free-quotation?ref=${generatedCode}`
-                : `https://oomalabs.com/free-quotation?ref=${generatedCode}`,
-              totalReferrals: referralHistory.length,
-              verifiedClientsCount: verifiedCount,
-              requiredForUnlock: 5,
-              isCouponUnlocked: isUnlocked,
-              isCardUnlocked: isUnlocked,
-              creditCardAmountINR: 5000,
-              cardholderName: p.company || "VIP Client Partner",
-              unlockedCouponCode: isUnlocked ? `OOMA-VIP-${p.id.slice(-6).toUpperCase()}` : "",
-              discountPercentage: 20,
-              totalEarnings: verifiedCount * 1000,
-              pendingPayout: 0,
-              history: referralHistory,
-            };
+        const referrals: ClientReferralData = {
+          referralCode: generatedCode,
+          shareableUrl: typeof window !== "undefined"
+            ? `${window.location.origin}/free-quotation?ref=${generatedCode}`
+            : `https://oomalabs.com/free-quotation?ref=${generatedCode}`,
+          totalReferrals: referralHistory.length,
+          verifiedClientsCount: verifiedCount,
+          requiredForUnlock: 5,
+          isCouponUnlocked: isUnlocked,
+          isCardUnlocked: isUnlocked,
+          creditCardAmountINR: 5000,
+          cardholderName: p.company || "VIP Client Partner",
+          unlockedCouponCode: isUnlocked ? `OOMA-VIP-${p.id.slice(-6).toUpperCase()}` : "",
+          discountPercentage: 20,
+          totalEarnings: verifiedCount * 1000,
+          pendingPayout: 0,
+          history: referralHistory,
+        };
 
         return {
           id: p.id,
@@ -426,122 +415,99 @@ export const supabaseService = {
   },
 
   /**
-   * Insert new Client & Project into Supabase
+   * Provision new Client & Project in Supabase via a single transactional RPC.
+   * RLS no longer allows clients to write directly to admin-managed tables.
    */
-  async createClientAndProject(client: ClientUser, project: ClientProject): Promise<boolean> {
+  async createClientAndProject(client: ClientUser, project: ClientProject): Promise<{ success: boolean; error?: string }> {
     const supabase = getSupabaseClient();
-    if (!supabase) return false;
+    if (!supabase) return { success: false, error: "Database connection unavailable." };
 
     try {
-      // 1. Profile
-      const { error: profileErr } = await supabase.from("profiles").upsert({
-        id: client.id,
-        name: client.name,
-        email: client.email,
-        company: client.company,
-        title: client.title,
-        phone: client.phone,
-        avatar_url: client.avatar,
-        role: "client",
-        onboarded: client.onboarded ?? false,
+      const { error } = await supabase.rpc("provision_client_workspace", {
+        p_client: {
+          id: client.id,
+          name: client.name,
+          email: client.email,
+          company: client.company,
+          title: client.title,
+          phone: client.phone,
+          avatar: client.avatar,
+          role: "client",
+          onboarded: client.onboarded ?? false,
+        },
+        p_project: {
+          id: project.id,
+          client_id: client.id,
+          title: project.title,
+          company: project.company,
+          summary: project.summary,
+          tier: project.tier,
+          overall_progress: project.overallProgress,
+          status: project.status,
+          start_date: project.startDate,
+          target_launch_date: project.targetLaunchDate,
+          tech_stack: project.techStack,
+          lead_name: project.dedicatedLead?.name,
+          lead_role: project.dedicatedLead?.role,
+          lead_email: project.dedicatedLead?.email,
+          lead_avatar: project.dedicatedLead?.avatar,
+        },
+        p_milestones: project.milestones.map((m, idx) => ({
+          id: m.id,
+          title: m.title,
+          description: m.notes || m.description,
+          status: m.status,
+          progress: m.progress,
+          due_date: m.dueDate,
+          completed_date: m.completedDate || null,
+          deliverables: m.deliverables || [],
+          sort_order: idx + 1,
+        })),
+        p_invoices: project.payments.map((p) => ({
+          id: p.id,
+          invoice_number: p.invoiceNumber,
+          milestone_title: p.milestoneTitle,
+          amount: p.amount,
+          currency: p.currency || "INR",
+          gst_sac: p.gstSacCode || "998314",
+          issue_date: p.issueDate,
+          due_date: p.dueDate,
+          paid_date: p.paidDate || null,
+          status: p.status,
+          payment_method: p.paymentMethod || null,
+          razorpay_payment_id: p.razorpayPaymentId || null,
+        })),
+        p_live_urls: project.liveUrls.map((u) => ({
+          id: u.id,
+          label: u.label,
+          url: u.url,
+          type: u.type,
+          status: u.status,
+          uptime: u.uptime,
+          last_deployed: u.lastDeployed,
+          notes: u.notes,
+        })),
+        p_comments: (project.comments || []).map((c) => ({
+          id: c.id,
+          author_name: c.authorName,
+          author_role: c.authorRole,
+          author_avatar: c.authorAvatar || null,
+          message: c.message,
+          is_pinned: Boolean(c.isPinned),
+          attachments: c.attachments || [],
+        })),
       });
-      if (profileErr) {
-        console.error("[Supabase] createClientAndProject profile error:", profileErr.message);
-        return false;
+
+      if (error) {
+        console.error("[Supabase] createClientAndProject RPC error:", error.message);
+        return { success: false, error: error.message };
       }
 
-      // 2. Project
-      const { error: projectErr } = await supabase.from("projects").upsert({
-        id: project.id,
-        client_id: client.id,
-        title: project.title,
-        company: project.company,
-        summary: project.summary,
-        tier: project.tier,
-        overall_progress: project.overallProgress,
-        status: project.status,
-        start_date: project.startDate,
-        target_launch_date: project.targetLaunchDate,
-        tech_stack: project.techStack,
-      });
-      if (projectErr) {
-        console.error("[Supabase] createClientAndProject project error:", projectErr.message);
-        return false;
-      }
-
-      // 3. Milestones
-      if (project.milestones.length > 0) {
-        await supabase.from("milestones").upsert(
-          project.milestones.map((m, idx) => ({
-            id: m.id,
-            project_id: project.id,
-            title: m.title,
-            description: m.notes || m.description,
-            status: m.status,
-            progress: m.progress,
-            due_date: m.dueDate,
-            completed_date: m.completedDate || null,
-            deliverables: m.deliverables || [],
-            sort_order: idx + 1,
-          }))
-        );
-      }
-
-      // 4. Invoices
-      if (project.payments.length > 0) {
-        await supabase.from("invoices").upsert(
-          project.payments.map((p) => ({
-            id: p.id,
-            project_id: project.id,
-            invoice_number: p.invoiceNumber,
-            milestone_title: p.milestoneTitle,
-            amount: p.amount,
-            currency: "INR",
-            issue_date: p.issueDate,
-            due_date: p.dueDate,
-            paid_date: p.paidDate || null,
-            status: p.status,
-          }))
-        );
-      }
-
-      // 5. Live URLs
-      if (project.liveUrls.length > 0) {
-        await supabase.from("live_urls").upsert(
-          project.liveUrls.map((u) => ({
-            id: u.id,
-            project_id: project.id,
-            label: u.label,
-            url: u.url,
-            type: u.type,
-            status: u.status,
-            uptime: u.uptime,
-            last_deployed: u.lastDeployed,
-            notes: u.notes,
-          }))
-        );
-      }
-
-      // 6. Comments / Team Messages
-      if (project.comments && project.comments.length > 0) {
-        await supabase.from("comments").upsert(
-          project.comments.map((c) => ({
-            id: c.id,
-            project_id: project.id,
-            author_name: c.authorName,
-            author_role: c.authorRole,
-            author_avatar: c.authorAvatar || null,
-            message: c.message,
-            is_pinned: Boolean(c.isPinned),
-            attachments: c.attachments || [],
-          }))
-        );
-      }
-
-      return true;
+      return { success: true };
     } catch (err) {
       console.error("[Supabase] createClientAndProject failed:", err);
-      return false;
+      const message = err instanceof Error ? err.message : "Failed to provision workspace.";
+      return { success: false, error: message };
     }
   },
 
@@ -864,7 +830,31 @@ export const supabaseService = {
   },
 
   /**
-   * Update Support Ticket in Supabase
+   * Append a reply to a support ticket (clients cannot update status/assignee).
+   */
+  async appendTicketUpdate(ticketId: string, message: string, attachments?: TicketAttachment[]): Promise<boolean> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return false;
+
+    try {
+      const { error } = await supabase.rpc("append_ticket_update", {
+        p_ticket_id: ticketId,
+        p_message: message,
+        p_attachments: attachments && attachments.length > 0 ? attachments : null,
+      });
+      if (error) {
+        console.error("[Supabase] appendTicketUpdate error:", error.message);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      console.error("[Supabase] appendTicketUpdate failed:", err);
+      return false;
+    }
+  },
+
+  /**
+   * Update Support Ticket in Supabase (admins only)
    */
   async updateSupportTicket(ticketId: string, updates: Partial<SupportTicket>): Promise<boolean> {
     const supabase = getSupabaseClient();
@@ -1038,7 +1028,10 @@ export const supabaseService = {
       for (const client of clients) {
         const clientProjects = projects.filter((p) => p.clientId === client.id);
         for (const proj of clientProjects) {
-          await this.createClientAndProject(client, proj);
+          const result = await this.createClientAndProject(client, proj);
+          if (!result.success) {
+            throw new Error(result.error || "Failed to migrate a project.");
+          }
           migratedCount++;
         }
       }

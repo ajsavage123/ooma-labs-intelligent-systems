@@ -5,9 +5,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useFormBotGuard } from "@/hooks/useFormBotGuard";
 import HoneypotField from "./HoneypotField";
+import { submitToGoogleSheets } from "@/lib/googleSheets";
 
 const Footer = () => {
   const [email, setEmail] = useState("");
+  const [isSubscribing, setIsSubscribing] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
   const { honeypotValue, setHoneypotValue, assertHuman } = useFormBotGuard("footer_newsletter");
 
@@ -15,15 +17,25 @@ const Footer = () => {
     setOpenSection(openSection === section ? null : section);
   };
 
-  const handleNewsletter = (e: React.FormEvent) => {
+  const handleNewsletter = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || isSubscribing) return;
     const canProceed = assertHuman(() => setEmail(""));
     if (!canProceed) return;
-    toast.success("Thank you for subscribing!", {
-      description: "You'll receive our latest updates and insights.",
-    });
-    setEmail("");
+    setIsSubscribing(true);
+    const result = await submitToGoogleSheets("Newsletter", { email: trimmedEmail, source: "footer" });
+    setIsSubscribing(false);
+    if (result.ok) {
+      toast.success("Thank you for subscribing!", {
+        description: "You'll receive our latest updates and insights.",
+      });
+      setEmail("");
+    } else {
+      toast.error("Subscription failed.", {
+        description: "Please try again later or email hello@oomalabs.com.",
+      });
+    }
   };
 
   const quickLinks = [
@@ -75,14 +87,16 @@ const Footer = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
+                aria-label="Email address for newsletter"
                 className="flex-1 md:w-72 px-5 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 text-sm focus:outline-none focus:border-[#4285F4]/50 transition-colors"
                 required
               />
               <button
                 type="submit"
-                className="px-6 py-3.5 bg-[#4285F4] hover:bg-[#4285F4]/90 text-white rounded-xl font-bold text-sm tracking-wider uppercase transition-all active:scale-95 flex items-center gap-2 shrink-0"
+                disabled={isSubscribing}
+                className="px-6 py-3.5 bg-[#4285F4] hover:bg-[#4285F4]/90 disabled:opacity-60 text-white rounded-xl font-bold text-sm tracking-wider uppercase transition-all active:scale-95 flex items-center gap-2 shrink-0"
               >
-                Subscribe
+                {isSubscribing ? "Subscribing..." : "Subscribe"}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>

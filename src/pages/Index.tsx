@@ -24,17 +24,19 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-[#050505] selection:bg-[#4285F4]/30 selection:text-white">
       <Navbar onOpenPartner={openPartnership} />
-      <HeroSection />
-      <ClientLogosSection />
-      <ServicesSection />
-      <PortfolioSection />
-      <InnovationSection />
-      <VisionSection />
-      <TechStackBanner />
-      <FounderSection />
-      <TestimonialsSection />
-      <FAQSection />
-      <CTASection />
+      <main id="main-content" tabIndex={-1}>
+        <HeroSection />
+        <ClientLogosSection />
+        <ServicesSection />
+        <PortfolioSection />
+        <InnovationSection />
+        <VisionSection />
+        <TechStackBanner />
+        <FounderSection />
+        <TestimonialsSection />
+        <FAQSection />
+        <CTASection />
+      </main>
       <Footer />
 
     </div>

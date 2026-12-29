@@ -65,6 +65,7 @@ const About = () => {
     <div className="min-h-screen bg-[#050505] selection:bg-[#4285F4]/30 selection:text-white">
       <Navbar onOpenPartner={() => navigate("/partnership")} />
 
+      <main id="main-content" tabIndex={-1}>
       {/* Hero */}
       <section className="pt-28 md:pt-40 pb-16 md:pb-24 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#4285F4]/10 blur-[150px] rounded-full -mr-40 -mt-20 pointer-events-none" />
@@ -195,6 +196,7 @@ const About = () => {
 
       {/* Founder */}
       <FounderSection />
+      </main>
 
       <Footer />
     </div>

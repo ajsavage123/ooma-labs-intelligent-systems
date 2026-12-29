@@ -48,6 +48,7 @@ import { ReferFriendsBottomSheet } from "./ReferFriendsBottomSheet";
 import { AppleFitnessFriendsAvatars } from "./AppleFitnessFriendsAvatars";
 import { SkeuoIcon } from "./SkeuoIcon";
 import { ScratchCardOverlay } from "./ScratchCardOverlay";
+import { getPaymentConfig } from "../../lib/paymentConfig";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,7 +62,7 @@ export type MobileTabKey = "home" | "stages" | "billing" | "rewards" | "hub";
 
 interface PortalMobileViewProps {
   initialTab?: MobileTabKey;
-  onOpenPayModal?: (payment: ClientPayment, initialMethod?: "upi" | "netbanking" | "neft" | "card") => void;
+  onOpenPayModal?: (payment: ClientPayment, initialMethod?: "upi" | "neft") => void;
   onOpenRatingModal?: () => void;
   onOpenTicketModal?: () => void;
 }
@@ -79,7 +80,6 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     userProjects,
     selectProject,
     logoutClient,
-    payInvoice,
     addProjectComment,
   } = useClientPortal();
 
@@ -163,6 +163,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   const [isRewardsTermsModalOpen, setIsRewardsTermsModalOpen] = useState(false);
 
   // Copy states
+  const paymentConfig = getPaymentConfig();
   const [copiedGst, setCopiedGst] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCodeOnly, setCopiedCodeOnly] = useState(false);
@@ -407,15 +408,21 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
   };
 
   const handleCopyGst = async () => {
-    const ok = await safeCopyToClipboard("36AAFCO7891K1Z8", "GSTIN copied to clipboard!");
+    if (!paymentConfig.companyGstin) {
+      toast.error("GSTIN is not configured.");
+      return;
+    }
+    const ok = await safeCopyToClipboard(paymentConfig.companyGstin, "GSTIN copied to clipboard!");
     if (ok) {
       setCopiedGst(true);
       setTimeout(() => setCopiedGst(false), 2000);
     }
   };
 
+  const shareableInviteUrl = `https://www.oomalabs.com/invite/${encodeURIComponent(referralCode)}`;
+
   const handleCopyReferral = async (overrideText?: string) => {
-    const textToCopy = overrideText || `https://oomalabs.com/free-quotation?ref=${referralCode}`;
+    const textToCopy = overrideText || shareableInviteUrl;
     const isCode = !textToCopy.startsWith("http");
     const ok = await safeCopyToClipboard(textToCopy, isCode ? "Referral code copied!" : "Referral invitation link copied!");
     if (ok) {
@@ -442,7 +449,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
     toast.success("Message posted to team discussion!");
   };
 
-  const handlePayClick = (payment: ClientPayment, initialMethod?: "upi" | "netbanking" | "neft" | "card") => {
+  const handlePayClick = (payment: ClientPayment, initialMethod?: "upi" | "neft") => {
     if (onOpenPayModal) {
       onOpenPayModal(payment, initialMethod);
     }
@@ -1540,21 +1547,23 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             </div>
 
             {/* GSTIN VERIFICATION BANNER */}
-            <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-3 sm:p-3.5 flex items-center justify-between shadow-sm">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="text-xs font-semibold text-zinc-300">
-                  GSTIN: 36AAFCO7891K1Z8 (Telangana)
-                </span>
+            {paymentConfig.companyGstin && (
+              <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-3 sm:p-3.5 flex items-center justify-between shadow-sm">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="text-xs font-semibold text-zinc-300">
+                    GSTIN: {paymentConfig.companyGstin}
+                  </span>
+                </div>
+                <button
+                  onClick={handleCopyGst}
+                  className="text-zinc-400 hover:text-white p-1 transition-colors"
+                  title="Copy GSTIN"
+                >
+                  {copiedGst ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                </button>
               </div>
-              <button
-                onClick={handleCopyGst}
-                className="text-zinc-400 hover:text-white p-1 transition-colors"
-                title="Copy GSTIN"
-              >
-                {copiedGst ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-              </button>
-            </div>
+            )}
 
             {/* TABS SWITCHER: Invoices | Payments | Documents */}
             <div className="flex border-b border-[#27272a]">
@@ -1658,7 +1667,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
                 <h4 className="text-xs font-bold text-white">Total Settled: {formatINR(totalPaid)}</h4>
                 <p className="text-[11px] text-zinc-400">
-                  Payments verified and credited to OOMA LABS intelligent systems retainer escrow.
+                  Payments verified by our billing team and credited to OOMA LABS Intelligent Systems.
                 </p>
               </div>
             )}
@@ -1668,98 +1677,66 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 <FileText className="w-8 h-8 text-emerald-400 mx-auto" />
                 <h4 className="text-xs font-bold text-white">Tax Documents & SOW Agreement</h4>
                 <p className="text-[11px] text-zinc-400">
-                  Master Services Agreement (MSA) signed Jan 08, 2025. 18% GST tax invoices available on request.
+                  Your signed SOW, MSA and GST invoices are available on request — email hello@oomalabs.com.
                 </p>
               </div>
             )}
 
             {/* PAYMENT METHODS SECTION */}
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white">
-                  Payment Methods
-                </h3>
-                <span className="text-[10px] font-bold text-amber-400 bg-amber-950/60 border border-amber-800/50 px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                  Online Gateway Coming Soon
-                </span>
+            {payments.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-white">
+                    Payment Methods
+                  </h3>
+                  <span className="text-[10px] font-bold text-amber-400 bg-amber-950/60 border border-amber-800/50 px-2 py-0.5 rounded-full">
+                    Manual Verification
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                  {/* 1. UPI */}
+                  <button
+                    type="button"
+                    onClick={() => handlePayClick(pendingPayments[0] || payments[0], "upi")}
+                    className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
+                  >
+                    <div className="w-8 h-8 flex items-center justify-center my-0.5">
+                      <svg viewBox="0 0 32 32" className="w-6 h-6 transform group-hover:scale-110 transition-transform">
+                        <path d="M12 3 L20 14 L4 28 Z" fill="#00A859" />
+                        <path d="M20 3 L28 14 L12 28 Z" fill="#F37021" />
+                      </svg>
+                    </div>
+                    <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">UPI / QR</span>
+                  </button>
+
+                  {/* 2. NEFT / RTGS */}
+                  <button
+                    type="button"
+                    onClick={() => handlePayClick(pendingPayments[0] || payments[0], "neft")}
+                    className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
+                  >
+                    <div className="w-8 h-8 flex items-center justify-center my-0.5">
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="w-6 h-6 fill-none stroke-[#34d399] stroke-[2.2] stroke-linecap-round stroke-linejoin-round transform group-hover:scale-110 transition-transform"
+                      >
+                        <rect x="3" y="4" width="18" height="16" rx="3" />
+                        <path d="M16 9l-4-3-4 3" />
+                        <path d="M8 15l4 3 4-3" />
+                      </svg>
+                    </div>
+                    <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">NEFT / RTGS</span>
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-4 gap-2 sm:gap-3">
-                {/* 1. UPI */}
-                <button
-                  type="button"
-                  onClick={() => handlePayClick(pendingPayments[0] || payments[0], "upi")}
-                  className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
-                >
-                  <div className="w-8 h-8 flex items-center justify-center my-0.5">
-                    <svg viewBox="0 0 32 32" className="w-6 h-6 transform group-hover:scale-110 transition-transform">
-                      <path d="M12 3 L20 14 L4 28 Z" fill="#00A859" />
-                      <path d="M20 3 L28 14 L12 28 Z" fill="#F37021" />
-                    </svg>
-                  </div>
-                  <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">UPI</span>
-                </button>
-
-                {/* 2. NetBanking */}
-                <button
-                  type="button"
-                  onClick={() => handlePayClick(pendingPayments[0] || payments[0], "netbanking")}
-                  className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
-                >
-                  <div className="w-8 h-8 flex items-center justify-center my-0.5">
-                    <svg viewBox="0 0 24 24" className="w-6 h-6 fill-[#38bdf8] transform group-hover:scale-110 transition-transform">
-                      <path d="M12 2L2 7v2h20V7L12 2zm-8 8v8h3v-8H4zm6 0v8h3v-8h-3zm6 0v8h3v-8h-3zm-14 10v2h20v-2H2z" />
-                    </svg>
-                  </div>
-                  <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">NetBanking</span>
-                </button>
-
-                {/* 3. NEFT / RTGS */}
-                <button
-                  type="button"
-                  onClick={() => handlePayClick(pendingPayments[0] || payments[0], "neft")}
-                  className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
-                >
-                  <div className="w-8 h-8 flex items-center justify-center my-0.5">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="w-6 h-6 fill-none stroke-[#34d399] stroke-[2.2] stroke-linecap-round stroke-linejoin-round transform group-hover:scale-110 transition-transform"
-                    >
-                      <rect x="3" y="4" width="18" height="16" rx="3" />
-                      <path d="M16 9l-4-3-4 3" />
-                      <path d="M8 15l4 3 4-3" />
-                    </svg>
-                  </div>
-                  <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">NEFT / RTGS</span>
-                </button>
-
-                {/* 4. Cards */}
-                <button
-                  type="button"
-                  onClick={() => handlePayClick(pendingPayments[0] || payments[0], "card")}
-                  className="bg-[#18181b] rounded-2xl p-3 sm:p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex flex-col items-center justify-center text-center transition-all cursor-pointer active:scale-95 group"
-                >
-                  <div className="w-8 h-8 flex items-center justify-center my-0.5">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="w-6 h-6 fill-none stroke-[#c084fc] stroke-[2.2] stroke-linecap-round stroke-linejoin-round transform group-hover:scale-110 transition-transform"
-                    >
-                      <rect x="2" y="5" width="20" height="14" rx="3" />
-                      <line x1="2" y1="10" x2="22" y2="10" />
-                      <circle cx="6" cy="15" r="1" fill="#c084fc" />
-                    </svg>
-                  </div>
-                  <span className="text-[11px] font-bold text-zinc-300 group-hover:text-white mt-1">Cards</span>
-                </button>
-              </div>
-            </div>
+            )}
 
             {/* GST INVOICES BANNER (taps to Invoices list) */}
             <button
               type="button"
               onClick={() => {
                 setBillingSubTab("invoices");
-                toast.info("GST invoices are sent to your registered email automatically.");
+                toast.info("Invoices issued by our billing team are emailed to your registered address.");
               }}
               className="w-full text-left bg-[#18181b] border border-[#27272a] hover:border-[#3f3f46] active:scale-[0.99] rounded-2xl p-3.5 sm:p-4 flex items-center justify-between shadow-sm transition-all cursor-pointer"
             >
@@ -1770,7 +1747,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                     GST Invoices
                   </h4>
                   <p className="text-[10px] text-zinc-400 leading-tight mt-0.5">
-                    Invoices are automatically generated with 18% GST and sent to your registered email.
+                    Invoices issued by our billing team are emailed to your registered address. GST as applicable (SAC 998314).
                   </p>
                 </div>
               </div>
@@ -1857,6 +1834,24 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   >
                     {isCardUnlocked ? "Invite More Friends" : "Get Started"}
                   </button>
+
+                  <div className="flex items-center justify-center gap-3 pt-1 text-[11.5px] font-medium text-zinc-400">
+                    <button
+                      type="button"
+                      onClick={() => setIsRewardsHowModalOpen(true)}
+                      className="hover:text-white underline-offset-4 hover:underline transition-colors touch-manipulation"
+                    >
+                      How it works
+                    </button>
+                    <span className="text-zinc-600" aria-hidden="true">•</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsRewardsTermsModalOpen(true)}
+                      className="hover:text-white underline-offset-4 hover:underline transition-colors touch-manipulation"
+                    >
+                      Terms &amp; Conditions
+                    </button>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -2804,7 +2799,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
         onClose={() => setReferSheetOpen(false)}
         verifiedReferrals={verifiedReferrals}
         requiredReferrals={requiredReferrals}
-        referralUrl={`https://oomalabs.com/free-quotation?ref=${referralCode}`}
+        referralUrl={shareableInviteUrl}
         referralCode={referralCode}
         copiedLink={copiedLink}
         onCopyInvite={() => handleCopyReferral()}
@@ -2855,7 +2850,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
 
               <a
                 href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                  `Namaste! Want to build an app, website, or intelligent system? Check out OOMA LABS. Use my referral code ${referralCode} to get an instant fee waiver on your project: https://oomalabs.com/free-quotation?ref=${referralCode}`
+                  `Hi! Want to build an app, website, or AI project? Check out OOMA Labs. Use my referral code ${referralCode} to get started: ${shareableInviteUrl}`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -3131,43 +3126,55 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
       <Dialog open={isRewardsTermsModalOpen} onOpenChange={setIsRewardsTermsModalOpen}>
         <DialogContent className="max-w-xs sm:max-w-md rounded-3xl p-5 bg-[#18181b] text-white border border-[#27272a] shadow-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader className="text-left space-y-1 pb-2 border-b border-[#27272a]">
-            <DialogTitle className="text-base font-black text-white flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-zinc-800 text-zinc-300 border border-zinc-700 flex items-center justify-center">
-                <FileText className="w-4 h-4 text-emerald-400" />
-              </div>
-              <span>Reward Referral Terms & Conditions</span>
+            <DialogTitle className="text-base font-black text-white flex items-center gap-2.5">
+              <SkeuoIcon icon={FileText} tone="emerald" size="sm" />
+              <span>Reward Program Terms &amp; Conditions</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-zinc-400">
-              OOMA LABS Intelligent Systems • Partner Governance Policy
+              OOMA Labs Intelligent Systems • Gachibowli, Hyderabad
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3 py-2 text-[11px] text-zinc-400 leading-relaxed">
+          <div className="space-y-3 py-2 text-[11.5px] text-zinc-300/90 leading-relaxed">
             <div>
-              <h4 className="font-bold text-white text-xs mb-1">1. Eligibility</h4>
-              <p>
-                The Reward Card Program is open to all active enterprise clients of OOMA LABS with at least one active or completed Scope of Work (SOW).
+              <h4 className="font-bold text-white text-xs mb-0.5">1. Eligibility</h4>
+              <p className="text-zinc-400">
+                Open to registered OOMA Labs Client Portal users with an active or completed account. Referred contacts must be new clients who have never previously engaged with or signed up at OOMA Labs.
               </p>
             </div>
 
             <div>
-              <h4 className="font-bold text-white text-xs mb-1">2. Qualified Referral Definition</h4>
-              <p>
-                A referral is deemed &quot;Verified&quot; only when an organization not previously registered in the OOMA LABS database signs a formal engagement contract and completes their initial milestone advance. Self-referrals or duplicate entity registrations are strictly disqualified.
+              <h4 className="font-bold text-white text-xs mb-0.5">2. How a Referral Counts as Verified</h4>
+              <p className="text-zinc-400">
+                Submitting a name, link click, or free-quote request alone does not count. A referral is marked <strong className="text-zinc-200">Verified</strong> only after our team confirms: (a) project requirements are approved, (b) an agreement/SOW is signed, and (c) the initial project advance payment is received and verified.
               </p>
             </div>
 
             <div>
-              <h4 className="font-bold text-white text-xs mb-1">3. Credit Redemption & Valuation</h4>
-              <p>
-                Each verified client grants ₹1,000 in credit. Upon reaching 5 verified clients (totaling ₹5,000), your unique server-verified Reward Card coupon activates. Credits may be applied toward any milestone payment or future engineering sprint.
+              <h4 className="font-bold text-white text-xs mb-0.5">3. Reward Unlock &amp; Credit Value</h4>
+              <p className="text-zinc-400">
+                Once <strong className="text-zinc-200">5 referred clients</strong> are verified in your portal, your Oomalabs Reward Card unlocks automatically with your unique coupon code (<code className="text-emerald-400">OOMA-VIP-XXXXXX</code>). Unlocked rewards provide a <strong className="text-zinc-200">₹5,000 milestone credit</strong> (or <strong className="text-zinc-200">20% discount</strong>, as displayed on your active reward card) on eligible upcoming invoices. Rewards cannot be redeemed for cash, bank transfers, or refunded against paid invoices.
               </p>
             </div>
 
             <div>
-              <h4 className="font-bold text-white text-xs mb-1">4. Tax & Governance</h4>
-              <p>
-                Credits are applied against the base service fee before 18% GST (SAC: 998314). All deductions are reflected transparently on final tax invoices with Input Tax Credit (ITC) compliance.
+              <h4 className="font-bold text-white text-xs mb-0.5">4. How to Redeem</h4>
+              <p className="text-zinc-400">
+                Go to <strong className="text-zinc-200">Billing</strong>, open an eligible pending invoice, apply your unique code, and include it when sending payment proof via WhatsApp. Our billing team verifies the unlock server-side (<code className="text-zinc-300">verified_clients_count &gt;= 5</code>) before issuing the final invoice. Only one reward coupon may be applied per invoice.
+              </p>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-white text-xs mb-0.5">5. Fair Use &amp; Disqualification</h4>
+              <p className="text-zinc-400">
+                Self-referrals, duplicate accounts, fake inquiries, or referrals using the same email, phone, or company entity are invalid and will be rejected. If a referred client cancels or receives an advance refund before kickoff, that referral is deducted from your verified count.
+              </p>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-white text-xs mb-0.5">6. Taxes, Changes &amp; Jurisdiction</h4>
+              <p className="text-zinc-400">
+                Discounts apply to the pre-GST base amount; applicable 18% GST (SAC: 998314) is calculated on the net payable amount under Indian tax law. Reward codes are non-transferable. OOMA Labs reserves the right to modify, pause, or end the program with prior notice while honoring already-unlocked valid codes. Governed by the laws of India with jurisdiction in Hyderabad, Telangana.
               </p>
             </div>
           </div>
