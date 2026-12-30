@@ -83,34 +83,36 @@ const renderStars = (rating: number) => {
 };
 
 const TestimonialCard = ({ review }: { review: Testimonial }) => (
-  <div className="bg-white rounded-xl p-6 shadow-md border border-gray-100 w-[350px] md:w-[400px] flex-shrink-0 flex flex-col mx-3">
-    <div className="flex items-start justify-between mb-4">
-      <div className="flex items-center gap-3">
-        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-medium text-lg ${review.bgColor}`}>
+  <div className="bg-white rounded-xl p-4 sm:p-5 md:p-6 shadow-md border border-gray-100 w-[260px] sm:w-[320px] md:w-[400px] flex-shrink-0 flex flex-col mx-2 md:mx-3">
+    <div className="flex items-start justify-between mb-2.5 md:mb-4">
+      <div className="flex items-center gap-2.5 md:gap-3">
+        <div className={`w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center text-white font-medium text-sm md:text-lg ${review.bgColor}`}>
           {review.initial}
         </div>
         <div>
-          <h4 className="text-gray-900 font-medium text-sm leading-tight">{review.name}</h4>
-          <span className="text-gray-500 text-xs">{review.date}</span>
+          <h4 className="text-gray-900 font-medium text-xs md:text-sm leading-tight">{review.name}</h4>
+          <span className="text-gray-500 text-[11px] md:text-xs">{review.date}</span>
         </div>
       </div>
-      <GoogleLogo />
+      <div className="scale-90 md:scale-100 origin-top-right">
+        <GoogleLogo />
+      </div>
     </div>
 
     {review.isPortalVerified && (
-      <div className="mb-2">
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+      <div className="mb-1.5 md:mb-2">
+        <span className="inline-flex items-center gap-1 text-[9.5px] md:text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
           <ShieldCheck className="w-3 h-3 text-emerald-600" />
           Verified Enterprise Client Review
         </span>
       </div>
     )}
     
-    <div className="flex gap-1 mb-3">
+    <div className="flex gap-0.5 md:gap-1 mb-2 md:mb-3">
       {renderStars(review.rating)}
     </div>
     
-    <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap">
+    <p className="text-gray-700 text-xs md:text-sm leading-snug md:leading-relaxed whitespace-pre-wrap line-clamp-5 md:line-clamp-none">
       {review.text}
     </p>
   </div>
@@ -118,7 +120,6 @@ const TestimonialCard = ({ review }: { review: Testimonial }) => (
 
 const TestimonialsSection = () => {
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "0px" });
 
   let portalReviews: Testimonial[] = [];
   try {
@@ -150,9 +151,10 @@ const TestimonialsSection = () => {
       <div className="max-w-[100vw] mx-auto px-0 relative z-10">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.45 }}
+          initial={{ opacity: 0, y: 22 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
           className="text-center mb-8 md:mb-20 px-6 md:px-12"
         >
           <span className="glass-pill mb-3 md:mb-6">
@@ -167,7 +169,13 @@ const TestimonialsSection = () => {
         </motion.div>
 
         {/* Marquee Banner */}
-        <div className="relative w-full overflow-hidden flex">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          className="relative w-full overflow-hidden flex"
+        >
           {/* Fading Edges for smooth entry/exit */}
           <div className="absolute left-0 top-0 bottom-0 w-16 md:w-32 bg-gradient-to-r from-[#050505] to-transparent z-10 pointer-events-none" />
           <div className="absolute right-0 top-0 bottom-0 w-16 md:w-32 bg-gradient-to-l from-[#050505] to-transparent z-10 pointer-events-none" />
@@ -178,7 +186,7 @@ const TestimonialsSection = () => {
               <TestimonialCard key={i} review={review} />
             ))}
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

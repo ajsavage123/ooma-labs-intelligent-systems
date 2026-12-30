@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Instagram, Linkedin, Twitter, Mail, Phone, MessageCircle, MapPin, ArrowRight, ChevronDown } from "lucide-react";
+import { Instagram, Linkedin, Mail, Phone, MessageCircle, MapPin, ArrowRight, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useFormBotGuard } from "@/hooks/useFormBotGuard";
@@ -76,7 +76,7 @@ const Footer = () => {
               <h3 className="text-2xl md:text-3xl font-bold text-white font-display tracking-tight">
                 Stay in the <span className="text-gradient-google">loop</span>.
               </h3>
-              <p className="text-white/40 mt-2 text-sm md:text-base">
+              <p className="text-white/70 mt-2 text-sm md:text-base">
                 Get the latest insights, updates, and project highlights from Ooma Labs.
               </p>
             </div>
@@ -118,7 +118,7 @@ const Footer = () => {
                 <span className="text-[7px] tracking-[0.4em] text-[#FFD700] font-bold mt-1">INTELLIGENT SYSTEMS</span>
               </div>
             </a>
-            <p className="text-white/40 text-sm leading-relaxed mb-8 max-w-xs">
+            <p className="text-white/70 text-sm leading-relaxed mb-8 max-w-xs">
               A strategic tech engineering firm building purposeful platforms that bridge efficiency gaps in complex business operations.
             </p>
             <div className="flex gap-4">
@@ -130,7 +130,7 @@ const Footer = () => {
                   target={social.href !== "#" ? "_blank" : undefined}
                   rel={social.href !== "#" ? "noopener noreferrer" : undefined}
                   aria-label={social.label}
-                  className="w-11 h-11 bg-white/5 border border-white/10 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:border-white/20 transition-all"
+                  className="w-11 h-11 bg-white/5 border border-white/15 rounded-xl flex items-center justify-center text-white/75 hover:text-white hover:border-white/30 transition-all"
                 >
                   <social.icon className="w-5 h-5" />
                 </motion.a>
@@ -144,14 +144,14 @@ const Footer = () => {
               onClick={() => toggleSection("quickLinks")}
               className="flex justify-between items-center w-full sm:pointer-events-none text-left"
             >
-              <h4 className="text-[10px] tracking-[0.3em] uppercase text-white/30 font-bold">Quick Links</h4>
-              <ChevronDown className={`w-4 h-4 text-white/30 transition-transform duration-300 sm:hidden ${openSection === "quickLinks" ? "rotate-180" : ""}`} />
+              <h4 className="text-xs tracking-[0.22em] uppercase text-white/85 font-bold">Quick Links</h4>
+              <ChevronDown className={`w-4 h-4 text-white/75 transition-transform duration-300 sm:hidden ${openSection === "quickLinks" ? "rotate-180" : ""}`} />
             </button>
             <div className={`mt-4 sm:mt-6 space-y-3 transition-all duration-300 overflow-hidden sm:block ${openSection === "quickLinks" ? "max-h-96 opacity-100" : "max-h-0 opacity-0 sm:max-h-none sm:opacity-100"}`}>
               <ul className="space-y-3">
                 {quickLinks.map((link) => (
                   <li key={link.label}>
-                    <a href={link.href} className="text-white/50 hover:text-white text-sm transition-colors duration-200 flex items-center gap-2 group">
+                    <a href={link.href} className="text-white/75 hover:text-white text-sm transition-colors duration-200 flex items-center gap-2 group">
                       <ArrowRight className="w-3 h-3 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-[#4285F4]" />
                       {link.label}
                     </a>
@@ -167,14 +167,14 @@ const Footer = () => {
               onClick={() => toggleSection("services")}
               className="flex justify-between items-center w-full sm:pointer-events-none text-left"
             >
-              <h4 className="text-[10px] tracking-[0.3em] uppercase text-white/30 font-bold">Services</h4>
-              <ChevronDown className={`w-4 h-4 text-white/30 transition-transform duration-300 sm:hidden ${openSection === "services" ? "rotate-180" : ""}`} />
+              <h4 className="text-xs tracking-[0.22em] uppercase text-white/85 font-bold">Services</h4>
+              <ChevronDown className={`w-4 h-4 text-white/75 transition-transform duration-300 sm:hidden ${openSection === "services" ? "rotate-180" : ""}`} />
             </button>
             <div className={`mt-4 sm:mt-6 space-y-3 transition-all duration-300 overflow-hidden sm:block ${openSection === "services" ? "max-h-96 opacity-100" : "max-h-0 opacity-0 sm:max-h-none sm:opacity-100"}`}>
               <ul className="space-y-3">
                 {serviceLinks.map((service) => (
                   <li key={service}>
-                    <a href="#services" className="text-white/50 hover:text-white text-sm transition-colors duration-200 flex items-center gap-2 group">
+                    <a href="#services" className="text-white/75 hover:text-white text-sm transition-colors duration-200 flex items-center gap-2 group">
                       <ArrowRight className="w-3 h-3 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-[#34A853]" />
                       {service}
                     </a>
@@ -190,13 +190,13 @@ const Footer = () => {
               onClick={() => toggleSection("contact")}
               className="flex justify-between items-center w-full sm:pointer-events-none text-left"
             >
-              <h4 className="text-[10px] tracking-[0.3em] uppercase text-white/30 font-bold">Contact</h4>
-              <ChevronDown className={`w-4 h-4 text-white/30 transition-transform duration-300 sm:hidden ${openSection === "contact" ? "rotate-180" : ""}`} />
+              <h4 className="text-xs tracking-[0.22em] uppercase text-white/85 font-bold">Contact</h4>
+              <ChevronDown className={`w-4 h-4 text-white/75 transition-transform duration-300 sm:hidden ${openSection === "contact" ? "rotate-180" : ""}`} />
             </button>
             <div className={`mt-4 sm:mt-6 space-y-4 transition-all duration-300 overflow-hidden sm:block ${openSection === "contact" ? "max-h-96 opacity-100" : "max-h-0 opacity-0 sm:max-h-none sm:opacity-100"}`}>
               <ul className="space-y-4">
                 <li>
-                  <a href="mailto:hello@oomalabs.com" className="flex items-center gap-3 text-white/50 hover:text-white text-sm transition-colors group">
+                  <a href="mailto:hello@oomalabs.com" className="flex items-center gap-3 text-white/75 hover:text-white text-sm transition-colors group">
                     <div className="w-9 h-9 bg-[#EA4335]/10 rounded-lg flex items-center justify-center shrink-0 group-hover:bg-[#EA4335]/20 transition-colors">
                       <Mail className="w-4 h-4 text-[#EA4335]" />
                     </div>
@@ -204,7 +204,7 @@ const Footer = () => {
                   </a>
                 </li>
                 <li>
-                  <a href="tel:+919381167058" className="flex items-center gap-3 text-white/50 hover:text-white text-sm transition-colors group">
+                  <a href="tel:+919381167058" className="flex items-center gap-3 text-white/75 hover:text-white text-sm transition-colors group">
                     <div className="w-9 h-9 bg-[#4285F4]/10 rounded-lg flex items-center justify-center shrink-0 group-hover:bg-[#4285F4]/20 transition-colors">
                       <Phone className="w-4 h-4 text-[#4285F4]" />
                     </div>
@@ -212,7 +212,7 @@ const Footer = () => {
                   </a>
                 </li>
                 <li>
-                  <a href="https://wa.me/919492827058" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-white/50 hover:text-white text-sm transition-colors group">
+                  <a href="https://wa.me/919492827058" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-white/75 hover:text-white text-sm transition-colors group">
                     <div className="w-9 h-9 bg-[#25D366]/10 rounded-lg flex items-center justify-center shrink-0 group-hover:bg-[#25D366]/20 transition-colors">
                       <MessageCircle className="w-4 h-4 text-[#25D366]" />
                     </div>
@@ -220,7 +220,7 @@ const Footer = () => {
                   </a>
                 </li>
                 <li>
-                  <div className="flex items-center gap-3 text-white/50 text-sm">
+                  <div className="flex items-center gap-3 text-white/75 text-sm">
                     <div className="w-9 h-9 bg-[#FBBC05]/10 rounded-lg flex items-center justify-center shrink-0">
                       <MapPin className="w-4 h-4 text-[#FBBC05]" />
                     </div>
@@ -234,13 +234,13 @@ const Footer = () => {
 
         {/* Bottom Bar */}
         <div className="py-6 border-t border-white/5 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 font-bold">
+          <p className="text-[10px] tracking-[0.18em] uppercase text-white/60 font-semibold">
             © {new Date().getFullYear()} Ooma Labs. All rights reserved.
           </p>
           <div className="flex flex-wrap gap-4 sm:gap-6">
-            <Link to="/portal" className="text-[10px] tracking-[0.15em] uppercase text-white/40 hover:text-white transition-colors font-bold">Client Portal</Link>
-            <Link to="/privacy-policy" className="text-[10px] tracking-[0.15em] uppercase text-white/20 hover:text-white/60 transition-colors font-bold">Privacy Policy</Link>
-            <Link to="/terms-of-service" className="text-[10px] tracking-[0.15em] uppercase text-white/20 hover:text-white/60 transition-colors font-bold">Terms of Service</Link>
+            <Link to="/portal" className="text-[10px] tracking-[0.15em] uppercase text-white/75 hover:text-white transition-colors font-semibold">Client Portal</Link>
+            <Link to="/privacy-policy" className="text-[10px] tracking-[0.15em] uppercase text-white/60 hover:text-white transition-colors font-semibold">Privacy Policy</Link>
+            <Link to="/terms-of-service" className="text-[10px] tracking-[0.15em] uppercase text-white/60 hover:text-white transition-colors font-semibold">Terms of Service</Link>
           </div>
         </div>
       </div>

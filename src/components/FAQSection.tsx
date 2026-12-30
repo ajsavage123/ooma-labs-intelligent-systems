@@ -40,10 +40,10 @@ const faqs = [
 const FAQItem = ({ faq, index, isOpen, onToggle }: { faq: typeof faqs[0]; index: number; isOpen: boolean; onToggle: () => void }) => {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.4, delay: index * 0.05 }}
+      initial={{ opacity: 0, y: 18, x: -10 }}
+      whileInView={{ opacity: 1, y: 0, x: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.45, delay: index * 0.06, ease: [0.16, 1, 0.3, 1] }}
       className={`border border-white/10 rounded-2xl overflow-hidden transition-all duration-500 ${
         isOpen ? "bg-[#0a0a0a] border-white/20 shadow-lg" : "bg-transparent hover:bg-[#0a0a0a]/50"
       }`}
@@ -100,14 +100,21 @@ const FAQSection = () => {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-12 relative z-10">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.45 }}
+          initial={{ opacity: 0, y: 22 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
           className="text-center mb-8 md:mb-20"
         >
-          <div className="w-12 h-12 md:w-16 md:h-16 bg-[#4285F4]/10 rounded-2xl flex items-center justify-center mx-auto mb-4 md:mb-6">
+          <motion.div
+            initial={{ scale: 0.85, opacity: 0 }}
+            whileInView={{ scale: 1, opacity: 1 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            className="w-12 h-12 md:w-16 md:h-16 bg-[#4285F4]/10 rounded-2xl flex items-center justify-center mx-auto mb-4 md:mb-6"
+          >
             <HelpCircle className="w-6 h-6 md:w-8 md:h-8 text-[#4285F4]" />
-          </div>
+          </motion.div>
           <h2 className="font-display font-bold text-responsive-h2 text-white tracking-tighter">
             Frequently Asked <span className="text-gradient-google">Questions</span>
           </h2>

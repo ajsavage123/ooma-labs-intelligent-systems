@@ -104,10 +104,12 @@ const InnovationSection = () => {
             <div className="relative w-full aspect-square flex items-center justify-center overflow-hidden">
               <picture className="w-full h-full flex items-center justify-center">
                 <source srcSet={processArchitectWebp} type="image/webp" />
-                <img
+                <motion.img
+                  animate={{ y: [0, -8, 0] }}
+                  transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
                   src={processArchitectPng}
                   alt="Ooma Labs systematic intervention and engineering process"
-                  className="w-full h-full object-contain filter drop-shadow-[0_20px_50px_rgba(234,67,53,0.15)] group-hover:scale-[1.02] transition-transform duration-700"
+                  className="w-full h-full object-contain filter drop-shadow-[0_20px_50px_rgba(234,67,53,0.15)] group-hover:scale-[1.03] transition-transform duration-700"
                   loading="lazy"
                 />
               </picture>
