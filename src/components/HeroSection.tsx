@@ -1,28 +1,28 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Lightbulb, Shield, Code } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import GlassIcon, { type GlassIconName } from "./GlassIcon";
 
-const features = [
+const features: {
+  icon: GlassIconName;
+  border: string;
+  title: string;
+  desc: string;
+}[] = [
   {
-    icon: Lightbulb,
-    color: "text-[#FBBC05]",
-    bg: "bg-[#FBBC05]/10",
+    icon: "discovery",
     border: "hover:border-[#FBBC05]/40",
     title: "Deep Discovery",
     desc: "We identify structural inefficiencies that standard solutions often miss.",
   },
   {
-    icon: Code,
-    color: "text-[#4285F4]",
-    bg: "bg-[#4285F4]/10",
+    icon: "engineering",
     border: "hover:border-[#4285F4]/40",
     title: "Strategic Engineering",
     desc: "Performance-critical web and mobile systems built for scale and reliability.",
   },
   {
-    icon: Shield,
-    color: "text-[#EA4335]",
-    bg: "bg-[#EA4335]/10",
+    icon: "resilience",
     border: "hover:border-[#EA4335]/40",
     title: "Ecosystem Resilience",
     desc: "Ensuring your digital infrastructure remains secure and future-proof.",
@@ -154,8 +154,8 @@ const HeroSection = () => {
                 transition={{ duration: 0.5, delay: 0.35 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
                 className={`carousel-item bg-[#0a0a0a] p-5 sm:p-8 md:p-10 rounded-2xl md:rounded-[2rem] border border-white/10 shadow-2xl transition-all duration-500 ${feature.border} flex flex-col items-center text-center group`}
               >
-                <div className={`w-11 h-11 sm:w-14 sm:h-14 ${feature.bg} rounded-xl sm:rounded-2xl flex items-center justify-center mb-3 sm:mb-6 group-hover:scale-110 transition-transform`}>
-                  <feature.icon className={`w-5 h-5 sm:w-7 sm:h-7 ${feature.color}`} />
+                <div className="mb-3 sm:mb-6 group-hover:scale-110 transition-transform duration-300">
+                  <GlassIcon name={feature.icon} size={60} />
                 </div>
                 <h3 className="text-lg sm:text-2xl font-bold text-white mb-1.5 sm:mb-3 font-display">{feature.title}</h3>
                 <p className="text-white/60 text-xs sm:text-base leading-relaxed">{feature.desc}</p>

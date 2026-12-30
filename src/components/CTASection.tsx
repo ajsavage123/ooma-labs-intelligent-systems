@@ -1,6 +1,7 @@
 import { motion, useInView } from "framer-motion";
 import { useRef, useState } from "react";
-import { MessageCircle, Phone, Mail, Send, User, AtSign, FileText, CheckCircle } from "lucide-react";
+import { Phone, Send, User, AtSign, FileText, CheckCircle } from "lucide-react";
+import GlassIcon, { type GlassIconName } from "./GlassIcon";
 import { toast } from "sonner";
 import { submitToGoogleSheets } from "@/lib/googleSheets";
 import { useFormBotGuard } from "@/hooks/useFormBotGuard";
@@ -14,30 +15,29 @@ const CTASection = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { honeypotValue, setHoneypotValue, assertHuman } = useFormBotGuard("contact_cta");
 
-  const contactOptions = [
+  const contactOptions: {
+    icon: GlassIconName;
+    label: string;
+    value: string;
+    href: string;
+  }[] = [
     {
-      icon: MessageCircle,
+      icon: "whatsapp",
       label: "WhatsApp",
       value: "9492827058",
       href: "https://wa.me/919492827058?text=Hi,%20I%20heard%20about%20your%20services%20and%20want%20to%20know%20more.",
-      color: "text-[#25D366]",
-      bg: "bg-[#25D366]/10"
     },
     {
-      icon: Phone,
+      icon: "call",
       label: "Direct Call",
       value: "9381167058",
       href: "tel:+919381167058",
-      color: "text-[#4285F4]",
-      bg: "bg-[#4285F4]/10"
     },
     {
-      icon: Mail,
+      icon: "email",
       label: "Official Email",
       value: "hello@oomalabs.com",
       href: "mailto:hello@oomalabs.com?body=Hi,%20I%20would%20like%20to%20know%20more%20about%20your%20services.%20I%20am%20looking%20for%20____________%20for%20my%20business.",
-      color: "text-[#EA4335]",
-      bg: "bg-[#EA4335]/10"
     }
   ];
 
@@ -67,7 +67,7 @@ const CTASection = () => {
         description: "Please email hello@oomalabs.com or message us on WhatsApp instead.",
       });
     }
-    
+
     setIsSubmitting(false);
   };
 
@@ -76,38 +76,48 @@ const CTASection = () => {
   };
 
   return (
-    <section id="connect" className="py-12 md:py-40 bg-[#050505] relative overflow-hidden" ref={ref}>
-      {/* Animated 3D Wave Helix Background */}
-      <WaveHelixBackground />
-
-      {/* Background subtle radial warm glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[600px] bg-[#FF3300]/10 blur-[150px] rounded-full pointer-events-none z-[1]" />
-      
+    <section id="connect" className="pb-16 md:pb-28 bg-[#050505] relative overflow-hidden" ref={ref}>
       {/* Grid lines */}
       <div className="absolute inset-0 stitch-grid opacity-[0.03] pointer-events-none z-[1]" />
 
-      <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10" style={{ zIndex: 10 }}>
-        
-        <motion.h2
-          initial={{ opacity: 0, y: 20 }}
-          animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="text-3xl md:text-7xl font-bold tracking-tighter text-white font-display mb-4 md:mb-8 text-center"
-        >
-          Build Your <span className="text-gradient-google">Product</span> with us.
-        </motion.h2>
+      {/* Top Illustrated Stage: message sits cleanly inside the pure-white speech bubble */}
+      <div className="relative w-full h-[400px] sm:h-[500px] md:h-[640px] lg:h-[700px] flex items-center justify-center pb-8 pt-2 sm:pb-4 sm:pt-16 md:pb-14 md:pt-72 lg:pt-80">
+        <WaveHelixBackground />
 
-        <motion.p
-          initial={{ opacity: 0, y: 15 }}
-          animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.45, delay: 0.1 }}
-          className="text-white/40 text-center max-w-xl mx-auto mb-8 md:mb-20 text-xs sm:text-base"
-        >
-          Reach out through any channel or fill the form below — we'll get back to you within 24 hours.
-        </motion.p>
+        <div className="relative z-10 text-center max-w-[220px] sm:max-w-[360px] md:max-w-[450px] lg:max-w-[480px] px-2">
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            className="text-[10px] sm:text-xs md:text-[13px] font-bold uppercase tracking-[0.22em] text-[#EA4335] mb-1 sm:mb-2"
+          >
+            Have an idea?
+          </motion.p>
 
+          <motion.h2
+            initial={{ opacity: 0, y: 16 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.5, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+            className="text-[1.15rem] sm:text-3xl md:text-[2.35rem] lg:text-[2.55rem] font-extrabold tracking-tight text-[#0d0d0d] font-display leading-[1.08] text-balance"
+          >
+            Build a product with us.
+          </motion.h2>
+
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.45, delay: 0.12 }}
+            className="text-[10px] sm:text-xs md:text-[14.5px] text-[#2a2a2a] mt-1.5 sm:mt-2.5 leading-[1.35] sm:leading-relaxed font-medium"
+          >
+            For the right ideas, we step in as a venture partner — investing our engineering and infrastructure to build it with you.
+          </motion.p>
+        </div>
+      </div>
+
+      {/* Contact Cards & Form cleanly below the video stage on #050505 */}
+      <div className="max-w-7xl mx-auto px-5 sm:px-6 md:px-12 relative z-10 mt-6 sm:mt-8 md:mt-10">
         {/* Contact Icons */}
-        <div className="flex flex-row flex-wrap justify-center gap-6 md:gap-20 mb-10 md:mb-24">
+        <div className="flex flex-row flex-wrap justify-center gap-4 sm:gap-8 md:gap-14 mb-10 md:mb-16">
           {contactOptions.map((option, i) => (
             <motion.a
               key={i}
@@ -117,19 +127,17 @@ const CTASection = () => {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={isInView ? { opacity: 1, scale: 1 } : {}}
               transition={{ duration: 0.4, delay: 0.15 + i * 0.08 }}
-              className="group flex flex-col items-center gap-2 sm:gap-6 transition-all duration-300 transform"
+              className="group flex flex-col items-center gap-2 sm:gap-4 px-5 py-4 rounded-3xl bg-[#0a0a0a] border border-white/10 shadow-xl transition-all duration-300 hover:border-white/25"
             >
-              {/* Icon Container with Floating Effect */}
-              <div className={`relative w-14 h-14 md:w-24 md:h-24 ${option.bg} ${option.color} rounded-2xl md:rounded-[2rem] flex items-center justify-center group-hover:shadow-[0_0_40px_rgba(255,255,255,0.05)] group-hover:-translate-y-4 transition-all duration-500`}>
-                <option.icon className="w-6 h-6 md:w-10 md:h-10" />
+              <div className="group-hover:-translate-y-1.5 group-hover:scale-105 transition-all duration-300">
+                <GlassIcon name={option.icon} size={64} />
               </div>
 
-              {/* Text Layout */}
               <div className="flex flex-col items-center gap-0.5 sm:gap-1">
-                <span className="text-xl md:text-2xl font-display font-bold text-white transition-colors duration-300 tracking-tight">
+                <span className="text-base sm:text-xl font-display font-bold text-white tracking-tight">
                   {option.label}
                 </span>
-                <span className="text-xs font-mono text-white/20 group-hover:text-white/40 transition-colors uppercase tracking-widest font-bold">
+                <span className="text-[11px] sm:text-xs font-mono text-white/65 group-hover:text-white transition-colors uppercase tracking-widest font-bold">
                   {option.value}
                 </span>
               </div>
@@ -141,7 +149,7 @@ const CTASection = () => {
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.6, delay: 0.4 }}
+          transition={{ duration: 0.6, delay: 0.3 }}
           className="max-w-2xl mx-auto"
         >
           <div className="bg-[#0a0a0a] border border-white/10 rounded-[2.5rem] p-8 md:p-12 relative overflow-hidden">
@@ -149,9 +157,7 @@ const CTASection = () => {
 
             <div className="relative z-10">
               <div className="flex items-center gap-3 mb-8">
-                <div className="w-10 h-10 bg-[#34A853]/10 rounded-xl flex items-center justify-center">
-                  <Send className="w-5 h-5 text-[#34A853]" />
-                </div>
+                <GlassIcon name="send" size={44} />
                 <div>
                   <h3 className="text-xl font-bold text-white font-display">Send us a message</h3>
                   <p className="text-white/30 text-xs mt-0.5">We reply within 24 hours</p>
@@ -244,7 +250,7 @@ const CTASection = () => {
           </div>
         </motion.div>
       </div>
-      
+
       {/* Bottom accent */}
       <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#34A853]/30 to-transparent" />
     </section>

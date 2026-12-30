@@ -63,9 +63,8 @@ const InnovationSection = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.4 }}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/70 text-xs font-mono uppercase tracking-widest mb-6"
+              className="glass-pill font-mono mb-6"
             >
-              <span className="w-2 h-2 rounded-full bg-[#EA4335] animate-pulse" />
               Strategic Architecture
             </motion.div>
 

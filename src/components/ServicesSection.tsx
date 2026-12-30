@@ -1,11 +1,12 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import { Laptop, Cpu, TrendingUp, Link, Wrench, Palette, Workflow, CheckCircle2, ChevronDown } from "lucide-react";
+import { CheckCircle2, ChevronDown } from "lucide-react";
+import GlassIcon, { type GlassIconName } from "./GlassIcon";
 
-const serviceCategories = [
+const serviceCategories: ServiceCategory[] = [
   {
-    icon: Laptop,
+    icon: "development",
     title: "Development Services",
     color: "text-[#4285F4]",
     bg: "bg-[#4285F4]/10",
@@ -18,7 +19,7 @@ const serviceCategories = [
     ]
   },
   {
-    icon: Cpu,
+    icon: "software",
     title: "Custom Software",
     color: "text-[#34A853]",
     bg: "bg-[#34A853]/10",
@@ -31,7 +32,7 @@ const serviceCategories = [
     ]
   },
   {
-    icon: TrendingUp,
+    icon: "business",
     title: "Business Support",
     color: "text-[#FBBC05]",
     bg: "bg-[#FBBC05]/10",
@@ -43,7 +44,7 @@ const serviceCategories = [
     ]
   },
   {
-    icon: Link,
+    icon: "integration",
     title: "Integration Services",
     color: "text-[#EA4335]",
     bg: "bg-[#EA4335]/10",
@@ -56,7 +57,7 @@ const serviceCategories = [
     ]
   },
   {
-    icon: Wrench,
+    icon: "maintenance",
     title: "Support & Maintenance",
     color: "text-[#4285F4]",
     bg: "bg-[#4285F4]/10",
@@ -68,7 +69,7 @@ const serviceCategories = [
     ]
   },
   {
-    icon: Palette,
+    icon: "design",
     title: "Design & Branding",
     color: "text-[#34A853]",
     bg: "bg-[#34A853]/10",
@@ -80,7 +81,7 @@ const serviceCategories = [
     ]
   },
   {
-    icon: Workflow,
+    icon: "ai",
     title: "AI & Automation",
     color: "text-[#FBBC05]",
     bg: "bg-[#FBBC05]/10",
@@ -93,7 +94,7 @@ const serviceCategories = [
 ];
 
 interface ServiceCategory {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: GlassIconName;
   title: string;
   color: string;
   bg: string;
@@ -138,7 +139,6 @@ const getClayStyle = (colorClass: string) => {
 
 const ServiceCard = ({ category, index }: { category: ServiceCategory; index: number }) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const clay = getClayStyle(category.color);
 
   return (
     <motion.div
@@ -155,17 +155,14 @@ const ServiceCard = ({ category, index }: { category: ServiceCategory; index: nu
     >
       <div className="relative z-10">
         <div className="flex flex-col items-center text-center gap-6">
-          <motion.div 
-            animate={{ 
-              scale: isExpanded ? 1.15 : 1,
-              rotate: isExpanded ? 5 : 0
+          <motion.div
+            animate={{
+              scale: isExpanded ? 1.12 : 1,
+              rotate: isExpanded ? 4 : 0
             }}
-            className={`w-20 h-20 ${clay.bg} ${clay.iconColor} rounded-[2.2rem] flex items-center justify-center transition-transform duration-500`}
-            style={{
-              boxShadow: clay.shadow,
-            }}
+            className="flex items-center justify-center transition-transform duration-500"
           >
-            <category.icon className="w-9 h-9" />
+            <GlassIcon name={category.icon} size={74} />
           </motion.div>
           
           <div className="flex flex-col items-center gap-2">
@@ -233,8 +230,49 @@ const ServiceCard = ({ category, index }: { category: ServiceCategory; index: nu
 };
 
 const ServicesSection = () => {
+  const [allowMotion, setAllowMotion] = useState(true);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setAllowMotion(false);
+    }
+  }, []);
+
   return (
     <section id="services" className="pt-12 md:pt-24 pb-4 sm:pb-6 md:pb-10 bg-[#050505] relative overflow-hidden stitch-grid">
+      {/* Seamlessly blended looping dot-wave background behind heading */}
+      {allowMotion && (
+        <div
+          aria-hidden="true"
+          className="absolute -top-4 inset-x-0 h-[300px] sm:h-[360px] md:h-[460px] pointer-events-none select-none overflow-hidden z-0"
+          style={{
+            maskImage:
+              "radial-gradient(ellipse 76% 74% at 50% 48%, #000 42%, rgba(0,0,0,0.6) 72%, transparent 98%)",
+            WebkitMaskImage:
+              "radial-gradient(ellipse 76% 74% at 50% 48%, #000 42%, rgba(0,0,0,0.6) 72%, transparent 98%)",
+          }}
+        >
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            disablePictureInPicture
+            tabIndex={-1}
+            preload="metadata"
+            className="w-full h-full object-cover object-center opacity-65 md:opacity-90 contrast-150 md:contrast-[1.65] brightness-95 mix-blend-screen pointer-events-none"
+          >
+            <source src="/services-bg-loop.mp4" type="video/mp4" />
+          </video>
+
+          {/* Smooth 4-sided edge fades (extra soft on mobile, crisper on desktop) */}
+          <div className="absolute top-0 inset-x-0 h-24 sm:h-20 md:h-16 bg-gradient-to-b from-[#050505] via-[#050505]/80 to-transparent pointer-events-none" />
+          <div className="absolute bottom-0 inset-x-0 h-24 sm:h-20 md:h-16 bg-gradient-to-t from-[#050505] via-[#050505]/80 to-transparent pointer-events-none" />
+          <div className="absolute left-0 inset-y-0 w-16 sm:w-20 md:w-20 bg-gradient-to-r from-[#050505] via-[#050505]/70 to-transparent pointer-events-none" />
+          <div className="absolute right-0 inset-y-0 w-16 sm:w-20 md:w-20 bg-gradient-to-l from-[#050505] via-[#050505]/70 to-transparent pointer-events-none" />
+        </div>
+      )}
+
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[1000px] bg-[#4285F4]/5 blur-[150px] rounded-full pointer-events-none" />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 relative z-10">
@@ -248,7 +286,7 @@ const ServicesSection = () => {
           <h2 className="font-display font-bold text-responsive-h2 text-white mt-2 md:mt-4 tracking-tighter">
             Elevate Your <span className="text-gradient-google">Business</span> with Ooma.
           </h2>
-          <p className="text-responsive-body text-white/50 max-w-2xl mx-auto mt-3 md:mt-6">
+          <p className="text-responsive-body text-white/75 max-w-2xl mx-auto mt-3 md:mt-6 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
             Hover or click to explore our specialized engineering services.
           </p>
         </motion.div>

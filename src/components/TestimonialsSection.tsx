@@ -155,7 +155,7 @@ const TestimonialsSection = () => {
           transition={{ duration: 0.45 }}
           className="text-center mb-8 md:mb-20 px-6 md:px-12"
         >
-          <span className="badge-google !bg-[#FBBC05]/10 !text-[#FBBC05] !border-[#FBBC05]/20 mb-3 md:mb-6 inline-block">
+          <span className="glass-pill mb-3 md:mb-6">
             Testimonials
           </span>
           <h2 className="font-display font-bold text-responsive-h2 text-white mt-2 md:mt-4 tracking-tighter">

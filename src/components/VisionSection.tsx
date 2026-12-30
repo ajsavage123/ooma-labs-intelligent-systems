@@ -1,12 +1,16 @@
 import { motion, useInView } from "framer-motion";
 import { useRef } from "react";
-import { Globe, Users, Activity, Rocket } from "lucide-react";
+import GlassIcon, { type GlassIconName } from "./GlassIcon";
 
-const sectors = [
-  { icon: Globe, label: "Global Impact", desc: "Scaling solutions far beyond local constraints.", color: "text-[#4285F4]" },
-  { icon: Users, label: "Human Centric", desc: "Technology designed for real-world field practitioners.", color: "text-[#EA4335]" },
-  { icon: Activity, label: "Informed Response", desc: "Data-driven decisions during critical operations.", color: "text-[#FBBC05]" },
-  { icon: Rocket, label: "Infinite Innovation", desc: "A continuous flow of purposeful tech builds.", color: "text-[#34A853]" }
+const sectors: {
+  icon: GlassIconName;
+  label: string;
+  desc: string;
+}[] = [
+  { icon: "global", label: "Global Impact", desc: "Scaling solutions far beyond local constraints." },
+  { icon: "human", label: "Human Centric", desc: "Technology designed for real-world field practitioners." },
+  { icon: "response", label: "Informed Response", desc: "Data-driven decisions during critical operations." },
+  { icon: "innovation", label: "Infinite Innovation", desc: "A continuous flow of purposeful tech builds." }
 ];
 
 const VisionSection = () => {
@@ -25,7 +29,7 @@ const VisionSection = () => {
               animate={isInView ? { opacity: 1, x: 0 } : {}}
               className="mb-8"
             >
-              <span className="badge-google !bg-[#FBBC05]/10 !text-[#FBBC05] !border-[#FBBC05]/20">
+              <span className="glass-pill">
                 Our Vision
               </span>
             </motion.div>
@@ -63,8 +67,8 @@ const VisionSection = () => {
                  transition={{ delay: 0.3 + i * 0.1 }}
                  className="bg-[#050505] p-6 md:p-10 rounded-[2rem] md:rounded-[2.5rem] border border-white/10 flex flex-col items-center text-center group hover:scale-105 hover:border-white/20 transition-all duration-500"
                >
-                 <div className="w-12 h-12 md:w-14 md:h-14 bg-white/5 rounded-2xl flex items-center justify-center mb-4 md:mb-6 group-hover:bg-white/10 transition-colors">
-                    <sector.icon className={`w-6 h-6 md:w-7 md:h-7 ${sector.color} transition-colors`} />
+                 <div className="mb-4 md:mb-6 group-hover:scale-110 transition-transform duration-300">
+                    <GlassIcon name={sector.icon} size={64} />
                  </div>
                  <h3 className="text-lg md:text-xl font-bold text-white mb-2 md:mb-3 font-display">{sector.label}</h3>
                  <p className="text-white/60 text-xs md:text-sm leading-relaxed">{sector.desc}</p>
