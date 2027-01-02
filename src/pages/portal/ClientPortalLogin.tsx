@@ -450,10 +450,10 @@ export const ClientPortalLogin: React.FC = () => {
 
   return (
     <div
-      className="min-h-[100dvh] bg-[#000000] text-white font-sans flex flex-col selection:bg-[#059669] selection:text-white relative overflow-x-hidden"
+      className="min-h-[100dvh] bg-[#000000] text-white font-sans flex flex-col selection:bg-indigo-500 selection:text-white relative overflow-x-hidden"
       style={{
         backgroundImage:
-          "radial-gradient(circle at 50% 12%, rgba(16, 185, 129, 0.13) 0%, rgba(0, 0, 0, 0) 60%), radial-gradient(circle at 20% 80%, rgba(16, 185, 129, 0.05) 0%, rgba(0, 0, 0, 0) 50%)",
+          "radial-gradient(circle at 50% 12%, rgba(99, 102, 241, 0.14) 0%, rgba(0, 0, 0, 0) 60%), radial-gradient(circle at 20% 80%, rgba(79, 70, 229, 0.06) 0%, rgba(0, 0, 0, 0) 50%)",
       }}
     >
       {/* Top Header */}
@@ -462,7 +462,7 @@ export const ClientPortalLogin: React.FC = () => {
 
         <Link
           to="/"
-          className="text-xs text-emerald-400/65 hover:text-white flex items-center gap-1.5 transition-colors font-medium shrink-0"
+          className="text-xs text-zinc-400 hover:text-white flex items-center gap-1.5 transition-colors font-medium shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span className="hidden min-[360px]:inline">Back to Site</span>
@@ -497,7 +497,7 @@ export const ClientPortalLogin: React.FC = () => {
                       duration: 0.28,
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    className="w-auto h-[96px] min-[380px]:h-[116px] sm:h-auto sm:max-w-[380px] drop-shadow-[0_14px_26px_rgba(16,185,129,0.22)] object-contain select-none will-change-transform"
+                    className="w-auto h-[96px] min-[380px]:h-[116px] sm:h-auto sm:max-w-[380px] drop-shadow-[0_14px_26px_rgba(99,102,241,0.22)] object-contain select-none will-change-transform"
                   />
                 );
               })()}
@@ -507,18 +507,18 @@ export const ClientPortalLogin: React.FC = () => {
           {/* Main Glowing Neon Glass Card */}
           <div className="neon-glass-card p-4 min-[380px]:p-5 sm:p-7 space-y-3 sm:space-y-4 relative z-20">
             {/* Ambient 3D Glowing Purple Orbs (Sampled from Reference Image) */}
-            <div className="absolute top-20 -left-2 sm:-left-3.5 w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-[#059669] to-[#047857] shadow-[0_0_12px_rgba(16,185,129,0.35)] pointer-events-none" />
-            <div className="absolute top-28 -right-1.5 sm:-right-3 w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full bg-gradient-to-br from-[#10b981] to-[#047857] shadow-[0_0_10px_rgba(16,185,129,0.35)] pointer-events-none" />
-            <div className="absolute top-44 -right-1 sm:-right-1.5 w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 rounded-full bg-gradient-to-br from-[#059669] to-[#10b981] shadow-[0_0_8px_rgba(16,185,129,0.3)] pointer-events-none" />
+            <div className="absolute top-20 -left-2 sm:-left-3.5 w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-[0_0_12px_rgba(99,102,241,0.35)] pointer-events-none" />
+            <div className="absolute top-28 -right-1.5 sm:-right-3 w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-[0_0_10px_rgba(99,102,241,0.35)] pointer-events-none" />
+            <div className="absolute top-44 -right-1 sm:-right-1.5 w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 rounded-full bg-gradient-to-br from-[#4f46e5] to-[#6366f1] shadow-[0_0_8px_rgba(99,102,241,0.28)] pointer-events-none" />
 
             {/* Mode Switcher Tabs */}
-            <div className="flex items-center justify-center p-1 bg-white/[0.04] border border-emerald-500/20 rounded-full text-xs font-semibold text-emerald-400/65">
+            <div className="flex items-center justify-center p-1 bg-white/[0.04] border border-white/10 rounded-full text-xs font-semibold text-zinc-400">
               <button
                 type="button"
                 onClick={() => setAuthMode("signin")}
                 className={`flex-1 py-2.5 px-3 rounded-full transition-all cursor-pointer min-h-[38px] ${
                   authMode === "signin" || authMode === "magic"
-                    ? "bg-gradient-to-r from-[#059669] to-[#10b981] text-white font-bold shadow-[0_2px_10px_rgba(16,185,129,0.28)]"
+                    ? "bg-gradient-to-r from-[#4f46e5] to-[#6366f1] text-white font-bold shadow-[0_2px_10px_rgba(79,70,229,0.35)]"
                     : "hover:text-white"
                 }`}
               >
@@ -529,7 +529,7 @@ export const ClientPortalLogin: React.FC = () => {
                 onClick={() => setAuthMode("signup")}
                 className={`flex-1 py-1.5 px-3 rounded-full transition-all cursor-pointer ${
                   authMode === "signup"
-                    ? "bg-gradient-to-r from-[#059669] to-[#10b981] text-white font-bold shadow-[0_2px_10px_rgba(16,185,129,0.28)]"
+                    ? "bg-gradient-to-r from-[#4f46e5] to-[#6366f1] text-white font-bold shadow-[0_2px_10px_rgba(79,70,229,0.35)]"
                     : "hover:text-white"
                 }`}
               >
@@ -544,7 +544,7 @@ export const ClientPortalLogin: React.FC = () => {
                   <h1 className="text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
                     Welcome Back!
                   </h1>
-                  <p className="text-xs text-emerald-400/65 mt-1 leading-snug">
+                  <p className="text-xs text-zinc-400 mt-1 leading-snug">
                     Welcome back, we missed you
                   </p>
                 </>
@@ -553,11 +553,11 @@ export const ClientPortalLogin: React.FC = () => {
                 <>
                   <h1 className="text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     Get Started{" "}
-                    <span className="bg-gradient-to-r from-[#059669] via-[#10b981] to-[#047857] bg-clip-text text-transparent">
+                    <span className="bg-gradient-to-r from-white via-indigo-200 to-indigo-400 bg-clip-text text-transparent">
                       Free
                     </span>
                   </h1>
-                  <p className="text-xs text-emerald-400/65 mt-1 leading-snug">
+                  <p className="text-xs text-zinc-400 mt-1 leading-snug">
                     Free Forever. No Credit Card Needed.
                   </p>
                 </>
@@ -566,11 +566,11 @@ export const ClientPortalLogin: React.FC = () => {
                 <>
                   <h1 className="text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     Passwordless{" "}
-                    <span className="bg-gradient-to-r from-[#059669] to-[#047857] bg-clip-text text-transparent">
+                    <span className="bg-gradient-to-r from-indigo-400 to-indigo-600 bg-clip-text text-transparent">
                       Login
                     </span>
                   </h1>
-                  <p className="text-xs text-emerald-400/65 mt-1 leading-snug">
+                  <p className="text-xs text-zinc-400 mt-1 leading-snug">
                     Instant secure magic link to your work inbox
                   </p>
                 </>
@@ -579,11 +579,11 @@ export const ClientPortalLogin: React.FC = () => {
                 <>
                   <h1 className="text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     Set New{" "}
-                    <span className="bg-gradient-to-r from-[#059669] to-[#047857] bg-clip-text text-transparent">
+                    <span className="bg-gradient-to-r from-indigo-400 to-indigo-600 bg-clip-text text-transparent">
                       Password
                     </span>
                   </h1>
-                  <p className="text-xs text-emerald-400/65 mt-1 leading-snug">
+                  <p className="text-xs text-zinc-400 mt-1 leading-snug">
                     Choose a strong 12+ character password for your portal account
                   </p>
                 </>
@@ -609,11 +609,11 @@ export const ClientPortalLogin: React.FC = () => {
                     type="button"
                     onClick={handleResendVerification}
                     disabled={isResendingVerification}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#10b981] hover:text-[#059669] underline underline-offset-4 transition-colors disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-white underline underline-offset-4 transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {isResendingVerification ? (
                       <span className="flex items-center gap-1.5">
-                        <span className="w-3 h-3 border-2 border-green-400/30 border-t-green-400 rounded-full animate-spin" />
+                        <span className="w-3 h-3 border-2 border-white/20 border-t-green-400 rounded-full animate-spin" />
                         Sending verification email...
                       </span>
                     ) : (
@@ -626,8 +626,8 @@ export const ClientPortalLogin: React.FC = () => {
 
             {/* Referral Invitation Banner */}
             {pendingRefCode && (
-              <div className="p-3 bg-green-900/30 border border-green-500/30 rounded-2xl flex items-start gap-2.5 text-xs text-green-400">
-                <Award className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
+              <div className="p-3 bg-green-900/30 border border-green-500/30 rounded-2xl flex items-start gap-2.5 text-xs text-zinc-200">
+                <Award className="w-4 h-4 text-indigo-300 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-white flex items-center gap-1.5 flex-wrap">
                     <span>Referral Invitation</span>
@@ -635,7 +635,7 @@ export const ClientPortalLogin: React.FC = () => {
                       {pendingRefCode}
                     </code>
                   </div>
-                  <p className="text-[11px] text-emerald-400/70 mt-1 leading-snug">
+                  <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
                     Create your account to get started with your project workspace.
                   </p>
                 </div>
@@ -647,7 +647,7 @@ export const ClientPortalLogin: React.FC = () => {
               <div className="p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl flex items-center justify-between text-xs text-emerald-200">
                 <div>
                   <span className="font-semibold text-white">Signed in as {clientUser.name}</span>
-                  <div className="text-[11px] text-emerald-400/65">{clientUser.email}</div>
+                  <div className="text-[11px] text-zinc-400">{clientUser.email}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Link
@@ -671,11 +671,11 @@ export const ClientPortalLogin: React.FC = () => {
                 {/* Email */}
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-white mb-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#10b981]" />
+                    <Mail className="w-3.5 h-3.5 text-indigo-300" />
                     <span>Email</span>
                   </div>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#10b981] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-indigo-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <Input
                       id="signin-email"
                       name="signin_email"
@@ -684,7 +684,7 @@ export const ClientPortalLogin: React.FC = () => {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@company.com"
                       autoComplete="email"
-                      className="neon-input h-12 pl-10 pr-4 text-xs font-medium placeholder:text-green-300/40"
+                      className="neon-input h-12 pl-10 pr-4 text-xs font-medium placeholder:text-zinc-500"
                       required
                     />
                   </div>
@@ -694,12 +694,12 @@ export const ClientPortalLogin: React.FC = () => {
                 <div>
                   <div className="flex items-center justify-between text-xs font-semibold text-white mb-1.5">
                     <div className="flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-[#10b981]" />
+                      <Key className="w-3.5 h-3.5 text-indigo-300" />
                       <span>Password</span>
                     </div>
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#10b981] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-indigo-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <Input
                       id="signin-password"
                       name="signin_password"
@@ -708,10 +708,10 @@ export const ClientPortalLogin: React.FC = () => {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
                       autoComplete="current-password"
-                      className="neon-input h-11 sm:h-12 pl-10 pr-12 text-xs font-medium placeholder:text-green-300/40 tracking-widest"
+                      className="neon-input h-11 sm:h-12 pl-10 pr-12 text-xs font-medium placeholder:text-zinc-500 tracking-widest"
                       required
                     />
-                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center text-[#10b981]">
+                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center text-indigo-300">
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
@@ -726,13 +726,13 @@ export const ClientPortalLogin: React.FC = () => {
                   <div className="flex items-center justify-between pt-1 sm:pt-1.5">
                     <label
                       htmlFor="signin-remember-me"
-                      className="flex items-center gap-1.5 cursor-pointer text-[11px] text-emerald-400/65 select-none"
+                      className="flex items-center gap-1.5 cursor-pointer text-[11px] text-zinc-400 select-none"
                     >
                       <Checkbox
                         id="signin-remember-me"
                         checked={rememberMe}
                         onCheckedChange={(checked) => setRememberMe(Boolean(checked))}
-                        className="rounded border-green-400/40 data-[state=checked]:bg-[#10b981] data-[state=checked]:border-[#10b981] "
+                        className="rounded border-white/20 data-[state=checked]:bg-indigo-500 data-[state=checked]:border-indigo-500 "
                       />
                       <span>Remember me</span>
                     </label>
@@ -743,7 +743,7 @@ export const ClientPortalLogin: React.FC = () => {
                         setForgotEmail(email);
                         setShowForgotModal(true);
                       }}
-                      className="text-xs text-green-300/80 hover:text-white transition-colors cursor-pointer"
+                      className="text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
                     >
                       Forgot Password?
                     </button>
@@ -774,11 +774,11 @@ export const ClientPortalLogin: React.FC = () => {
                 {/* Email Address */}
                 <div>
                   <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-white mb-1 sm:mb-1.5">
-                    <Mail className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#10b981]" />
+                    <Mail className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-indigo-300" />
                     <span>Email</span>
                   </div>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#10b981] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-indigo-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <Input
                       id="signup-email"
                       name="signup_email"
@@ -787,7 +787,7 @@ export const ClientPortalLogin: React.FC = () => {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@company.com"
                       autoComplete="email"
-                      className="neon-input h-10 sm:h-11 pl-10 pr-4 text-xs font-medium placeholder:text-green-300/40"
+                      className="neon-input h-10 sm:h-11 pl-10 pr-4 text-xs font-medium placeholder:text-zinc-500"
                       required
                     />
                   </div>
@@ -797,11 +797,11 @@ export const ClientPortalLogin: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                   <div>
                     <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-white mb-1 sm:mb-1.5">
-                      <User className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#10b981]" />
+                      <User className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-indigo-300" />
                       <span>Name</span>
                     </div>
                     <div className="relative">
-                      <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#10b981] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <Input
                         id="signup-fullname"
                         name="signup_fullname"
@@ -810,7 +810,7 @@ export const ClientPortalLogin: React.FC = () => {
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Your name"
                         autoComplete="name"
-                        className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-2 sm:pr-3 text-xs font-medium placeholder:text-green-300/40"
+                        className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-2 sm:pr-3 text-xs font-medium placeholder:text-zinc-500"
                         required
                       />
                     </div>
@@ -818,11 +818,11 @@ export const ClientPortalLogin: React.FC = () => {
 
                   <div>
                     <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-white mb-1 sm:mb-1.5">
-                      <Building className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#10b981]" />
+                      <Building className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-indigo-300" />
                       <span>Business</span>
                     </div>
                     <div className="relative">
-                      <Building className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#10b981] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Building className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <Input
                         id="signup-company"
                         name="signup_company"
@@ -831,7 +831,7 @@ export const ClientPortalLogin: React.FC = () => {
                         onChange={(e) => setCompanyName(e.target.value)}
                         placeholder="Company"
                         autoComplete="organization"
-                        className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-2 sm:pr-3 text-xs font-medium placeholder:text-green-300/40"
+                        className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-2 sm:pr-3 text-xs font-medium placeholder:text-zinc-500"
                         required
                       />
                     </div>
@@ -841,11 +841,11 @@ export const ClientPortalLogin: React.FC = () => {
                 {/* Phone (Optional) */}
                 <div>
                   <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-white mb-1 sm:mb-1.5">
-                    <Phone className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#10b981]" />
-                    <span>Phone <span className="text-green-300/50 font-normal">(optional)</span></span>
+                    <Phone className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-indigo-300" />
+                    <span>Phone <span className="text-zinc-500 font-normal">(optional)</span></span>
                   </div>
                   <div className="relative">
-                    <Phone className="w-4 h-4 text-[#10b981] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Phone className="w-4 h-4 text-indigo-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <Input
                       id="signup-phone"
                       name="signup_phone"
@@ -854,7 +854,7 @@ export const ClientPortalLogin: React.FC = () => {
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 98000 00000"
                       autoComplete="tel"
-                      className="neon-input h-10 sm:h-11 pl-10 pr-3 text-xs font-medium placeholder:text-green-300/40"
+                      className="neon-input h-10 sm:h-11 pl-10 pr-3 text-xs font-medium placeholder:text-zinc-500"
                     />
                   </div>
                 </div>
@@ -864,7 +864,7 @@ export const ClientPortalLogin: React.FC = () => {
                   <div>
                     <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-white mb-1 sm:mb-1.5">
                       <div className="flex items-center gap-1.5">
-                        <Key className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#10b981]" />
+                        <Key className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-indigo-300" />
                         <span>Password</span>
                       </div>
                       {validateStrongPassword(signUpPassword).valid ? (
@@ -874,7 +874,7 @@ export const ClientPortalLogin: React.FC = () => {
                       ) : null}
                     </div>
                     <div className="relative">
-                      <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#10b981] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <Input
                         id="signup-password"
                         name="signup_password"
@@ -883,10 +883,10 @@ export const ClientPortalLogin: React.FC = () => {
                         onChange={(e) => setSignUpPassword(e.target.value)}
                         placeholder="Min. 12 characters"
                         autoComplete="new-password"
-                        className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-9 text-xs font-medium placeholder:text-green-300/40 tracking-widest"
+                        className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-9 text-xs font-medium placeholder:text-zinc-500 tracking-widest"
                         required
                       />
-                      <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center text-[#10b981]">
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center text-indigo-300">
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
@@ -901,11 +901,11 @@ export const ClientPortalLogin: React.FC = () => {
 
                   <div>
                     <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-white mb-1 sm:mb-1.5">
-                      <Lock className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#10b981]" />
+                      <Lock className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-indigo-300" />
                       <span>Confirm</span>
                     </div>
                     <div className="relative">
-                      <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#10b981] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <Input
                         id="signup-confirm-password"
                         name="signup_confirm_password"
@@ -914,10 +914,10 @@ export const ClientPortalLogin: React.FC = () => {
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="••••••"
                         autoComplete="new-password"
-                        className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-9 text-xs font-medium placeholder:text-green-300/40 tracking-widest"
+                        className="neon-input h-10 sm:h-11 pl-8 sm:pl-10 pr-9 text-xs font-medium placeholder:text-zinc-500 tracking-widest"
                         required
                       />
-                      <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center text-[#10b981]">
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center text-indigo-300">
                         <button
                           type="button"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
@@ -932,22 +932,22 @@ export const ClientPortalLogin: React.FC = () => {
                 </div>
 
                 {/* Terms Checkbox */}
-                <div className="flex items-start gap-2 pt-0.5 text-xs text-emerald-400/65">
+                <div className="flex items-start gap-2 pt-0.5 text-xs text-zinc-400">
                   <input
                     type="checkbox"
                     id="agreeTermsPortalSignUp"
                     checked={agreedTerms}
                     onChange={(e) => setAgreedTerms(e.target.checked)}
-                    className="mt-0.5 rounded border-green-400/30 bg-[#1A1433] text-[#10b981] focus:ring-[#10b981] cursor-pointer shrink-0"
+                    className="mt-0.5 rounded border-white/20 bg-white/5 text-indigo-300 focus:ring-indigo-500 cursor-pointer shrink-0"
                     required
                   />
                   <label htmlFor="agreeTermsPortalSignUp" className="cursor-pointer leading-tight text-[10px] sm:text-[11px]">
                     I agree to{" "}
-                    <Link to="/terms-of-service" target="_blank" className="text-[#10b981] hover:underline">
+                    <Link to="/terms-of-service" target="_blank" className="text-indigo-300 hover:underline">
                       Terms
                     </Link>{" "}
                     &{" "}
-                    <Link to="/privacy-policy" target="_blank" className="text-[#10b981] hover:underline">
+                    <Link to="/privacy-policy" target="_blank" className="text-indigo-300 hover:underline">
                       Privacy Policy
                     </Link>
                   </label>
@@ -976,11 +976,11 @@ export const ClientPortalLogin: React.FC = () => {
               <form onSubmit={handleMagicLink} className="space-y-3 sm:space-y-4">
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-white mb-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#10b981]" />
+                    <Mail className="w-3.5 h-3.5 text-indigo-300" />
                     <span>Email Address</span>
                   </div>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#10b981] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-indigo-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <Input
                       id="magic-email"
                       name="magic_email"
@@ -989,7 +989,7 @@ export const ClientPortalLogin: React.FC = () => {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@company.com"
                       autoComplete="email"
-                      className="neon-input h-11 sm:h-12 pl-10 pr-4 text-xs font-medium placeholder:text-green-300/40"
+                      className="neon-input h-11 sm:h-12 pl-10 pr-4 text-xs font-medium placeholder:text-zinc-500"
                       required
                     />
                   </div>
@@ -1019,11 +1019,11 @@ export const ClientPortalLogin: React.FC = () => {
                   )}
                 </button>
 
-                <div className="text-center text-xs text-emerald-400/65 pt-1">
+                <div className="text-center text-xs text-zinc-400 pt-1">
                   <button
                     type="button"
                     onClick={() => setAuthMode("signin")}
-                    className="text-emerald-400/65 hover:text-white transition-colors cursor-pointer"
+                    className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   >
                     ← Back to standard password login
                   </button>
@@ -1037,7 +1037,7 @@ export const ClientPortalLogin: React.FC = () => {
                 <div>
                   <div className="flex items-center justify-between text-xs font-semibold text-white mb-1.5">
                     <div className="flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-[#10b981]" />
+                      <Key className="w-3.5 h-3.5 text-indigo-300" />
                       <span>New Password</span>
                     </div>
                     {validateStrongPassword(newPassword).valid ? (
@@ -1047,7 +1047,7 @@ export const ClientPortalLogin: React.FC = () => {
                     ) : null}
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#10b981] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-indigo-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <Input
                       id="recovery-new-password"
                       type={showPassword ? "text" : "password"}
@@ -1055,13 +1055,13 @@ export const ClientPortalLogin: React.FC = () => {
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Min. 12 characters"
                       autoComplete="new-password"
-                      className="neon-input h-10 sm:h-11 pl-10 pr-10 text-xs font-medium placeholder:text-green-300/40 tracking-widest"
+                      className="neon-input h-10 sm:h-11 pl-10 pr-10 text-xs font-medium placeholder:text-zinc-500 tracking-widest"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#10b981] hover:text-white cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-indigo-300 hover:text-white cursor-pointer"
                       aria-label={showPassword ? "Hide password" : "Show password"}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1071,11 +1071,11 @@ export const ClientPortalLogin: React.FC = () => {
 
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-white mb-1.5">
-                    <Lock className="w-3.5 h-3.5 text-[#10b981]" />
+                    <Lock className="w-3.5 h-3.5 text-indigo-300" />
                     <span>Confirm New Password</span>
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#10b981] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-indigo-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <Input
                       id="recovery-confirm-password"
                       type={showConfirmPassword ? "text" : "password"}
@@ -1083,13 +1083,13 @@ export const ClientPortalLogin: React.FC = () => {
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
                       placeholder="Re-enter password"
                       autoComplete="new-password"
-                      className="neon-input h-10 sm:h-11 pl-10 pr-10 text-xs font-medium placeholder:text-green-300/40 tracking-widest"
+                      className="neon-input h-10 sm:h-11 pl-10 pr-10 text-xs font-medium placeholder:text-zinc-500 tracking-widest"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#10b981] hover:text-white cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-indigo-300 hover:text-white cursor-pointer"
                       aria-label={showConfirmPassword ? "Hide password" : "Show password"}
                     >
                       {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1119,10 +1119,10 @@ export const ClientPortalLogin: React.FC = () => {
             {/* Divider - compact on mobile */}
             <div className="relative my-2 sm:my-3">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-emerald-500/20" />
+                <div className="w-full border-t border-white/10" />
               </div>
               <div className="relative flex justify-center text-[11px]">
-                <span className="bg-[#120B24] px-3 text-green-400/60 font-medium">
+                <span className="bg-[#0e0e12] px-3 text-zinc-500 font-medium">
                   Or continue with
                 </span>
               </div>
@@ -1143,12 +1143,12 @@ export const ClientPortalLogin: React.FC = () => {
 
             {/* Magic Link Switcher for Sign In mode */}
             {authMode === "signin" && (
-              <div className="pt-1 text-center text-xs text-green-400/60 flex items-center justify-center gap-1.5">
+              <div className="pt-1 text-center text-xs text-zinc-500 flex items-center justify-center gap-1.5">
                 <span>Want to sign in without password?</span>
                 <button
                   type="button"
                   onClick={() => setAuthMode("magic")}
-                  className="text-[#10b981] hover:underline font-semibold cursor-pointer"
+                  className="text-indigo-300 hover:underline font-semibold cursor-pointer"
                 >
                   Use Magic Link →
                 </button>
@@ -1157,12 +1157,12 @@ export const ClientPortalLogin: React.FC = () => {
 
             {/* Already have an account link for Sign Up mode */}
             {authMode === "signup" && (
-              <div className="text-center text-xs text-emerald-400/65 pt-1">
+              <div className="text-center text-xs text-zinc-400 pt-1">
                 Already have an account?{" "}
                 <button
                   type="button"
                   onClick={() => setAuthMode("signin")}
-                  className="text-[#10b981] hover:underline font-semibold cursor-pointer"
+                  className="text-indigo-300 hover:underline font-semibold cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -1170,8 +1170,8 @@ export const ClientPortalLogin: React.FC = () => {
             )}
 
             {/* Security Notice - hidden on small mobile to save space */}
-            <div className="pt-1 text-center text-[11px] text-green-300/50 flex items-center justify-center gap-1.5">
-              <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-green-400/60" />
+            <div className="pt-1 text-center text-[11px] text-zinc-500 flex items-center justify-center gap-1.5">
+              <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-500" />
               <span>256-Bit SSL Encrypted Project Dashboard</span>
             </div>
           </div>
@@ -1190,20 +1190,20 @@ export const ClientPortalLogin: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setProviderDisabledModal(null)}
-                className="text-[#10b981] hover:text-white text-xs cursor-pointer"
+                className="text-indigo-300 hover:text-white text-xs cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <p className="text-xs text-emerald-400/70 leading-relaxed">
+            <p className="text-xs text-zinc-400 leading-relaxed">
               Single Sign-On via {providerDisabledModal.provider === "google" ? "Google" : "Facebook"}{" "}
               requires OAuth credentials to be configured in your Supabase Authentication settings.
             </p>
 
-            <div className="p-3 bg-white/[0.04] border border-emerald-500/20 rounded-2xl text-xs text-green-400 space-y-1">
+            <div className="p-3 bg-white/[0.04] border border-white/10 rounded-2xl text-xs text-zinc-200 space-y-1">
               <span className="font-bold block text-white">Recommended Sign-In:</span>
-              <span className="text-[11px] text-emerald-400/70">
+              <span className="text-[11px] text-zinc-400">
                 Please register or sign in with your work email and password above, or use the passwordless
                 Magic Link option for instant access.
               </span>
@@ -1228,26 +1228,26 @@ export const ClientPortalLogin: React.FC = () => {
           <div className="w-full max-w-[calc(100vw-1.5rem)] sm:max-w-sm neon-glass-card p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <Key className="w-4 h-4 text-[#10b981]" />
+                <Key className="w-4 h-4 text-indigo-300" />
                 Reset Password
               </h2>
               <button
                 type="button"
                 onClick={() => setShowForgotModal(false)}
-                className="text-[#10b981] hover:text-white text-xs cursor-pointer"
+                className="text-indigo-300 hover:text-white text-xs cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <p className="text-xs text-emerald-400/65">
+            <p className="text-xs text-zinc-400">
               Enter your registered work email and we will send you secure password reset instructions.
             </p>
 
             <form onSubmit={handleForgotPassword} className="space-y-3">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white mb-1.5">
-                  <Mail className="w-3.5 h-3.5 text-[#10b981]" />
+                  <Mail className="w-3.5 h-3.5 text-indigo-300" />
                   <span>Email Address</span>
                 </div>
                 <Input
@@ -1258,7 +1258,7 @@ export const ClientPortalLogin: React.FC = () => {
                   onChange={(e) => setForgotEmail(e.target.value)}
                   placeholder="name@company.com"
                   autoComplete="email"
-                  className="neon-input h-11 pl-3 text-xs font-medium placeholder:text-green-300/40"
+                  className="neon-input h-11 pl-3 text-xs font-medium placeholder:text-zinc-500"
                   required
                 />
               </div>
@@ -1267,7 +1267,7 @@ export const ClientPortalLogin: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowForgotModal(false)}
-                  className="flex-1 h-11 rounded-full bg-white/[0.05] border border-emerald-500/20 text-green-400 hover:text-white text-xs font-semibold cursor-pointer transition-all"
+                  className="flex-1 h-11 rounded-full bg-white/[0.05] border border-white/10 text-zinc-200 hover:text-white text-xs font-semibold cursor-pointer transition-all"
                 >
                   Cancel
                 </button>
@@ -1285,7 +1285,7 @@ export const ClientPortalLogin: React.FC = () => {
       )}
 
       {/* Footer - compact/hidden feel on very small screens to save space */}
-      <footer className="shrink-0 px-3 py-2 sm:p-5 text-center text-xs text-green-300/40 border-t border-white/5 relative z-20 leading-tight">
+      <footer className="shrink-0 px-3 py-2 sm:p-5 text-center text-xs text-zinc-500 border-t border-white/5 relative z-20 leading-tight">
         © {new Date().getFullYear()} Ooma Labs. All rights reserved.
       </footer>
     </div>

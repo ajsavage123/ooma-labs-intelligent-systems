@@ -117,15 +117,17 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
 
   if (useGis) {
     return (
-      <div className="relative w-full flex flex-col items-center justify-center min-h-[44px]">
+      <div className="relative w-full flex items-center justify-center min-h-[44px]">
         <div
-          ref={containerRef}
-          className={`w-full flex justify-center transition-opacity ${
-            disabled || loading ? "opacity-50 pointer-events-none" : "opacity-100"
-          }`}
-        />
+          className={`rounded-full overflow-hidden bg-[#131314] border border-white/15 shadow-[0_6px_18px_rgba(0,0,0,0.45)] flex items-center justify-center transition-opacity ${
+            gisReady ? "" : "hidden"
+          } ${disabled || loading ? "opacity-50 pointer-events-none" : "opacity-100"}`}
+          style={{ colorScheme: "light", lineHeight: 0 }}
+        >
+          <div ref={containerRef} className="flex justify-center" />
+        </div>
         {!gisReady && (
-          <div className="neon-oauth-tile w-full h-11 sm:h-12 flex items-center justify-center gap-2.5 text-xs font-semibold text-white/70">
+          <div className="neon-oauth-tile w-full h-11 sm:h-12 flex items-center justify-center gap-2.5 text-xs font-semibold text-zinc-300 rounded-full">
             <span>Loading Google Sign-In...</span>
           </div>
         )}
