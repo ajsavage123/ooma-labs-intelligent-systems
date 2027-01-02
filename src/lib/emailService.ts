@@ -13,7 +13,7 @@ export interface SendEmailOptions {
 }
 
 /**
- * Dispatches a transactional email through the server-side `/api/send-email` Vercel function.
+ * Dispatches a transactional email through the server-side `/api/send-email` Cloudflare Worker route.
  * Never throws so UI workflows continue cleanly even if offline or daily free-tier quota is reached.
  */
 export async function sendTransactionalEmail(

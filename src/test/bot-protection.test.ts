@@ -140,28 +140,24 @@ describe("Anti-Bot & SEO-Safe Protection", () => {
     expect(robotsTxt).toContain("User-agent: Bytespider\nDisallow: /");
   });
 
-  it("configures Vercel security headers and private route noindex without blocking public pages", () => {
-    const vercelPath = path.resolve(process.cwd(), "vercel.json");
-    const config = JSON.parse(fs.readFileSync(vercelPath, "utf8"));
+  it("configures Cloudflare security headers and private route noindex without blocking public pages", () => {
+    const headersPath = path.resolve(process.cwd(), "public/_headers");
+    const headersTxt = fs.readFileSync(headersPath, "utf8").replace(/\r\n/g, "\n");
+    const sections = headersTxt.split(/\n\n+/).map((block) => block.trim()).filter(Boolean);
 
-    expect(Array.isArray(config.headers)).toBe(true);
-    const portalHeader = config.headers.find(
-      (rule: { source: string }) => rule.source === "/portal(.*)"
-    );
-    expect(portalHeader).toBeDefined();
-    expect(portalHeader.headers).toContainEqual({
-      key: "X-Robots-Tag",
-      value: "noindex, nofollow, noarchive",
-    });
+    const globalSection = sections.find((s) => s.startsWith("/*\n"));
+    expect(globalSection).toBeDefined();
+    expect(globalSection).toContain("Content-Security-Policy:");
+    expect(globalSection).toContain("Cross-Origin-Opener-Policy: same-origin-allow-popups");
+    expect(globalSection?.toLowerCase()).not.toContain("x-robots-tag");
 
-    const globalHeader = config.headers.find(
-      (rule: { source: string }) => rule.source === "/(.*)"
-    );
-    expect(globalHeader).toBeDefined();
-    expect(
-      globalHeader.headers.some(
-        (h: { key: string }) => h.key.toLowerCase() === "x-robots-tag"
-      )
-    ).toBe(false);
+    const portalSection = sections.find((s) => s.startsWith("/portal/*\n"));
+    expect(portalSection).toBeDefined();
+    expect(portalSection).toContain("X-Robots-Tag: noindex, nofollow, noarchive");
+
+    const workerPath = path.resolve(process.cwd(), "worker/index.ts");
+    const workerSrc = fs.readFileSync(workerPath, "utf8");
+    expect(workerSrc).toContain('headers.set("X-Robots-Tag", "noindex, nofollow, noarchive")');
+    expect(workerSrc).toContain('headers.set("Cache-Control", "no-store")');
   });
 });
