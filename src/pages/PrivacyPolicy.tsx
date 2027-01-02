@@ -1,82 +1,155 @@
+import { Link, useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Shield, Lock, Eye, Database, UserCheck, Globe, Mail } from "lucide-react";
 
-const sections = [
+interface PolicySection {
+  id: string;
+  title: string;
+  content: React.ReactNode;
+}
+
+const sections: PolicySection[] = [
   {
-    icon: Database,
-    title: "1. Information We Collect",
-    content: `We may collect the following types of information when you interact with our website and services:
-
-• **Personal Information:** Name, email address, phone number, and company details provided through contact forms or partnership applications.
-• **Usage Data:** Pages visited, time spent on pages, browser type, device information, and IP address collected automatically through standard web technologies.
-• **Communication Data:** Records of correspondence when you contact us via email, WhatsApp, or phone.
-
-We do not collect sensitive personal data such as financial information, health records, or government-issued identifiers through our website.`,
+    id: "what-we-collect",
+    title: "1. What we collect",
+    content: (
+      <>
+        <p>We only collect what we need to talk with you, scope work, and run your client workspace:</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>
+            <strong className="text-white/90">Contact &amp; project details:</strong> your name, email address, phone or WhatsApp number, company name, and project brief when you submit a quotation request, partnership inquiry, or freelance application.
+          </li>
+          <li>
+            <strong className="text-white/90">Client Portal account:</strong> when you sign in with email or Google Sign-In, we store your name, email address, profile photo (if provided by Google), and the project details you enter during onboarding. We never see your Google password.
+          </li>
+          <li>
+            <strong className="text-white/90">Project &amp; support records:</strong> milestones, comments, support tickets, ratings, referral codes, and invoice records connected to your project.
+          </li>
+          <li>
+            <strong className="text-white/90">Basic technical logs:</strong> IP address, browser type, page path, and error diagnostics needed to keep the site fast, block spam, and fix bugs.
+          </li>
+        </ul>
+      </>
+    ),
   },
   {
-    icon: Eye,
-    title: "2. How We Use Your Information",
-    content: `We use collected information for the following purposes:
-
-• To respond to your inquiries and provide requested services
-• To process partnership and freelancer applications
-• To improve our website experience and optimize performance
-• To send relevant updates about our services (only with your consent)
-• To comply with legal obligations and protect our rights
-• To analyze website traffic patterns and improve our content
-
-We will never sell, rent, or trade your personal information to third parties for marketing purposes.`,
+    id: "how-we-use-it",
+    title: "2. How we use your information",
+    content: (
+      <>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>Respond to your inquiries, prepare quotations, and deliver contracted software or design work.</li>
+          <li>Give you access to your Client Portal workspace, milestones, invoices, and support threads.</li>
+          <li>Send transactional emails (welcome messages, stage updates, invoice notices, and replies to tickets).</li>
+          <li>Track valid referrals and apply milestone credits when earned.</li>
+          <li>Prevent spam, abuse, and unauthorized access, and meet applicable Indian tax and legal requirements.</li>
+        </ul>
+        <p className="text-white/80">
+          We never sell, rent, or trade your personal information to third parties.
+        </p>
+      </>
+    ),
   },
   {
-    icon: Lock,
-    title: "3. Data Security",
-    content: `We implement appropriate technical and organizational measures to protect your personal information against unauthorized access, alteration, disclosure, or destruction. These measures include:
-
-• Secure HTTPS encryption for all data transmission
-• Access controls limiting data access to authorized personnel
-• Regular security assessments and updates
-• Secure storage practices for all collected data
-
-While we strive to protect your information, no method of transmission over the Internet is 100% secure. We cannot guarantee absolute security but are committed to maintaining the highest practical standards.`,
+    id: "services-we-use",
+    title: "3. Services we rely on",
+    content: (
+      <>
+        <p>To run our website and Client Portal reliably, data passes through these providers under their own security controls:</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li><strong className="text-white/90">Cloudflare:</strong> global hosting, DNS, TLS encryption, and spam/security filtering.</li>
+          <li><strong className="text-white/90">Supabase:</strong> database storage, authentication, and row-level access controls for the Client Portal.</li>
+          <li><strong className="text-white/90">Google:</strong> optional Google Sign-In and consent-based Google Analytics.</li>
+          <li><strong className="text-white/90">Resend &amp; Zoho Mail:</strong> transactional notifications and business email correspondence.</li>
+          <li><strong className="text-white/90">Sentry:</strong> anonymous crash and error monitoring so we can catch broken pages quickly.</li>
+        </ul>
+      </>
+    ),
   },
   {
-    icon: UserCheck,
-    title: "4. Your Rights",
-    content: `You have the following rights regarding your personal data:
-
-• **Access:** Request a copy of the personal data we hold about you
-• **Correction:** Request correction of inaccurate or incomplete data
-• **Deletion:** Request deletion of your personal data (subject to legal requirements)
-• **Objection:** Object to processing of your data for specific purposes
-• **Portability:** Request your data in a structured, commonly used format
-• **Withdraw Consent:** Withdraw previously given consent at any time
-
-To exercise any of these rights, please contact us at hello@oomalabs.com.`,
+    id: "cookies",
+    title: "4. Cookies & consent",
+    content: (
+      <>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>
+            <strong className="text-white/90">Essential storage:</strong> keeps you signed in to the Client Portal and remembers your cookie preference.
+          </li>
+          <li>
+            <strong className="text-white/90">Analytics (optional):</strong> Google Analytics runs in Consent Mode and is only enabled if you accept analytics cookies in our cookie banner.
+          </li>
+        </ul>
+        <p>
+          You can also clear or block cookies in your browser settings at any time. Disabling essential storage may sign you out of the Client Portal.
+        </p>
+      </>
+    ),
   },
   {
-    icon: Globe,
-    title: "5. Cookies & Tracking",
-    content: `Our website may use cookies and similar tracking technologies to enhance your browsing experience. These include:
-
-• **Essential Cookies:** Required for basic website functionality (e.g., remembering login state)
-• **Analytics Cookies:** Help us understand how visitors interact with our website
-• **Preference Cookies:** Remember your settings and preferences
-
-You can control cookie preferences through your browser settings. Disabling certain cookies may affect website functionality.`,
+    id: "security-retention",
+    title: "5. Security & retention",
+    content: (
+      <>
+        <p>
+          All traffic is encrypted over HTTPS (TLS 1.2+), private portal routes are marked <code className="text-white/80 bg-white/5 px-1.5 py-0.5 rounded text-xs">no-store</code> and excluded from search engines, and database access is restricted per user via Supabase row-level security.
+        </p>
+        <p>
+          When a Client Portal account is deleted from authentication, its profile and non-retained project records are automatically removed. We keep completed billing and GST invoice records only as long as required under Indian accounting and tax laws.
+        </p>
+      </>
+    ),
   },
   {
-    icon: Mail,
-    title: "6. Contact Us",
-    content: `If you have any questions, concerns, or requests regarding this Privacy Policy or our data practices, please contact us:
-
-• **Email:** hello@oomalabs.com
-• **Phone:** +91 93811 67058
-• **WhatsApp:** +91 94928 27058
-
-We aim to respond to all privacy-related inquiries within 48 hours.`,
+    id: "your-rights",
+    title: "6. Your rights",
+    content: (
+      <>
+        <p>You can email us anytime to:</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>Request a copy of the personal data we hold for you.</li>
+          <li>Correct inaccurate or outdated account details.</li>
+          <li>Ask us to delete your account and associated project data (excluding records we must keep by law).</li>
+          <li>Withdraw consent for analytics or non-essential communications.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "contact",
+    title: "7. Contact",
+    content: (
+      <>
+        <p>Questions about this policy or your data? Reach our team directly — we aim to reply within 48 hours.</p>
+        <ul className="space-y-2">
+          <li>
+            <strong className="text-white/90">Email:</strong>{" "}
+            <a href="mailto:hello@oomalabs.com" className="text-white underline underline-offset-4 hover:text-zinc-300">
+              hello@oomalabs.com
+            </a>
+          </li>
+          <li>
+            <strong className="text-white/90">Phone:</strong>{" "}
+            <a href="tel:+919381167058" className="text-white underline underline-offset-4 hover:text-zinc-300">
+              +91 93811 67058
+            </a>
+          </li>
+          <li>
+            <strong className="text-white/90">WhatsApp:</strong>{" "}
+            <a
+              href="https://wa.me/919492827058"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-white underline underline-offset-4 hover:text-zinc-300"
+            >
+              +91 94928 27058
+            </a>
+          </li>
+          <li>
+            <strong className="text-white/90">Location:</strong> Hyderabad, Telangana, India
+          </li>
+        </ul>
+      </>
+    ),
   },
 ];
 
@@ -84,65 +157,43 @@ const PrivacyPolicy = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-[#050505] selection:bg-[#4285F4]/30 selection:text-white">
-      <Navbar onOpenPartner={() => navigate("/partnership")} />
-      <main id="main-content" tabIndex={-1} className="pt-28 md:pt-40 pb-24 md:pb-32">
-        <div className="max-w-4xl mx-auto px-6 md:px-12">
-          {/* Header */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="text-center mb-16 md:mb-20"
-          >
-            <div className="w-16 h-16 bg-[#4285F4]/10 rounded-2xl flex items-center justify-center mx-auto mb-6">
-              <Shield className="w-8 h-8 text-[#4285F4]" />
-            </div>
-            <h1 className="text-4xl md:text-6xl font-bold text-white font-display tracking-tighter mb-4">
-              Privacy <span className="text-gradient-google">Policy</span>
+    <div className="min-h-screen bg-[#050505] text-white">
+      <Navbar onOpenPartner={() => navigate("/free-quotation")} />
+      <main id="main-content" tabIndex={-1} className="pt-28 md:pt-36 pb-20 md:pb-28">
+        <article className="max-w-3xl mx-auto px-6 md:px-8">
+          <header className="border-b border-white/10 pb-8 mb-10">
+            <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-white mb-3">
+              Privacy Policy
             </h1>
-            <p className="text-white/40 text-sm md:text-base">
-              Last updated: June 2026
+            <p className="text-sm text-zinc-400">
+              Last updated: January 2027 · OOMA Labs, Hyderabad, India
             </p>
-          </motion.div>
-
-          {/* Intro */}
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="bg-[#0a0a0a] border border-white/10 rounded-[2rem] p-8 md:p-10 mb-8"
-          >
-            <p className="text-white/60 text-sm md:text-base leading-relaxed">
-              At Ooma Labs ("we," "us," or "our"), we are committed to protecting your privacy and ensuring the security of your personal information. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website or use our services.
+            <p className="mt-5 text-sm md:text-base text-zinc-300 leading-relaxed">
+              This policy explains plainly what data OOMA Labs collects when you browse{" "}
+              <a href="https://www.oomalabs.com" className="text-white underline underline-offset-4 hover:text-zinc-300">
+                www.oomalabs.com
+              </a>{" "}
+              or use our Client Portal, why we collect it, and how to control or delete it. See also our{" "}
+              <Link to="/terms-of-service" className="text-white underline underline-offset-4 hover:text-zinc-300">
+                Terms of Service
+              </Link>
+              .
             </p>
-          </motion.div>
+          </header>
 
-          {/* Sections */}
-          <div className="flex flex-col gap-6">
-            {sections.map((section, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.15 + i * 0.05 }}
-                className="bg-[#0a0a0a] border border-white/10 rounded-[2rem] p-8 md:p-10 hover:border-white/15 transition-colors"
-              >
-                <div className="flex items-center gap-4 mb-6">
-                  <div className="w-10 h-10 bg-[#4285F4]/10 rounded-xl flex items-center justify-center shrink-0">
-                    <section.icon className="w-5 h-5 text-[#4285F4]" />
-                  </div>
-                  <h2 className="text-xl md:text-2xl font-bold text-white font-display tracking-tight">
-                    {section.title}
-                  </h2>
-                </div>
-                <div className="text-white/50 text-sm md:text-base leading-relaxed whitespace-pre-line">
+          <div className="space-y-10">
+            {sections.map((section) => (
+              <section key={section.id} id={section.id} className="space-y-3">
+                <h2 className="text-lg md:text-xl font-semibold text-white tracking-tight">
+                  {section.title}
+                </h2>
+                <div className="text-sm md:text-[15px] text-zinc-400 leading-relaxed space-y-3">
                   {section.content}
                 </div>
-              </motion.div>
+              </section>
             ))}
           </div>
-        </div>
+        </article>
       </main>
       <Footer />
     </div>
