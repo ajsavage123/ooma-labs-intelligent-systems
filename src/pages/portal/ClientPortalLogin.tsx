@@ -458,7 +458,7 @@ export const ClientPortalLogin: React.FC = () => {
     >
       {/* Top Header */}
       <header className="shrink-0 px-3 py-2 sm:px-8 sm:py-4 flex items-center justify-between max-w-5xl mx-auto w-full border-b border-white/5 relative z-20 gap-2">
-        <OomaLogo linkTo="/" variant="dark" size="sm" subtitle="CLIENT PORTAL" />
+        <OomaLogo linkTo="/" variant="dark" size="sm" subtitle="Client Portal" />
 
         <Link
           to="/"

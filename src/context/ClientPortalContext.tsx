@@ -189,7 +189,7 @@ export const EMPTY_PROJECT_PLACEHOLDER: ClientProject = {
   id: "proj-placeholder",
   title: "New Client Workspace",
   clientId: "",
-  company: "Enterprise Partner",
+  company: "",
   summary: "Your dedicated engineering workspace is being prepared.",
   tier: "Strategic Engineering",
   overallProgress: 0,
@@ -609,7 +609,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               id: profile.id,
               name: profile.full_name || profile.name || session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "Client",
               email: profile.email || session.user.email || "",
-              company: profile.company_name || profile.company || "Enterprise Client",
+              company: profile.company_name || profile.company || "",
               title: profile.title || "Project Director",
               avatar: sanitizeAvatarUrl(profile.avatar_url || profile.avatar),
               joinedDate: profile.created_at ? new Date(profile.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
@@ -1077,13 +1077,20 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
       overallProgress: 10,
     });
 
+    const scopeLines = [
+      data.requirementScope?.trim() || "",
+      data.projectCategory ? `Category: ${data.projectCategory}` : "",
+      data.budgetRange ? `Estimated Budget: ${data.budgetRange}` : "",
+      data.timeline ? `Target Timeline: ${data.timeline}` : "",
+    ].filter(Boolean);
+
     const newProject: ClientProject = {
       ...EMPTY_PROJECT_PLACEHOLDER,
       id: newProjectId,
       clientId: client.id,
       company: data.company,
       title: data.projectTitle,
-      summary: data.requirementScope || "Production engineering implementation roadmap.",
+      summary: scopeLines.join("\n") || "Production engineering implementation roadmap.",
       tier: "Enterprise AI Suite",
       targetLaunchDate: data.timeline || "Within 60 Days",
       overallProgress: 10,
@@ -1168,10 +1175,22 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
           .eq("id", newProjectId);
       }
 
-      // Automatically link this newly onboarded friend to the original referring client
+      // Automatically link this newly onboarded friend to the original referring client.
+      // Check explicit arg, localStorage, and Supabase user_metadata (cross-device fallback).
+      let metadataRef = "";
+      if (supabase) {
+        try {
+          const { data: userData } = await supabase.auth.getUser();
+          const rawMetaRef = userData?.user?.user_metadata?.referral_code;
+          if (typeof rawMetaRef === "string") metadataRef = rawMetaRef.trim();
+        } catch {
+          // ignore auth metadata lookup errors
+        }
+      }
       const pendingRef =
         (data.referralCode || "").trim() ||
-        (typeof window !== "undefined" ? localStorage.getItem("ooma_pending_ref_code") || "" : "").trim();
+        (typeof window !== "undefined" ? localStorage.getItem("ooma_pending_ref_code") || "" : "").trim() ||
+        metadataRef;
       if (pendingRef) {
         const refRes = await supabaseService.recordReferralByCode({
           referralCode: pendingRef,
@@ -1181,12 +1200,19 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
           refereePhone: data.phone,
           requirementBrief: `[${data.projectCategory}] ${data.projectTitle}${data.requirementScope ? ` — ${data.requirementScope}` : ""}`,
         });
-        if (refRes.ok || refRes.reason === "duplicate" || refRes.reason === "self_referral") {
+        if (
+          refRes.ok ||
+          refRes.reason === "duplicate" ||
+          refRes.reason === "duplicate_phone" ||
+          refRes.reason === "self_referral"
+        ) {
           try {
             localStorage.removeItem("ooma_pending_ref_code");
           } catch {
             // ignore storage errors
           }
+        } else {
+          console.warn("[Referrals] Could not record referral during onboarding:", refRes.reason);
         }
       }
     }
@@ -1489,7 +1515,7 @@ export const ClientPortalProvider: React.FC<{ children: React.ReactNode }> = ({ 
               unlockedCouponCode: isNowUnlocked
                 ? (currentRef.unlockedCouponCode || `OOMA-REWARD-${proj.id.slice(-6).toUpperCase()}`)
                 : "",
-              totalEarnings: (currentRef.totalEarnings || 0) + 50000,
+              totalEarnings: (currentRef.totalEarnings || 0) + 1000,
               history: updatedHistory,
             },
           };

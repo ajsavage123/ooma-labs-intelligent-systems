@@ -556,7 +556,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
         type: "reward",
         title: isCardUnlocked ? "Reward Card Unlocked" : "Reward Program Active",
         description: isCardUnlocked
-          ? `Congratulations! ${verifiedReferrals}/${requiredReferrals} clients verified. Your ${formatINR(creditAmountINR)} credit and 20% lifetime discount are ready to apply.`
+          ? `Congratulations! ${verifiedReferrals}/${requiredReferrals} clients verified. Your ${formatINR(creditAmountINR)} milestone credit is ready to claim on eligible invoices.`
           : `You have ${verifiedReferrals} of ${requiredReferrals} peer clients verified. Share your invite link to unlock your ${formatINR(creditAmountINR)} card!`,
         time: "Rewards Perk",
         badge: isCardUnlocked ? "Reward Unlocked" : "Partner Credit",
@@ -683,7 +683,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           {/* Brand Logo & Client Workspace + (Desktop Project Switcher) */}
           <div className="flex items-center gap-4 sm:gap-6">
-            <OomaLogo linkTo="/" variant="dark" size="md" subtitle="CLIENT WORKSPACE" />
+            <OomaLogo linkTo="/" variant="dark" size="md" subtitle="Client Workspace" />
 
             {/* Desktop Project Selector - strictly client-related projects only */}
             <div className="hidden lg:block">
@@ -1823,7 +1823,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                       onClick={() => setActiveTab("billing")}
                       className="w-full min-h-[46px] h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-black text-[13.5px] font-bold transition-all shadow-lg touch-manipulation"
                     >
-                      Apply on Invoice ({referrals?.unlockedCouponCode || "20% Off"})
+                      Claim {formatINR(creditAmountINR)} Credit on Invoice
                     </button>
                   )}
 
@@ -3102,7 +3102,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <div>
                 <h4 className="font-bold text-amber-300">₹5,000 Reward Card Unlock</h4>
                 <p className="text-[11px] text-amber-200/90 mt-0.5">
-                  After 5 verified clients, your physical-grade ₹5,000 Reward Card unlocks with your unique server-verified Reward coupon code, valid for 20% instant deduction on your invoices.
+                  After 5 verified clients, your ₹5,000 Reward Card unlocks so you can claim ₹5,000 milestone credit directly on eligible upcoming invoices.
                 </p>
               </div>
             </div>
@@ -3153,7 +3153,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
             <div>
               <h4 className="font-bold text-white text-xs mb-0.5">3. Reward Unlock &amp; Credit Value</h4>
               <p className="text-zinc-400">
-                Once <strong className="text-zinc-200">5 referred clients</strong> are verified in your portal, your Oomalabs Reward Card unlocks automatically with your unique coupon code (<code className="text-emerald-400">OOMA-VIP-XXXXXX</code>). Unlocked rewards provide a <strong className="text-zinc-200">₹5,000 milestone credit</strong> (or <strong className="text-zinc-200">20% discount</strong>, as displayed on your active reward card) on eligible upcoming invoices. Rewards cannot be redeemed for cash, bank transfers, or refunded against paid invoices.
+                Once <strong className="text-zinc-200">5 referred clients</strong> are verified in your portal, your Oomalabs Reward Card unlocks automatically with a <strong className="text-zinc-200">₹5,000 milestone credit</strong> claimable on eligible upcoming invoices. Rewards cannot be redeemed for cash, bank transfers, or refunded against paid invoices.
               </p>
             </div>
 

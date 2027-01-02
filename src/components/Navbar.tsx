@@ -77,15 +77,15 @@ const Navbar = ({ onOpenPartner }: NavbarProps) => {
       >
         <div className="max-w-7xl mx-auto px-6 md:px-12 flex items-center justify-between">
           {/* Logo */}
-          <a href="/" className="flex items-center gap-2 group shrink-0 relative z-[70]">
+          <a href="/" aria-label="Ooma Labs" className="flex items-center gap-2 group shrink-0 relative z-[70]">
             <div className="relative w-6 h-6 sm:w-8 md:w-7 sm:h-8 md:h-7 flex items-center justify-center">
-              <svg viewBox="0 0 100 100" className="w-full h-full group-hover:scale-110 transition-transform duration-300 fill-none stroke-[#FFD700] stroke-[4] md:stroke-[5]" style={{ strokeLinecap: 'round' }}>
+              <svg viewBox="0 0 100 100" className="w-full h-full group-hover:scale-110 transition-transform duration-300 fill-none stroke-[#FFD700] stroke-[5]" style={{ strokeLinecap: "round" }}>
                 <path d="M 35 15 A 40 40 0 1 1 20 35" />
               </svg>
             </div>
             <div className="flex flex-col">
               <span className="text-xs sm:text-base md:text-sm font-display tracking-[0.2em] sm:tracking-[0.3em] font-black text-white uppercase leading-none">OOMA LABS</span>
-              <span className="text-[7px] tracking-[0.4em] text-[#FFD700] font-bold mt-1 hidden sm:block">INTELLIGENT SYSTEMS</span>
+              <span className="font-serif italic text-[11px] sm:text-xs tracking-[0.06em] text-white/70 font-normal mt-0.5 hidden sm:block leading-none">Intelligent Systems</span>
             </div>
           </a>
 

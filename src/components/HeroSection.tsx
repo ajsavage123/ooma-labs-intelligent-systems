@@ -9,25 +9,25 @@ const features: {
   title: string;
   desc: string;
 }[] = [
-  {
-    icon: "discovery",
-    border: "hover:border-[#FBBC05]/40",
-    title: "Deep Discovery",
-    desc: "We identify structural inefficiencies that standard solutions often miss.",
-  },
-  {
-    icon: "engineering",
-    border: "hover:border-[#4285F4]/40",
-    title: "Strategic Engineering",
-    desc: "Performance-critical web and mobile systems built for scale and reliability.",
-  },
-  {
-    icon: "resilience",
-    border: "hover:border-[#EA4335]/40",
-    title: "Ecosystem Resilience",
-    desc: "Ensuring your digital infrastructure remains secure and future-proof.",
-  },
-];
+    {
+      icon: "discovery",
+      border: "hover:border-[#FBBC05]/40",
+      title: "Deep Discovery",
+      desc: "We identify structural inefficiencies that standard solutions often miss.",
+    },
+    {
+      icon: "engineering",
+      border: "hover:border-[#4285F4]/40",
+      title: "Strategic Engineering",
+      desc: "Performance-critical web and mobile systems built for scale and reliability.",
+    },
+    {
+      icon: "resilience",
+      border: "hover:border-[#EA4335]/40",
+      title: "Ecosystem Resilience",
+      desc: "Ensuring your digital infrastructure remains secure and future-proof.",
+    },
+  ];
 
 const HeroSection = () => {
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
@@ -67,7 +67,7 @@ const HeroSection = () => {
             aria-hidden="true"
             decoding="async"
             {...({ fetchpriority: "high" } as React.ImgHTMLAttributes<HTMLImageElement>)}
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-100 contrast-105"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-100 brightness-[0.82] contrast-[1.35] saturate-[1.18]"
           />
         ) : (
           <video
@@ -80,13 +80,13 @@ const HeroSection = () => {
             tabIndex={-1}
             poster="/hero-video-poster.jpg"
             preload="metadata"
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-100 contrast-105"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-100 brightness-[0.82] contrast-[1.35] saturate-[1.18]"
           >
             <source src="/hero-video.mp4" type="video/mp4" />
           </video>
         )}
-        {/* Light contrast veil & soft radial/edge vignette for seamless #050505 blend */}
-        <div className="absolute inset-0 bg-[#050505]/15" />
+        {/* Contrast veil & soft radial/edge vignette for deep #050505 blend */}
+        <div className="absolute inset-0 bg-[#050505]/30" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,#050505_92%)]" />
         <div className="absolute inset-y-0 left-0 w-12 sm:w-20 md:w-40 bg-gradient-to-r from-[#050505] to-transparent" />
         <div className="absolute inset-y-0 right-0 w-12 sm:w-20 md:w-40 bg-gradient-to-l from-[#050505] to-transparent" />

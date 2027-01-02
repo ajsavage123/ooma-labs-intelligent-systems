@@ -276,8 +276,8 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
               <li className="flex items-start gap-1.5 sm:gap-2">
                 <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-white">Lifetime 20% Sprint Discount</strong>
-                  <span className="hidden sm:inline">: Unlocks your unique server-verified Reward coupon for all future modules.</span>
+                  <strong className="text-white">₹5,000 Milestone Credit</strong>
+                  <span className="hidden sm:inline">: Claim up to ₹5,000 credit directly on eligible upcoming milestone invoices.</span>
                 </span>
               </li>
               <li className="flex items-start gap-1.5 sm:gap-2">
@@ -315,7 +315,7 @@ export const PortalVipCard: React.FC<PortalVipCardProps> = ({
                   </button>
                 </div>
                 <span className="text-[10px] sm:text-xs text-emerald-400 font-bold shrink-0">
-                  {copied ? "Copied!" : "20% Active"}
+                  {copied ? "Copied!" : "₹5,000 Ready"}
                 </span>
               </div>
             </div>

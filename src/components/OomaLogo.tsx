@@ -38,7 +38,7 @@ export const OomaLogoGlyph: React.FC<{
 export const OomaLogo: React.FC<OomaLogoProps> = ({
   variant = "light",
   size = "md",
-  subtitle = "CLIENT WORKSPACE",
+  subtitle = "Client Workspace",
   showSubtitle = true,
   className = "",
   glyphOnly = false,
@@ -50,22 +50,22 @@ export const OomaLogo: React.FC<OomaLogoProps> = ({
     xs: {
       glyph: "w-5 h-5",
       title: "text-xs tracking-[0.2em]",
-      sub: "text-[6px] tracking-[0.35em]",
+      sub: "text-[10px]",
     },
     sm: {
       glyph: "w-6 h-6",
       title: "text-[12px] sm:text-xs tracking-[0.22em]",
-      sub: "text-[7px] tracking-[0.35em]",
+      sub: "text-[11px]",
     },
     md: {
       glyph: "w-7 h-7 sm:w-8 sm:h-8",
       title: "text-xs sm:text-sm tracking-[0.25em]",
-      sub: "text-[7px] sm:text-[8px] tracking-[0.35em]",
+      sub: "text-[11px] sm:text-xs",
     },
     lg: {
       glyph: "w-9 h-9 sm:w-10 sm:h-10",
       title: "text-sm sm:text-base tracking-[0.3em]",
-      sub: "text-[8px] sm:text-[9px] tracking-[0.4em]",
+      sub: "text-xs sm:text-[13px]",
     },
   }[size];
 
@@ -89,8 +89,8 @@ export const OomaLogo: React.FC<OomaLogoProps> = ({
           </span>
             {showSubtitle && (
               <span
-                className={`font-semibold uppercase mt-1 font-display ${sizeConfig.sub} tracking-[0.4em] ${
-                  isLight ? "text-slate-500" : "text-white/80"
+                className={`font-serif italic tracking-[0.06em] font-normal mt-0.5 leading-none ${sizeConfig.sub} ${
+                  isLight ? "text-slate-600" : "text-white/70"
                 }`}
               >
                 {subtitle}

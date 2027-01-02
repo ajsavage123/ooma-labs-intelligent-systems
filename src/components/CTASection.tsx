@@ -21,25 +21,25 @@ const CTASection = () => {
     value: string;
     href: string;
   }[] = [
-    {
-      icon: "whatsapp",
-      label: "WhatsApp",
-      value: "9492827058",
-      href: "https://wa.me/919492827058?text=Hi,%20I%20heard%20about%20your%20services%20and%20want%20to%20know%20more.",
-    },
-    {
-      icon: "call",
-      label: "Direct Call",
-      value: "9381167058",
-      href: "tel:+919381167058",
-    },
-    {
-      icon: "email",
-      label: "Official Email",
-      value: "hello@oomalabs.com",
-      href: "mailto:hello@oomalabs.com?body=Hi,%20I%20would%20like%20to%20know%20more%20about%20your%20services.%20I%20am%20looking%20for%20____________%20for%20my%20business.",
-    }
-  ];
+      {
+        icon: "whatsapp",
+        label: "WhatsApp",
+        value: "9492827058",
+        href: "https://wa.me/919492827058?text=Hi,%20I%20heard%20about%20your%20services%20and%20want%20to%20know%20more.",
+      },
+      {
+        icon: "call",
+        label: "Direct Call",
+        value: "9381167058",
+        href: "tel:+919381167058",
+      },
+      {
+        icon: "email",
+        label: "Official Email",
+        value: "hello@oomalabs.com",
+        href: "mailto:hello@oomalabs.com?body=Hi,%20I%20would%20like%20to%20know%20more%20about%20your%20services.%20I%20am%20looking%20for%20____________%20for%20my%20business.",
+      }
+    ];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

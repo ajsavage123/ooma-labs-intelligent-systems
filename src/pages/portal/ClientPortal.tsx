@@ -113,7 +113,7 @@ export const ClientPortal: React.FC = () => {
       <div className="min-h-[100dvh] bg-[#050505] text-white flex flex-col items-center justify-center p-6">
         <div className="w-full max-w-sm bg-[#121316] border border-[#27272a] rounded-2xl p-6 text-center space-y-5 shadow-2xl">
           <div className="flex justify-center">
-            <OomaLogo linkTo="/" variant="dark" size="sm" subtitle="CLIENT PORTAL" />
+            <OomaLogo linkTo="/" variant="dark" size="sm" subtitle="Client Portal" />
           </div>
           <div className="space-y-1.5">
             <h1 className="text-lg font-bold text-white">No active project yet</h1>

@@ -107,15 +107,15 @@ const Footer = () => {
         <div className="py-12 md:py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12 lg:gap-8">
           {/* Column 1: Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
-            <a href="/" className="flex items-center gap-2 group mb-6">
+            <a href="/" aria-label="Ooma Labs" className="flex items-center gap-2 group mb-6">
               <div className="relative w-7 h-7 flex items-center justify-center">
-                <svg viewBox="0 0 100 100" className="w-full h-full fill-none stroke-[#FFD700] stroke-[5]" style={{ strokeLinecap: 'round' }}>
+                <svg viewBox="0 0 100 100" className="w-full h-full fill-none stroke-[#FFD700] stroke-[5]" style={{ strokeLinecap: "round" }}>
                   <path d="M 35 15 A 40 40 0 1 1 20 35" />
                 </svg>
               </div>
               <div className="flex flex-col">
                 <span className="text-sm font-display tracking-[0.3em] font-black text-white uppercase leading-none">OOMA LABS</span>
-                <span className="text-[7px] tracking-[0.4em] text-[#FFD700] font-bold mt-1">INTELLIGENT SYSTEMS</span>
+                <span className="font-serif italic text-xs tracking-[0.06em] text-white/70 font-normal mt-0.5 leading-none">Intelligent Systems</span>
               </div>
             </a>
             <p className="text-white/70 text-sm leading-relaxed mb-8 max-w-xs">

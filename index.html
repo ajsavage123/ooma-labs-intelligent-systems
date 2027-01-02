@@ -1,116 +1,176 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#050505" />
-    <style>
-      html,body{margin:0;padding:0;background:#050505;color-scheme:dark}
-      #root{min-height:100%}
-      .boot-loader{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050505;gap:14px}
-      .apple-boot-spinner{width:22px;height:22px;position:relative}
-      .apple-boot-spinner i{position:absolute;left:46%;top:0;width:8.5%;height:28%;margin-left:-4.25%;border-radius:999px;background:rgba(255,255,255,.88);transform-origin:center 178%;opacity:.12;animation:apple-boot-fade 1s linear infinite}
-      @keyframes apple-boot-fade{0%{opacity:1}100%{opacity:.12}}
-      @media (prefers-reduced-motion:reduce){.apple-boot-spinner i{animation:none;opacity:.5}}
-      .boot-text{font:500 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:rgba(255,255,255,.45);letter-spacing:.01em}
-    </style>
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
-    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <title>Ooma Labs — Software &amp; Agentic Development Company</title>
-    <link rel="canonical" href="https://www.oomalabs.com/" />
-    <meta name="description" content="Ooma Labs is a software and agentic development company engineering autonomous AI systems, custom software, and high-performance digital platforms." />
-    <meta name="author" content="Ooma Labs" />
 
-    <meta property="og:title" content="Ooma Labs — Software &amp; Agentic Development Company" />
-    <meta property="og:description" content="Ooma Labs is a software and agentic development company engineering autonomous AI systems, custom software, and high-performance digital platforms." />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://www.oomalabs.com/og-image.png" />
-    <meta property="og:image:alt" content="Ooma Labs — Software & Agentic Development Company" />
-    <meta property="og:url" content="https://www.oomalabs.com/" />
-    <meta property="og:site_name" content="Ooma Labs" />
-    <meta property="og:locale" content="en_IN" />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050505" />
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: #050505;
+      color-scheme: dark
+    }
 
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@OomaLabs" />
-    <meta name="twitter:title" content="Ooma Labs — Software &amp; Agentic Development Company" />
-    <meta name="twitter:description" content="Engineering autonomous AI systems, custom software, and high-performance platforms." />
-    <meta name="twitter:image" content="https://www.oomalabs.com/og-image.png" />
-    <meta name="twitter:url" content="https://www.oomalabs.com/" />
+    #root {
+      min-height: 100%
+    }
 
-    <meta name="keywords" content="Ooma Labs, software development company, agentic development company, agentic AI systems, autonomous AI agents, custom software engineering, intelligent systems, SaaS engineering, enterprise AI automation, web platform architecture" />
-    <meta name="robots" content="index, follow" />
+    .boot-loader {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #050505;
+      gap: 14px
+    }
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300;1,9..40,400&family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
-    />
+    .apple-boot-spinner {
+      width: 22px;
+      height: 22px;
+      position: relative
+    }
 
-    <!-- Preconnect & DNS-Prefetch for Supabase PostgreSQL API to eliminate network waterfall -->
-    <link rel="preconnect" href="https://kopoxlalsumwxtedvucn.supabase.co" crossorigin />
-    <link rel="dns-prefetch" href="https://kopoxlalsumwxtedvucn.supabase.co" />
+    .apple-boot-spinner i {
+      position: absolute;
+      left: 46%;
+      top: 0;
+      width: 8.5%;
+      height: 28%;
+      margin-left: -4.25%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .88);
+      transform-origin: center 178%;
+      opacity: .12;
+      animation: apple-boot-fade 1s linear infinite
+    }
 
-    <!-- Google Analytics (GA4) with Consent Mode v2 (denied by default until user clicks Allow) -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      window.gtag = gtag;
-
-      var isDevHost = Boolean(
-        window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname === '[::1]'
-      );
-
-      var savedConsent = null;
-      try {
-        savedConsent = localStorage.getItem('ooma_cookie_consent');
-      } catch (e) {}
-
-      var analyticsGranted = savedConsent === 'accepted';
-
-      // Consent Mode v2 default (strict opt-in)
-      gtag('consent', 'default', {
-        analytics_storage: analyticsGranted ? 'granted' : 'denied',
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
-      });
-
-      gtag('js', new Date());
-      gtag('config', 'G-S4F4KR5CXQ', {
-        transport_type: 'beacon',
-        send_page_view: !isDevHost && analyticsGranted,
-        debug_mode: isDevHost,
-      });
-
-      window.__oomaLoadGA = function () {
-        if (isDevHost || document.getElementById('gtag-script')) return;
-        var script = document.createElement('script');
-        script.id = 'gtag-script';
-        script.async = true;
-        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-S4F4KR5CXQ';
-        document.head.appendChild(script);
-      };
-
-      // Only load external GA4 script when user has explicitly allowed cookies
-      if (!isDevHost && analyticsGranted) {
-        if ('requestIdleCallback' in window) {
-          requestIdleCallback(window.__oomaLoadGA, { timeout: 3000 });
-        } else {
-          window.addEventListener('load', function () { setTimeout(window.__oomaLoadGA, 1000); });
-        }
+    @keyframes apple-boot-fade {
+      0% {
+        opacity: 1
       }
-    </script>
 
-    <script type="application/ld+json">
+      100% {
+        opacity: .12
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      .apple-boot-spinner i {
+        animation: none;
+        opacity: .5
+      }
+    }
+
+    .boot-text {
+      font: 500 12px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: rgba(255, 255, 255, .45);
+      letter-spacing: .01em
+    }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <title>Ooma Labs — Software &amp; Agentic Development Company</title>
+  <link rel="canonical" href="https://www.oomalabs.com/" />
+  <meta name="description"
+    content="Ooma Labs is a software and agentic development company engineering autonomous AI systems, custom software, and high-performance digital platforms." />
+  <meta name="author" content="Ooma Labs" />
+
+  <meta property="og:title" content="Ooma Labs — Software &amp; Agentic Development Company" />
+  <meta property="og:description"
+    content="Ooma Labs is a software and agentic development company engineering autonomous AI systems, custom software, and high-performance digital platforms." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://www.oomalabs.com/og-image.png" />
+  <meta property="og:image:alt" content="Ooma Labs — Software & Agentic Development Company" />
+  <meta property="og:url" content="https://www.oomalabs.com/" />
+  <meta property="og:site_name" content="Ooma Labs" />
+  <meta property="og:locale" content="en_IN" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@OomaLabs" />
+  <meta name="twitter:title" content="Ooma Labs — Software &amp; Agentic Development Company" />
+  <meta name="twitter:description"
+    content="Engineering autonomous AI systems, custom software, and high-performance platforms." />
+  <meta name="twitter:image" content="https://www.oomalabs.com/og-image.png" />
+  <meta name="twitter:url" content="https://www.oomalabs.com/" />
+
+  <meta name="keywords"
+    content="Ooma Labs, software development company, agentic development company, agentic AI systems, autonomous AI agents, custom software engineering, intelligent systems, SaaS engineering, enterprise AI automation, web platform architecture" />
+  <meta name="robots" content="index, follow" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300;1,9..40,400&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" />
+
+  <!-- Preconnect & DNS-Prefetch for Supabase PostgreSQL API to eliminate network waterfall -->
+  <link rel="preconnect" href="https://kopoxlalsumwxtedvucn.supabase.co" crossorigin />
+  <link rel="dns-prefetch" href="https://kopoxlalsumwxtedvucn.supabase.co" />
+
+  <!-- Google Analytics (GA4) with Consent Mode v2 (denied by default until user clicks Allow) -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    window.gtag = gtag;
+
+    var isDevHost = Boolean(
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname === '[::1]'
+    );
+
+    var savedConsent = null;
+    try {
+      savedConsent = localStorage.getItem('ooma_cookie_consent');
+    } catch (e) { }
+
+    var analyticsGranted = savedConsent === 'accepted';
+
+    // Consent Mode v2 default (strict opt-in)
+    gtag('consent', 'default', {
+      analytics_storage: analyticsGranted ? 'granted' : 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+    });
+
+    gtag('js', new Date());
+    gtag('config', 'G-S4F4KR5CXQ', {
+      transport_type: 'beacon',
+      send_page_view: !isDevHost && analyticsGranted,
+      debug_mode: isDevHost,
+    });
+
+    window.__oomaLoadGA = function () {
+      if (isDevHost || document.getElementById('gtag-script')) return;
+      var script = document.createElement('script');
+      script.id = 'gtag-script';
+      script.async = true;
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=G-S4F4KR5CXQ';
+      document.head.appendChild(script);
+    };
+
+    // Only load external GA4 script when user has explicitly allowed cookies
+    if (!isDevHost && analyticsGranted) {
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(window.__oomaLoadGA, { timeout: 3000 });
+      } else {
+        window.addEventListener('load', function () { setTimeout(window.__oomaLoadGA, 1000); });
+      }
+    }
+  </script>
+
+  <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "Organization",
@@ -141,7 +201,7 @@
       "knowsAbout": ["Software Engineering", "Agentic AI Systems", "Autonomous Workflows", "Custom Software Development", "Intelligent Systems Architecture"]
     }
     </script>
-    <script type="application/ld+json">
+  <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "LocalBusiness",
@@ -170,7 +230,7 @@
       ]
     }
     </script>
-    <script type="application/ld+json">
+  <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
@@ -179,7 +239,7 @@
       "url": "https://www.oomalabs.com/"
     }
     </script>
-    <script type="application/ld+json">
+  <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
@@ -251,28 +311,29 @@
       ]
     }
     </script>
-  </head>
+</head>
 
-  <body>
-    <div id="root">
-      <div class="boot-loader" aria-label="Loading">
-        <div class="apple-boot-spinner" aria-hidden="true">
-          <i style="transform:rotate(0deg);animation-delay:-0.9167s"></i>
-          <i style="transform:rotate(30deg);animation-delay:-0.8333s"></i>
-          <i style="transform:rotate(60deg);animation-delay:-0.75s"></i>
-          <i style="transform:rotate(90deg);animation-delay:-0.6667s"></i>
-          <i style="transform:rotate(120deg);animation-delay:-0.5833s"></i>
-          <i style="transform:rotate(150deg);animation-delay:-0.5s"></i>
-          <i style="transform:rotate(180deg);animation-delay:-0.4167s"></i>
-          <i style="transform:rotate(210deg);animation-delay:-0.3333s"></i>
-          <i style="transform:rotate(240deg);animation-delay:-0.25s"></i>
-          <i style="transform:rotate(270deg);animation-delay:-0.1667s"></i>
-          <i style="transform:rotate(300deg);animation-delay:-0.0833s"></i>
-          <i style="transform:rotate(330deg);animation-delay:0s"></i>
-        </div>
-        <div class="boot-text">Loading</div>
+<body>
+  <div id="root">
+    <div class="boot-loader" aria-label="Loading">
+      <div class="apple-boot-spinner" aria-hidden="true">
+        <i style="transform:rotate(0deg);animation-delay:-0.9167s"></i>
+        <i style="transform:rotate(30deg);animation-delay:-0.8333s"></i>
+        <i style="transform:rotate(60deg);animation-delay:-0.75s"></i>
+        <i style="transform:rotate(90deg);animation-delay:-0.6667s"></i>
+        <i style="transform:rotate(120deg);animation-delay:-0.5833s"></i>
+        <i style="transform:rotate(150deg);animation-delay:-0.5s"></i>
+        <i style="transform:rotate(180deg);animation-delay:-0.4167s"></i>
+        <i style="transform:rotate(210deg);animation-delay:-0.3333s"></i>
+        <i style="transform:rotate(240deg);animation-delay:-0.25s"></i>
+        <i style="transform:rotate(270deg);animation-delay:-0.1667s"></i>
+        <i style="transform:rotate(300deg);animation-delay:-0.0833s"></i>
+        <i style="transform:rotate(330deg);animation-delay:0s"></i>
       </div>
+      <div class="boot-text">Loading</div>
     </div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+  </div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>

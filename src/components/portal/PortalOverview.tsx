@@ -128,7 +128,7 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
           </a>
 
           <a
-            href="https://wa.me/919492827058?text=Hi%20Arjun,%20checking%20in%20on%20my%20OOMA%20LABS%20project."
+            href="https://wa.me/919492827058?text=Hi%20OOMA%20Labs%20Team,%20checking%20in%20on%20my%20OOMA%20LABS%20project."
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#064e3b] hover:bg-[#047857] text-emerald-200 text-xs font-bold border border-emerald-800 transition-transform active:scale-[0.98] text-center"
@@ -303,7 +303,7 @@ export const PortalOverview: React.FC<PortalOverviewProps> = ({
         </div>
 
         <a
-          href="https://wa.me/919492827058?text=Namaste%20Arjun,%20checking%20in%20on%20my%20project%20deliverables."
+          href="https://wa.me/919492827058?text=Hi%20OOMA%20Labs%20Team,%20checking%20in%20on%20my%20project%20deliverables."
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#064e3b] hover:bg-[#047857] text-emerald-200 text-xs font-bold border border-emerald-800 transition-transform active:scale-95 shrink-0"

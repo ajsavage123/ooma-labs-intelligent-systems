@@ -82,18 +82,19 @@ export const PortalPayModal: React.FC<PortalPayModalProps> = ({
 
     if (unlockedCode && code === unlockedCode) {
       if (!isReferralUnlocked) {
-        const msg = `Coupon locked (${referrals?.verifiedClientsCount || 0}/${referrals?.requiredForUnlock || 5} verified clients). 5 clients must verify & deposit advance to unlock 20% discount.`;
+        const msg = `Reward credit locked (${referrals?.verifiedClientsCount || 0}/${referrals?.requiredForUnlock || 5} verified referrals). 5 referrals must verify & pay advance to unlock your ₹5,000 milestone credit.`;
         setCouponStatusMessage({ type: "error", text: msg });
         toast.error(msg);
         return;
       }
 
-      const discount = Math.round(payment.amount * 0.2);
+      const maxCredit = referrals?.creditCardAmountINR || 5000;
+      const discount = Math.min(payment.amount, maxCredit);
       setAppliedCoupon(code);
       setDiscountAmount(discount);
-      const msg = `Coupon ${code} selected. The 20% discount (${formatINR(discount)}) will be applied after our team verifies your transfer.`;
+      const msg = `₹5,000 milestone credit selected (${formatINR(discount)} on this invoice). It will be applied after our team verifies your transfer.`;
       setCouponStatusMessage({ type: "success", text: msg });
-      toast.success(`Coupon ${code} selected — discount applied after verification.`);
+      toast.success(`Milestone credit selected — ${formatINR(discount)} applied after verification.`);
     } else {
       const msg = `Invalid coupon code "${code}". Only active Reward referral codes are accepted.`;
       setCouponStatusMessage({ type: "error", text: msg });

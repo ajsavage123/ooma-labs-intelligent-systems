@@ -271,7 +271,7 @@ export const PortalSupportDeskModal: React.FC<PortalSupportDeskModalProps> = ({
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 <a
                   href={`https://wa.me/919492827058?text=${encodeURIComponent(
-                    `Hi Arjun, checking in on OOMA LABS support for project ${activeProject.id} (${activeProject.company}).`
+                    `Hi OOMA Labs Team, checking in on OOMA LABS support for project ${activeProject.id} (${activeProject.company}).`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -655,7 +655,7 @@ export const PortalSupportDeskModal: React.FC<PortalSupportDeskModalProps> = ({
                             <span>Press Enter to send. Screenshots can also be attached.</span>
                             <a
                               href={`https://wa.me/919492827058?text=${encodeURIComponent(
-                                `Hi Arjun, regarding Ticket ${ticket.ticketNumber} [${ticket.title}] for ${activeProject.title}: `
+                                `Hi OOMA Labs Team, regarding Ticket ${ticket.ticketNumber} [${ticket.title}] for ${activeProject.title}: `
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"

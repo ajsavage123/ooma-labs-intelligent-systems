@@ -49,7 +49,13 @@ const RouteSeoUpdater = () => {
 
 const AdminChatSuppression = () => {
   const { pathname } = useLocation();
-  return pathname === "/oomaadmin" ? null : <QuoteChatWidget />;
+  const isPortalOrAdmin =
+    pathname.startsWith("/oomaadmin") ||
+    pathname.startsWith("/portal") ||
+    pathname.startsWith("/workspace") ||
+    pathname === "/client-portal" ||
+    pathname === "/login";
+  return isPortalOrAdmin ? null : <QuoteChatWidget />;
 };
 
 const App = () => (

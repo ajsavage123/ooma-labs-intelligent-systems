@@ -103,7 +103,7 @@ export const PortalReferrals: React.FC = () => {
             Client Referral Program & ₹4,000 Reward Card
           </h2>
           <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
-            Share your partner link with peer businesses. When they create an account, onboard their project requirements, and pay their advance deposit, you unlock your ₹4,000 Reward Card and 20% discount!
+            Share your invite link with peer businesses. When they register, onboard their project, and pay their advance deposit, you earn ₹1,000 per verified referral — unlocking your ₹5,000 milestone credit at 5 referrals!
           </p>
         </div>
 
@@ -374,7 +374,7 @@ export const PortalReferrals: React.FC = () => {
             Discount Status
           </span>
           <div className="text-sm sm:text-2xl font-bold text-blue-400 truncate">
-            {isUnlocked ? "20% Active" : `${requiredCount - verifiedCount} Left`}
+            {isUnlocked ? "₹5,000 Credit Ready" : `${Math.max(0, requiredCount - verifiedCount)} Left`}
           </div>
           <span className="text-[9px] sm:text-xs text-zinc-500 block mt-0.5">Invoice waiver</span>
         </div>
@@ -483,7 +483,7 @@ export const PortalReferrals: React.FC = () => {
             Direct Account Signup & Project Onboarding for Referred Peers
           </span>
           <p className="text-[10px] sm:text-xs text-zinc-400 max-w-2xl leading-relaxed">
-            When peers click your link, they register their company and specify their technical requirements directly in onboarding. Once their project advance is received, your ₹4,000 Reward card and 20% discount coupon unlock!
+            When peers click your link, they register their company and submit their project requirements during onboarding. Once their project advance is verified, you earn ₹1,000 toward your ₹5,000 milestone credit!
           </p>
         </div>
 

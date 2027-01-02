@@ -34,8 +34,8 @@ const FAQ_DATA: FAQItem[] = [
     category: "reward_card",
     question: "How do I unlock the OOMA LABS Reward Card (₹4,000)?",
     answer:
-      "Share your unique partner invite link with fellow enterprise founders. Each referred peer who creates an account, completes project onboarding, and deposits their project advance counts as 1 verified client. The card uncovers progressively by 25% with each verified peer (1/4, 2/4, 3/4). When you reach 4 verified clients, the card unlocks completely with ₹4,000 credit redeemable on milestone invoices and an exclusive 20% discount code.",
-    highlights: ["Progressive 25% Reveal", "4 Verified Advance Payments", "₹4,000 Credit Limit", "20% Discount Code"],
+      "Share your unique invite link with founders and businesses. Each referred friend who creates an account, completes project onboarding, and deposits their project advance counts as 1 verified referral (₹1,000 earned). After 5 verified referrals, your ₹5,000 milestone credit unlocks so you can claim it on eligible milestone invoices.",
+    highlights: ["5 Verified Referrals", "₹1,000 per Referral", "₹5,000 Milestone Credit", "Claim on Invoices"],
   },
   {
     id: "faq-3",
