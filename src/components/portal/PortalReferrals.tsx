@@ -31,16 +31,12 @@ export const PortalReferrals: React.FC = () => {
 
   const { referrals } = activeProject;
   const verifiedCount = referrals.verifiedClientsCount || 0;
-  const requiredCount = referrals.requiredForUnlock || 4;
+  const requiredCount = referrals.requiredForUnlock || 5;
   const progressPercent = Math.min(100, Math.round((verifiedCount / requiredCount) * 100));
   const isUnlocked = referrals.isCouponUnlocked || referrals.isCardUnlocked || verifiedCount >= requiredCount;
-  const couponCode = referrals.unlockedCouponCode || "OOMA-VERIFIED-4X";
 
-  // Dynamic shareable referral link pointing directly to Account Creation & Onboarding
-  const shareableQuotationUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/portal/login?mode=signup&ref=${referrals.referralCode}`
-      : referrals.shareableUrl || `https://oomalabs.com/portal/login?mode=signup&ref=${referrals.referralCode}`;
+  // Dynamic shareable referral link pointing to the OG-preview invite endpoint (redirects with ref code)
+  const shareableQuotationUrl = `https://www.oomalabs.com/invite/${encodeURIComponent(referrals.referralCode)}`;
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(referrals.referralCode);
@@ -57,14 +53,13 @@ export const PortalReferrals: React.FC = () => {
   };
 
   const handleCopyCoupon = () => {
-    navigator.clipboard.writeText(couponCode);
     setCopiedCoupon(true);
-    toast.success(`Coupon code ${couponCode} copied! Apply during milestone payment.`);
+    toast.success("₹5,000 milestone credit is ready — apply it during your next milestone payment.");
     setTimeout(() => setCopiedCoupon(false), 2000);
   };
 
   const whatsappShareText = encodeURIComponent(
-    `Namaste! If you're building software, intelligent systems, or AI agents, check out OOMA LABS. Create your account and onboard your project using my Reward partner link to claim a ₹50,000 architecture discovery audit fee waiver:\n${shareableQuotationUrl}`
+    `Namaste! If you're building software, intelligent systems, or AI agents, check out OOMA LABS. Use my referral link to request a free quotation and get started:\n${shareableQuotationUrl}`
   );
 
   return (
@@ -142,7 +137,7 @@ export const PortalReferrals: React.FC = () => {
       <div className="sm:hidden bg-[#18181b] border border-[#27272a] rounded-xl p-3 space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[10px] uppercase font-bold text-zinc-400">Share Your Partner Access</span>
-          <span className="text-[10px] text-amber-400 font-semibold">₹50K Audit Waiver</span>
+          <span className="text-[10px] text-amber-400 font-semibold">₹5,000 Milestone Credit</span>
         </div>
 
         <div className="flex items-center justify-between p-2 bg-[#121316] rounded-lg border border-[#27272a]">
@@ -178,7 +173,7 @@ export const PortalReferrals: React.FC = () => {
           <span className="text-[9px] text-zinc-500 font-medium">1-Tap:</span>
           <a
             href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-              `Namaste! Check out OOMA LABS for enterprise software & intelligent systems. Request a free architectural quotation and claim a ₹50,000 discovery audit fee waiver: ${shareableQuotationUrl}`
+              `Namaste! Check out OOMA LABS for software, apps & intelligent systems. Use my referral link to request a free quotation: ${shareableQuotationUrl}`
             )}`}
             target="_blank"
             rel="noopener noreferrer"
@@ -220,7 +215,7 @@ export const PortalReferrals: React.FC = () => {
             </div>
           </div>
           <p className="text-xs text-zinc-400 leading-snug">
-            Peers receive a ₹50,000 architecture audit waiver on their first development sprint.
+            Peers get a free quotation & project scoping call. Each verified referral earns you ₹1,000 toward your ₹5,000 milestone credit.
           </p>
         </div>
 
@@ -250,7 +245,7 @@ export const PortalReferrals: React.FC = () => {
             <span className="text-[11px] text-zinc-400 font-medium">1-Click Share:</span>
             <a
               href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                `Namaste! Check out OOMA LABS for enterprise software & intelligent systems. Request a free architectural quotation and claim a ₹50,000 discovery audit fee waiver: ${shareableQuotationUrl}`
+                `Namaste! Check out OOMA LABS for software, apps & intelligent systems. Use my referral link to request a free quotation: ${shareableQuotationUrl}`
               )}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -272,7 +267,7 @@ export const PortalReferrals: React.FC = () => {
               href={`mailto:?subject=${encodeURIComponent(
                 "Exclusive Invitation: Free Enterprise Architecture SOW with OOMA LABS"
               )}&body=${encodeURIComponent(
-                `Hi,\n\nI recommend working with OOMA LABS for building your intelligent systems and fullstack applications. Use my Reward partner link to request a free quotation and claim a ₹50,000 architecture audit waiver:\n\n${shareableQuotationUrl}\n\nBest regards,\n${clientUser?.name || "Reward Partner"}`
+                `Hi,\n\nI recommend working with OOMA LABS for building your intelligent systems and fullstack applications. Use my referral link to request a free quotation and get started:\n\n${shareableQuotationUrl}\n\nBest regards,\n${clientUser?.name || "Reward Partner"}`
               )}`}
               className="px-2.5 py-1 rounded bg-[#27272a] hover:bg-[#3f3f46] text-zinc-200 text-[11px] font-semibold transition-colors"
             >
@@ -304,7 +299,7 @@ export const PortalReferrals: React.FC = () => {
             </div>
             <h4 className="text-[10px] sm:text-xs font-bold text-white">Send Partner Link</h4>
             <p className="text-[9px] sm:text-[11px] text-zinc-400 leading-tight">
-              Peer receives your link with ₹50,000 waiver attached.
+              Peer receives your referral link to request a free quotation.
             </p>
           </div>
 

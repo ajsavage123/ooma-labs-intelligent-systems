@@ -836,7 +836,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  onClick={() => { if (primaryLiveUrl) window.open(primaryLiveUrl, "_blank"); }}
+                  onClick={() => { if (primaryLiveUrl) window.open(primaryLiveUrl, "_blank", "noopener,noreferrer"); }}
                   className={`text-xs flex items-center gap-2 p-2 rounded-xl ${!primaryLiveUrl ? "text-zinc-500 cursor-not-allowed hover:bg-transparent" : "text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer"}`}
                 >
                   <Globe className={`w-3.5 h-3.5 ${!primaryLiveUrl ? "text-zinc-500" : "text-emerald-400"}`} />
@@ -844,7 +844,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  onClick={() => window.open("https://wa.me/919492827058?text=Hi%20OOMA%20Labs,%20checking%20in%20from%20the%20Client%20Portal.", "_blank")}
+                  onClick={() => window.open("https://wa.me/919492827058?text=Hi%20OOMA%20Labs,%20checking%20in%20from%20the%20Client%20Portal.", "_blank", "noopener,noreferrer")}
                   className="text-xs text-zinc-300 hover:text-white hover:bg-[#27272a] cursor-pointer flex items-center gap-2 p-2 rounded-xl"
                 >
                   <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />
@@ -1150,7 +1150,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
               <div
                 onClick={() => {
                   if (primaryLiveUrl) {
-                    window.open(primaryLiveUrl, "_blank");
+                    window.open(primaryLiveUrl, "_blank", "noopener,noreferrer");
                   } else {
                     setActiveTab("hub");
                   }
@@ -2068,7 +2068,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   if (onOpenTicketModal) {
                     onOpenTicketModal();
                   } else {
-                    window.open("https://wa.me/919492827058?text=Hi%20OOMA%20LABS%20Support,%20I%20need%20assistance%20with%20my%20project.", "_blank");
+                    window.open("https://wa.me/919492827058?text=Hi%20OOMA%20LABS%20Support,%20I%20need%20assistance%20with%20my%20project.", "_blank", "noopener,noreferrer");
                   }
                 }}
                 className="w-full text-left bg-[#18181b] rounded-2xl p-3.5 border border-[#27272a] shadow-sm hover:border-[#3f3f46] flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all"
@@ -2402,7 +2402,7 @@ export const PortalMobileView: React.FC<PortalMobileViewProps> = ({
                   <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.06] overflow-hidden">
                     <button
                       type="button"
-                      onClick={() => { if (primaryLiveUrl) { window.open(primaryLiveUrl, "_blank"); setMenuOpen(false); } }}
+                      onClick={() => { if (primaryLiveUrl) { window.open(primaryLiveUrl, "_blank", "noopener,noreferrer"); setMenuOpen(false); } }}
                       disabled={!primaryLiveUrl}
                       className={`w-full min-h-[48px] px-3.5 py-2.5 text-left text-[13.5px] font-medium flex items-center justify-between transition-colors touch-manipulation ${!primaryLiveUrl ? "text-zinc-500 opacity-60 cursor-not-allowed" : "text-zinc-200 hover:bg-white/[0.04] active:bg-white/[0.08]"
                         }`}
